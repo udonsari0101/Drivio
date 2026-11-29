@@ -33,7 +33,11 @@ internal sealed record SettingsServices(
     AppEnvironment Environment,
     IUiDispatcher Ui,
     TimeProvider Time,
-    ILoggerFactory LoggerFactory);
+    ILoggerFactory LoggerFactory)
+{
+    /// <summary>Installed-app update handoff; absent in isolated view-model tests.</summary>
+    internal UpdateInstallCoordinator? UpdateInstaller { get; init; }
+}
 
 /// <summary>The installed font families, for the font list of the settings.</summary>
 internal interface IFontCatalog

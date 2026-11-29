@@ -14,6 +14,7 @@ using Drivio.App.Shell;
 using Drivio.App.Shell.Dialogs;
 using Drivio.App.Shell.Interactions;
 using Drivio.App.Shell.SelfTest;
+using Drivio.App.Settings;
 using Drivio.App.Themes;
 using Drivio.App.Tray;
 using Drivio.Core.Engine;
@@ -139,6 +140,7 @@ internal partial class App : Application
     /// <inheritdoc />
     protected override void OnExit(ExitEventArgs e)
     {
+        UpdateInstallCoordinator? updateInstaller = _services?.GetService<UpdateInstallCoordinator>();
         _stopping.Cancel();
         SystemEvents.UserPreferenceChanged -= OnWindowsPreferenceChanged;
         SystemEvents.SessionSwitch -= OnWindowsSessionSwitch;
@@ -152,6 +154,7 @@ internal partial class App : Application
 
         _stopping.Dispose();
         base.OnExit(e);
+        updateInstaller?.LaunchAfterExit();
     }
 
     private async Task StartAsync(EngineSession session, ShellHost host)

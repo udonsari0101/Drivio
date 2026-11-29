@@ -619,9 +619,13 @@ public static class ProviderStringKeys
         /// <summary>Shown when a kind needs an application registration that has not been entered yet.</summary>
         public const string ApplicationRequired = "storage.note.application.required";
 
+        /// <summary>The Google Drive API must be enabled for the project of the registered OAuth client.</summary>
+        public const string GoogleDriveApiDisabled = "storage.note.google.drive.api.disabled";
+
         internal static IReadOnlyList<string> All { get; } =
         [
             Hidden, Dormant, Legacy, Retired, Unimplemented, Regional, BrowserSignIn, ApplicationRequired,
+            GoogleDriveApiDisabled,
         ];
     }
 

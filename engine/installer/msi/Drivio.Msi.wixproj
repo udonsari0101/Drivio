@@ -38,13 +38,9 @@
              of the WiX extensions offers: the pre-shutdown time (the service saves pending uploads at shutdown,
              EngineLimits.ShutdownFlushAllowanceMilliseconds) and the unrestricted service SID.
 
-    ICE43,   "Component AppExecutable has non-advertised shortcuts. It should use a registry key under HKCU as its
-    ICE57    KeyPath" / "has both per-user and per-machine data". Both ICEs take the Start-menu folder
-             (ProgramMenuFolder) for a per-user location by its name. The package is per-machine (Scope="perMachine",
-             ALLUSERS=1), so Windows Installer resolves that folder to the Start menu of all users and the shortcut is
-             per-machine data like the file it belongs to. The package writes no per-user data at all (no HKCU
-             registry, no profile folder), which is why the two ICEs have nothing else to find; a key path under HKCU
-             would write a value for the installing user only.
+    ICE43,   The non-advertised shortcuts use HKLM key paths. The per-machine package (ALLUSERS=1) resolves
+    ICE57    ProgramMenuFolder and DesktopFolder to their all-users locations. An HKCU key path would write to
+             the installing user's profile while tracking a shared shortcut.
 
     ICE61    "This product should remove only older versions of itself." The upgrade includes the same version on
              purpose (MajorUpgrade AllowSameVersionUpgrades="yes"): a package rebuilt without a version change

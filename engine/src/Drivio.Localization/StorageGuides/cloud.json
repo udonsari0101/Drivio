@@ -1,0 +1,712 @@
+{
+  "families": {
+    "google-drive": {
+      "en": {
+        "steps": [
+          "In Google Cloud Console, choose the project for your OAuth client, enable Google Drive API, and configure the consent screen and audience.",
+          "Create an OAuth client of type Desktop app and download its JSON. In Drivio for Windows, open the Google application editor and drop in the Desktop JSON or choose the file; otherwise enter the client ID and secret from that client.",
+          "Add Google Drive, choose My Drive or Shared with me, then complete consent in the system browser."
+        ],
+        "problems": [
+          "For HTTP 403 accessNotConfigured or SERVICE_DISABLED, first verify that Drive API is enabled in this OAuth client's project. If it persists, check the project status and organization policy.",
+          "For access_denied on the Google sign-in page, check the app's audience. If the external app is in Testing, add the account you will use as a test user.",
+          "Shared with me shows items shared to the account. Workspace shared drives appear only to members of those drives."
+        ],
+        "links": [
+          {
+            "label": "Google Drive API setup",
+            "url": "https://developers.google.com/workspace/drive/api/quickstart/go"
+          },
+          {
+            "label": "OAuth audience and test users",
+            "url": "https://support.google.com/cloud/answer/15549945?hl=en"
+          },
+          {
+            "label": "Google Cloud 403 errors",
+            "url": "https://docs.cloud.google.com/resource-manager/docs/core_errors?hl=en"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "Google Cloud Console에서 OAuth 클라이언트가 속한 프로젝트를 선택하고 Google Drive API를 사용 설정한 뒤 동의 화면과 대상 사용자를 구성하십시오.",
+          "데스크톱 앱 유형의 OAuth 클라이언트를 만들고 JSON 파일을 다운로드하십시오. Windows용 Drivio에서는 Google 애플리케이션 편집기에 파일을 끌어다 놓거나 파일 선택으로 가져오십시오. 다른 데스크톱에서는 해당 클라이언트의 ID와 보안 비밀을 입력하십시오.",
+          "Google Drive를 추가하고 내 드라이브 또는 공유 문서함을 선택한 뒤 시스템 브라우저에서 접근을 승인하십시오."
+        ],
+        "problems": [
+          "HTTP 403 accessNotConfigured 또는 SERVICE_DISABLED가 표시되면 먼저 이 OAuth 클라이언트의 프로젝트에서 Drive API가 사용 설정되었는지 확인하십시오. 계속 실패하면 프로젝트 상태와 조직 정책도 확인하십시오.",
+          "Google 로그인 화면에서 access_denied가 표시되면 앱의 대상 사용자를 확인하십시오. 외부 앱의 게시 상태가 테스트라면 로그인할 계정을 테스트 사용자로 등록하십시오.",
+          "공유 문서함에는 나와 공유된 항목이 표시됩니다. Workspace 공유 드라이브는 해당 드라이브의 구성원에게만 표시됩니다."
+        ],
+        "links": [
+          {
+            "label": "Google Drive API 설정",
+            "url": "https://developers.google.com/workspace/drive/api/quickstart/go"
+          },
+          {
+            "label": "OAuth 대상 사용자 및 테스트 사용자",
+            "url": "https://support.google.com/cloud/answer/15549945?hl=en"
+          },
+          {
+            "label": "Google Cloud 403 오류",
+            "url": "https://docs.cloud.google.com/resource-manager/docs/core_errors?hl=en"
+          }
+        ]
+      }
+    },
+    "microsoft-graph": {
+      "en": {
+        "steps": [
+          "In Microsoft Entra, register an application for the appropriate account types and add a Mobile and desktop public-client platform with the loopback redirect URI shown by Drivio.",
+          "Enter the application (client) ID and, for an organization account, the appropriate tenant in Drivio's Microsoft application registration. Grant the delegated Microsoft Graph file permissions requested for your drive type.",
+          "Add OneDrive or SharePoint and finish the browser sign-in with the account that owns or can access the files."
+        ],
+        "problems": [
+          "If consent is blocked, ask the tenant administrator to approve the requested delegated permissions or allow user consent.",
+          "If sign-in succeeds but files are unavailable, verify that the signed-in account, tenant, drive permissions, and read-only setting match the target."
+        ],
+        "links": [
+          {
+            "label": "Register a desktop app",
+            "url": "https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration"
+          },
+          {
+            "label": "Microsoft Graph permissions",
+            "url": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "Microsoft Entra에서 계정 유형에 맞는 애플리케이션을 등록하고 Drivio에 표시된 루프백 리디렉션 URI를 모바일 및 데스크톱 공개 클라이언트 플랫폼에 추가하십시오.",
+          "Drivio의 Microsoft 애플리케이션 등록에 애플리케이션(클라이언트) ID를 입력하십시오. 조직 계정은 해당 테넌트도 지정하고 드라이브 유형에 필요한 위임 Microsoft Graph 파일 권한을 승인하십시오.",
+          "OneDrive 또는 SharePoint를 추가하고 파일의 소유자이거나 접근 권한이 있는 계정으로 브라우저 로그인을 완료하십시오."
+        ],
+        "problems": [
+          "동의가 차단되면 테넌트 관리자에게 요청한 위임 권한의 승인을 요청하거나 사용자 동의 정책을 확인하십시오.",
+          "로그인은 성공하지만 파일이 보이지 않으면 로그인 계정, 테넌트, 드라이브 권한, 읽기 전용 설정이 대상과 맞는지 확인하십시오."
+        ],
+        "links": [
+          {
+            "label": "데스크톱 앱 등록",
+            "url": "https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration"
+          },
+          {
+            "label": "Microsoft Graph 권한",
+            "url": "https://learn.microsoft.com/en-us/graph/permissions-reference"
+          }
+        ]
+      }
+    },
+    "dropbox": {
+      "en": {
+        "steps": [
+          "Create a Dropbox API app, choose the access type for the files you want to mount, and enable the scopes needed for file read/write and sharing.",
+          "Enter that app's key in Drivio's Dropbox application registration, register the exact loopback redirect URI shown there, and approve access in the system browser."
+        ],
+        "problems": [
+          "An app-folder registration cannot show files outside its app folder; use an app configured for full Dropbox access when you need the whole account.",
+          "If operations are denied after login, check the app's enabled scopes and sign in again so the new authorization takes effect."
+        ],
+        "links": [
+          {
+            "label": "Dropbox OAuth and app permissions",
+            "url": "https://docs.dropboxapi.com/dropbox-api/docs/oauth"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "Dropbox API 앱을 만들고 마운트할 파일에 맞는 접근 범위를 선택한 뒤 파일 읽기·쓰기 및 공유에 필요한 범위를 사용 설정하십시오.",
+          "Drivio의 Dropbox 애플리케이션 등록에 해당 앱의 키를 입력하고 표시된 루프백 리디렉션 URI를 정확히 등록한 뒤 시스템 브라우저에서 접근을 승인하십시오."
+        ],
+        "problems": [
+          "앱 폴더 접근으로 등록한 앱은 그 폴더 밖의 파일을 보여줄 수 없습니다. 계정 전체가 필요하면 전체 Dropbox 접근으로 앱을 구성하십시오.",
+          "로그인 후 작업이 거부되면 앱에서 사용 설정한 범위를 확인하고 다시 로그인하여 새 권한을 적용하십시오."
+        ],
+        "links": [
+          {
+            "label": "Dropbox OAuth와 앱 권한",
+            "url": "https://docs.dropboxapi.com/dropbox-api/docs/oauth"
+          }
+        ]
+      }
+    },
+    "box": {
+      "en": {
+        "steps": [
+          "Create a Box Custom App using User Authentication (OAuth 2.0), configure its application scopes, and register Drivio's exact redirect URI.",
+          "Enter the client ID and secret under Box application registrations, then sign in through the browser with a Box account permitted to use the app."
+        ],
+        "problems": [
+          "If the app is blocked in an enterprise, ask the Box administrator to review and authorize the app.",
+          "A successful login does not grant access to folders that the Box account itself cannot view or edit."
+        ],
+        "links": [
+          {
+            "label": "Box OAuth setup",
+            "url": "https://developer.box.com/guides/authentication/oauth2/oauth2-setup"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "Box에서 사용자 인증(OAuth 2.0) 방식의 사용자 지정 앱을 만들고 애플리케이션 권한 범위와 Drivio의 정확한 리디렉션 URI를 등록하십시오.",
+          "Drivio의 Box 애플리케이션 등록에 클라이언트 ID와 보안 비밀을 입력한 뒤 앱 사용 권한이 있는 Box 계정으로 브라우저에서 로그인하십시오."
+        ],
+        "problems": [
+          "기업에서 앱 사용이 차단되면 Box 관리자에게 앱 검토와 승인을 요청하십시오.",
+          "로그인에 성공해도 Box 계정에 조회 또는 편집 권한이 없는 폴더에는 접근할 수 없습니다."
+        ],
+        "links": [
+          {
+            "label": "Box OAuth 설정",
+            "url": "https://developer.box.com/guides/authentication/oauth2/oauth2-setup"
+          }
+        ]
+      }
+    },
+    "pcloud": {
+      "en": {
+        "steps": [
+          "Create a pCloud OAuth application and enter its client ID and secret in Drivio's pCloud application registration.",
+          "Sign in through the browser. Drivio uses the account's returned API host to address the US or European data region."
+        ],
+        "problems": [
+          "If the account appears empty or authorization fails, confirm that you approved the intended pCloud account and reauthorize it.",
+          "A manually copied authorization code or token from another region is not a substitute for completing Drivio's browser sign-in."
+        ],
+        "links": [
+          {
+            "label": "pCloud OAuth and regions",
+            "url": "https://docs.pcloud.com/methods/oauth_2.0/authorize.html"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "pCloud OAuth 애플리케이션을 만든 뒤 클라이언트 ID와 보안 비밀을 Drivio의 pCloud 애플리케이션 등록에 입력하십시오.",
+          "브라우저에서 로그인하십시오. Drivio는 계정이 반환한 API 호스트를 사용하여 미국 또는 유럽 데이터 지역에 연결합니다."
+        ],
+        "problems": [
+          "계정이 비어 보이거나 인증에 실패하면 의도한 pCloud 계정을 승인했는지 확인하고 다시 인증하십시오.",
+          "다른 지역에서 복사한 인증 코드나 토큰을 입력하는 방식으로 Drivio의 브라우저 로그인을 대신하지 마십시오."
+        ],
+        "links": [
+          {
+            "label": "pCloud OAuth와 지역",
+            "url": "https://docs.pcloud.com/methods/oauth_2.0/authorize.html"
+          }
+        ]
+      }
+    },
+    "yandex-disk": {
+      "en": {
+        "steps": [
+          "Register an application with Yandex ID, give it the Yandex Disk API permissions needed for the intended read or write access, and enter its client ID and secret in Drivio.",
+          "Register the redirect URI displayed by Drivio, then add Yandex Disk and authorize the account in the system browser."
+        ],
+        "problems": [
+          "If the browser rejects the redirect, compare the registered URI with Drivio's displayed URI, including its port and trailing path.",
+          "If file writes are denied after a successful sign-in, check the application's Disk permissions and authorize again."
+        ],
+        "links": [
+          {
+            "label": "Yandex application registration",
+            "url": "https://www.yandex.com/dev/id/doc/en/register-api"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "Yandex ID에 애플리케이션을 등록하고 필요한 읽기 또는 쓰기용 Yandex Disk API 권한을 부여한 뒤 Drivio에 클라이언트 ID와 보안 비밀을 입력하십시오.",
+          "Drivio에 표시된 리디렉션 URI를 등록한 뒤 Yandex Disk를 추가하고 시스템 브라우저에서 계정을 승인하십시오."
+        ],
+        "problems": [
+          "브라우저에서 리디렉션이 거부되면 등록한 URI와 Drivio에 표시된 URI의 포트와 경로까지 비교하십시오.",
+          "로그인 후 파일 쓰기가 거부되면 애플리케이션의 Disk 권한을 확인하고 다시 승인하십시오."
+        ],
+        "links": [
+          {
+            "label": "Yandex 애플리케이션 등록",
+            "url": "https://www.yandex.com/dev/id/doc/en/register-api"
+          }
+        ]
+      }
+    },
+    "filen": {
+      "en": {
+        "steps": [
+          "Add Filen and enter your account email and password in the drive form; Filen uses account authentication rather than a browser OAuth application registration.",
+          "If two-factor authentication is enabled, enter the current code when Drivio asks for it."
+        ],
+        "problems": [
+          "An expired or mistyped two-factor code requires a fresh code and another sign-in attempt.",
+          "If encrypted file names cannot be read, verify that you used the correct account password; the service derives encryption keys from it."
+        ],
+        "links": [
+          {
+            "label": "Filen authentication",
+            "url": "https://docs.filen.io/docs/api/guides/authentication/"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "Filen을 추가하고 드라이브 양식에 계정 이메일과 비밀번호를 입력하십시오. Filen은 브라우저 OAuth 애플리케이션 등록이 아닌 계정 인증을 사용합니다.",
+          "2단계 인증을 사용 중이라면 Drivio가 요청할 때 현재 인증 코드를 입력하십시오."
+        ],
+        "problems": [
+          "2단계 인증 코드가 만료되었거나 잘못 입력되었다면 새 코드를 받아 다시 로그인하십시오.",
+          "암호화된 파일 이름을 읽지 못하면 올바른 계정 비밀번호를 사용했는지 확인하십시오. 서비스가 이 비밀번호에서 암호화 키를 생성합니다."
+        ],
+        "links": [
+          {
+            "label": "Filen 인증",
+            "url": "https://docs.filen.io/docs/api/guides/authentication/"
+          }
+        ]
+      }
+    },
+    "mega": {
+      "en": {
+        "steps": [
+          "Add MEGA and enter the account email and password in the drive form; no OAuth application registration is required.",
+          "If multi-factor authentication is enabled, enter the current authentication code when prompted."
+        ],
+        "problems": [
+          "If login fails, verify the account credentials and use a new multi-factor code before retrying.",
+          "A folder shared with you is writable only when the owner granted write access; inspect the share permissions if a write is denied."
+        ],
+        "links": [
+          {
+            "label": "MEGA account sign-in",
+            "url": "https://github.com/meganz/MEGAcmd/blob/master/contrib/docs/commands/login.md"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "MEGA를 추가하고 드라이브 양식에 계정 이메일과 비밀번호를 입력하십시오. OAuth 애플리케이션 등록은 필요하지 않습니다.",
+          "다중 인증을 사용 중이라면 요청 시 현재 인증 코드를 입력하십시오."
+        ],
+        "problems": [
+          "로그인에 실패하면 계정 정보를 확인하고 새 다중 인증 코드로 다시 시도하십시오.",
+          "공유받은 폴더에는 소유자가 쓰기 권한을 부여한 경우에만 쓸 수 있습니다. 쓰기가 거부되면 공유 권한을 확인하십시오."
+        ],
+        "links": [
+          {
+            "label": "MEGA 계정 로그인",
+            "url": "https://github.com/meganz/MEGAcmd/blob/master/contrib/docs/commands/login.md"
+          }
+        ]
+      }
+    },
+    "koofr": {
+      "en": {
+        "steps": [
+          "Create your own Koofr OAuth application from Koofr's developer area and enter its client ID and secret in Drivio's Koofr application registration.",
+          "Add Koofr and approve access in the system browser. This connection uses Koofr OAuth, not a WebDAV application password."
+        ],
+        "problems": [
+          "If authorization is rejected, verify that the application's redirect address matches the one Drivio displays.",
+          "If a folder does not appear, confirm that the signed-in Koofr account can see it in Koofr's web app."
+        ],
+        "links": [
+          {
+            "label": "Koofr developer area",
+            "url": "https://app.koofr.net/developers"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "Koofr 개발자 페이지에서 직접 OAuth 애플리케이션을 만들고 클라이언트 ID와 보안 비밀을 Drivio의 Koofr 애플리케이션 등록에 입력하십시오.",
+          "Koofr를 추가하고 시스템 브라우저에서 접근을 승인하십시오. 이 연결은 WebDAV 앱 비밀번호가 아니라 Koofr OAuth를 사용합니다."
+        ],
+        "problems": [
+          "인증이 거부되면 애플리케이션의 리디렉션 주소가 Drivio에 표시된 주소와 일치하는지 확인하십시오.",
+          "폴더가 보이지 않으면 로그인한 Koofr 계정의 웹 앱에서 해당 폴더를 볼 수 있는지 확인하십시오."
+        ],
+        "links": [
+          {
+            "label": "Koofr 개발자 페이지",
+            "url": "https://app.koofr.net/developers"
+          }
+        ]
+      }
+    },
+    "mailru-cloud": {
+      "en": {
+        "steps": [
+          "Add Mail.ru Cloud with the email address of the cloud account and a password for external applications issued in Mail's security settings.",
+          "If the account requests a one-time code, enter the current code in Drivio. An optional Mail.ru OAuth registration may be used when you have your own client."
+        ],
+        "problems": [
+          "The ordinary mailbox password may be refused for external cloud access; issue a separate external-application password.",
+          "If login still fails, confirm the mailbox domain and that the same account can access Cloud Mail."
+        ],
+        "links": [
+          {
+            "label": "Mail external-application passwords",
+            "url": "https://help.mail.ru/mail/faq/password/external/"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "Mail 보안 설정에서 발급한 외부 애플리케이션용 비밀번호와 클라우드 계정의 이메일 주소로 Mail.ru Cloud를 추가하십시오.",
+          "계정에서 일회용 코드를 요청하면 Drivio에 현재 코드를 입력하십시오. 자체 클라이언트가 있다면 선택적으로 Mail.ru OAuth 등록을 사용할 수 있습니다."
+        ],
+        "problems": [
+          "일반 메일함 비밀번호는 외부 클라우드 접근에 사용할 수 없을 수 있습니다. 별도의 외부 애플리케이션용 비밀번호를 발급하십시오.",
+          "로그인에 계속 실패하면 메일 주소의 도메인과 같은 계정으로 Cloud Mail에 접근할 수 있는지 확인하십시오."
+        ],
+        "links": [
+          {
+            "label": "Mail 외부 애플리케이션용 비밀번호",
+            "url": "https://help.mail.ru/mail/faq/password/external/"
+          }
+        ]
+      }
+    },
+    "uloz-to": {
+      "en": {
+        "steps": [
+          "Obtain a dedicated Uloz.to application API key from the service and enter it under Drivio's Uloz.to application registration; do not use the temporary test key published in API examples.",
+          "In the drive form enter the account email and the application login token obtained in Uloz.to settings, then connect."
+        ],
+        "problems": [
+          "The application API key and the account's login token are different values; putting either one in the other's field fails.",
+          "If no dedicated API key is available, request one from Uloz.to support before configuring this provider."
+        ],
+        "links": [
+          {
+            "label": "Uloz.to API and token guidance",
+            "url": "https://uloz.to/upload-resumable-api-beta"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "Uloz.to에서 전용 애플리케이션 API 키를 발급받아 Drivio의 Uloz.to 애플리케이션 등록에 입력하십시오. API 예제에 공개된 임시 테스트 키는 사용하지 마십시오.",
+          "드라이브 양식에 계정 이메일과 Uloz.to 설정에서 발급한 애플리케이션 로그인 토큰을 입력한 뒤 연결하십시오."
+        ],
+        "problems": [
+          "애플리케이션 API 키와 계정 로그인 토큰은 서로 다른 값입니다. 둘을 바꿔 입력하면 인증에 실패합니다.",
+          "전용 API 키가 없다면 이 공급자를 설정하기 전에 Uloz.to 지원팀에 발급을 요청하십시오."
+        ],
+        "links": [
+          {
+            "label": "Uloz.to API와 토큰 안내",
+            "url": "https://uloz.to/upload-resumable-api-beta"
+          }
+        ]
+      }
+    },
+    "premiumize": {
+      "en": {
+        "steps": [
+          "For an existing Premiumize.me drive, register your own OAuth client and enter its client ID in Drivio's Premiumize application registration.",
+          "Connect through the system browser and approve access; Drivio uses the authorization-code flow with PKCE."
+        ],
+        "problems": [
+          "Premiumize.me is hidden from the new-drive gallery; this guide applies to supported existing configurations.",
+          "If access fails after authorization, check the account's premium status and usage limits in Premiumize.me."
+        ],
+        "links": [
+          {
+            "label": "Premiumize API authentication",
+            "url": "https://www.premiumize.me/api"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "기존 Premiumize.me 드라이브를 사용하려면 자체 OAuth 클라이언트를 등록하고 클라이언트 ID를 Drivio의 Premiumize 애플리케이션 등록에 입력하십시오.",
+          "시스템 브라우저에서 연결과 접근 승인을 완료하십시오. Drivio는 PKCE를 사용하는 인증 코드 흐름을 사용합니다."
+        ],
+        "problems": [
+          "Premiumize.me는 새 드라이브 목록에 표시되지 않습니다. 이 안내는 지원되는 기존 구성에 적용됩니다.",
+          "승인 후 접근에 실패하면 Premiumize.me에서 계정의 프리미엄 상태와 사용 한도를 확인하십시오."
+        ],
+        "links": [
+          {
+            "label": "Premiumize API 인증",
+            "url": "https://www.premiumize.me/api"
+          }
+        ]
+      }
+    },
+    "directcloud": {
+      "en": {
+        "steps": [
+          "Ask a DirectCloud administrator to enable DirectCloud API and issue the Service and Service Key for your company.",
+          "Add DirectCloud and enter Service, Service Key, company code, user ID, and user password exactly as issued."
+        ],
+        "problems": [
+          "A wrong company code or disabled DirectCloud API prevents token issuance even when the user password is correct.",
+          "This form uses the DirectCloud user API password flow. If the account is SSO-only, ask your administrator for an API-compatible sign-in method."
+        ],
+        "links": [
+          {
+            "label": "DirectCloud API key setup",
+            "url": "https://help.directcloud.jp/s/article/operation-of-administrator-function11164"
+          },
+          {
+            "label": "DirectCloud user authentication API",
+            "url": "https://directcloud.jp/api_reference/detail/%E3%83%A6%E3%83%BC%E3%82%B6%E3%83%BC/Auth"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "DirectCloud 관리자에게 DirectCloud API를 사용 설정하고 회사의 Service와 Service Key를 발급해 달라고 요청하십시오.",
+          "DirectCloud를 추가하고 발급받은 Service, Service Key, 회사 코드, 사용자 ID, 사용자 비밀번호를 정확히 입력하십시오."
+        ],
+        "problems": [
+          "회사 코드가 틀렸거나 DirectCloud API가 비활성화되어 있으면 사용자 비밀번호가 맞아도 토큰이 발급되지 않습니다.",
+          "이 양식은 DirectCloud 사용자 API의 비밀번호 인증을 사용합니다. SSO 전용 계정이라면 관리자에게 API에 사용할 수 있는 로그인 방식을 문의하십시오."
+        ],
+        "links": [
+          {
+            "label": "DirectCloud API 키 설정",
+            "url": "https://help.directcloud.jp/s/article/operation-of-administrator-function11164"
+          },
+          {
+            "label": "DirectCloud 사용자 인증 API",
+            "url": "https://directcloud.jp/api_reference/detail/%E3%83%A6%E3%83%BC%E3%82%B6%E3%83%BC/Auth"
+          }
+        ]
+      }
+    },
+    "opendrive": {
+      "en": {
+        "steps": [
+          "Add OpenDrive and enter the account username and password; Drivio signs in through OpenDrive's session API.",
+          "Connect and browse the folders that this account can access."
+        ],
+        "problems": [
+          "If credentials are refused, verify the account can sign in on OpenDrive and ask OpenDrive support whether API access is enabled for the account.",
+          "OpenDrive's Secure Files Folder is available only through its own desktop apps and is not visible through the API-backed mount."
+        ],
+        "links": [
+          {
+            "label": "OpenDrive API",
+            "url": "https://www.opendrive.com/api"
+          },
+          {
+            "label": "OpenDrive account FAQ",
+            "url": "https://www.opendrive.com/faqs"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "OpenDrive를 추가하고 계정 사용자 이름과 비밀번호를 입력하십시오. Drivio는 OpenDrive 세션 API로 로그인합니다.",
+          "연결한 뒤 이 계정으로 접근할 수 있는 폴더를 탐색하십시오."
+        ],
+        "problems": [
+          "계정 정보가 거부되면 OpenDrive에 로그인할 수 있는지 확인하고 계정의 API 접근 가능 여부를 OpenDrive 지원팀에 문의하십시오.",
+          "OpenDrive의 Secure Files Folder는 자체 데스크톱 앱에서만 사용할 수 있으며 API 기반 마운트에서는 보이지 않습니다."
+        ],
+        "links": [
+          {
+            "label": "OpenDrive API",
+            "url": "https://www.opendrive.com/api"
+          },
+          {
+            "label": "OpenDrive 계정 FAQ",
+            "url": "https://www.opendrive.com/faqs"
+          }
+        ]
+      }
+    },
+    "sugarsync": {
+      "en": {
+        "steps": [
+          "Obtain a SugarSync application ID, access-key ID, and private access key for your own developer application, then enter them under Drivio's SugarSync application registration.",
+          "Add SugarSync and enter the account email and password; the provider uses those application credentials to obtain its account tokens."
+        ],
+        "problems": [
+          "An account password alone is insufficient: the application ID and both access-key values are required by this integration.",
+          "If the developer portal does not issue credentials for your account, contact SugarSync support; Drivio cannot supply a shared key."
+        ],
+        "links": []
+      },
+      "ko": {
+        "steps": [
+          "자체 SugarSync 개발자 애플리케이션의 애플리케이션 ID, 액세스 키 ID, 비공개 액세스 키를 발급받아 Drivio의 SugarSync 애플리케이션 등록에 입력하십시오.",
+          "SugarSync를 추가하고 계정 이메일과 비밀번호를 입력하십시오. 공급자는 애플리케이션 자격 정보로 계정 토큰을 발급받습니다."
+        ],
+        "problems": [
+          "계정 비밀번호만으로는 연결할 수 없습니다. 이 연동에는 애플리케이션 ID와 두 액세스 키 값이 모두 필요합니다.",
+          "개발자 페이지에서 계정에 자격 정보를 발급하지 않는다면 SugarSync 지원팀에 문의하십시오. Drivio는 공유 키를 제공하지 않습니다."
+        ],
+        "links": []
+      }
+    }
+  },
+  "storages": {
+    "google-workspace": {
+      "en": {
+        "steps": [
+          "Choose My Drive, Shared with me, or Shared drives in the Google Workspace location selector. Shared drives require membership in the selected drive."
+        ],
+        "problems": [
+          "If Shared drives is empty, verify the signed-in Workspace account belongs to a shared drive and the organization permits the OAuth app."
+        ],
+        "links": [
+          {
+            "label": "Google shared drives",
+            "url": "https://developers.google.com/workspace/drive/api/guides/about-shareddrives"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "Google Workspace 위치 선택기에서 내 드라이브, 공유 문서함 또는 공유 드라이브를 선택하십시오. 공유 드라이브는 선택한 드라이브의 구성원이어야 사용할 수 있습니다."
+        ],
+        "problems": [
+          "공유 드라이브 목록이 비어 있으면 로그인한 Workspace 계정의 구성원 권한과 조직의 OAuth 앱 허용 정책을 확인하십시오."
+        ],
+        "links": [
+          {
+            "label": "Google 공유 드라이브",
+            "url": "https://developers.google.com/workspace/drive/api/guides/about-shareddrives"
+          }
+        ]
+      }
+    },
+    "sharepoint": {
+      "en": {
+        "steps": [
+          "In the SharePoint form, choose the site search scope (root, all, or URL), select the site and document library, then connect."
+        ],
+        "problems": [
+          "If a site is missing, use its exact site URL and confirm the signed-in account has access. Ask an administrator to grant the requested Sites and Files delegated permissions when consent is blocked."
+        ],
+        "links": [
+          {
+            "label": "SharePoint resources in Graph",
+            "url": "https://learn.microsoft.com/en-us/graph/api/resources/sharepoint?view=graph-rest-1.0"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "SharePoint 양식에서 사이트 검색 범위(루트, 전체 또는 URL)를 선택하고 사이트와 문서 라이브러리를 고른 뒤 연결하십시오."
+        ],
+        "problems": [
+          "사이트가 보이지 않으면 정확한 사이트 URL을 사용하고 로그인 계정의 접근 권한을 확인하십시오. 동의가 차단되면 관리자에게 요청한 Sites 및 Files 위임 권한의 승인을 요청하십시오."
+        ],
+        "links": [
+          {
+            "label": "Graph의 SharePoint 리소스",
+            "url": "https://learn.microsoft.com/en-us/graph/api/resources/sharepoint?view=graph-rest-1.0"
+          }
+        ]
+      }
+    },
+    "dropbox-business": {
+      "en": {
+        "steps": [
+          "Use a Dropbox app with the required team-space access, then sign in as a team member and choose the Dropbox Business drive."
+        ],
+        "problems": [
+          "Team folders outside the signed-in member's permissions remain unavailable even if the app has broad scopes."
+        ],
+        "links": []
+      },
+      "ko": {
+        "steps": [
+          "필요한 팀 공간 접근 권한이 있는 Dropbox 앱을 사용하고 팀 구성원으로 로그인한 뒤 Dropbox Business 드라이브를 선택하십시오."
+        ],
+        "problems": [
+          "앱에 넓은 권한 범위가 있어도 로그인한 구성원에게 권한이 없는 팀 폴더에는 접근할 수 없습니다."
+        ],
+        "links": []
+      }
+    },
+    "onedrive-business": {
+      "en": {
+        "steps": [
+          "Register the application for organizational accounts and use the tenant that owns the work or school OneDrive; grant Files.ReadWrite.All for write access or Files.Read.All for read-only access."
+        ],
+        "problems": [
+          "A personal Microsoft account cannot open an organization drive merely by using its link."
+        ],
+        "links": []
+      },
+      "ko": {
+        "steps": [
+          "조직 계정용 애플리케이션을 등록하고 회사 또는 학교 OneDrive가 속한 테넌트를 사용하십시오. 쓰기에는 Files.ReadWrite.All, 읽기 전용에는 Files.Read.All 권한을 부여하십시오."
+        ],
+        "problems": [
+          "개인 Microsoft 계정은 조직 드라이브 링크만으로 해당 드라이브에 접근할 수 없습니다."
+        ],
+        "links": []
+      }
+    },
+    "onedrive-china": {
+      "en": {
+        "steps": [
+          "Use a Microsoft application registered in the 21Vianet China cloud, not the global Microsoft registration."
+        ],
+        "problems": [
+          "China and global Microsoft tokens are not interchangeable; check the tenant and cloud choice before retrying."
+        ],
+        "links": [
+          {
+            "label": "Microsoft Graph national clouds",
+            "url": "https://learn.microsoft.com/en-us/graph/deployments"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "전역 Microsoft 등록 정보가 아닌 21Vianet 중국 클라우드에 등록한 Microsoft 애플리케이션을 사용하십시오."
+        ],
+        "problems": [
+          "중국 클라우드와 전역 Microsoft 토큰은 서로 바꿔 사용할 수 없습니다. 다시 시도하기 전에 테넌트와 클라우드 선택을 확인하십시오."
+        ],
+        "links": [
+          {
+            "label": "Microsoft Graph 국가별 클라우드",
+            "url": "https://learn.microsoft.com/en-us/graph/deployments"
+          }
+        ]
+      }
+    },
+    "sharepoint-china": {
+      "en": {
+        "steps": [
+          "Register the Microsoft application in the 21Vianet China cloud, then select the China SharePoint site and library."
+        ],
+        "problems": [
+          "A global-cloud registration or token will not access a 21Vianet site."
+        ],
+        "links": [
+          {
+            "label": "Microsoft Graph national clouds",
+            "url": "https://learn.microsoft.com/en-us/graph/deployments"
+          }
+        ]
+      },
+      "ko": {
+        "steps": [
+          "21Vianet 중국 클라우드에 Microsoft 애플리케이션을 등록한 뒤 중국 SharePoint 사이트와 라이브러리를 선택하십시오."
+        ],
+        "problems": [
+          "전역 클라우드의 등록 정보나 토큰으로는 21Vianet 사이트에 접근할 수 없습니다."
+        ],
+        "links": [
+          {
+            "label": "Microsoft Graph 국가별 클라우드",
+            "url": "https://learn.microsoft.com/en-us/graph/deployments"
+          }
+        ]
+      }
+    }
+  }
+}

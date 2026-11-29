@@ -21,8 +21,8 @@ public sealed record SettingsServiceOptions
     public IAutostartRegistration? Autostart { get; init; }
 
     /// <summary>
-    /// The update check; <see langword="null"/> for <see cref="ReleaseFeedUpdateChecker"/>, which makes no
-    /// network request unless the user configured a release feed.
+    /// The update check; <see langword="null"/> for <see cref="ReleaseFeedUpdateChecker"/>, which uses the
+    /// built-in release feed when the user has no override.
     /// </summary>
     public IUpdateChecker? UpdateChecker { get; init; }
 

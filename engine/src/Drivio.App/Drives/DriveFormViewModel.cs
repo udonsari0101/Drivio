@@ -43,8 +43,11 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
     private CancellationTokenSource? _operation;
     private CancellationTokenSource _lifetime = new();
     private ITimer? _letterTimer;
+    private ITimer? _signInTimer;
     private SynchronizationContext? _ui;
     private Guid? _signInInteraction;
+    private DateTimeOffset? _signInStartedUtc;
+    private DateTimeOffset? _signInExpiresUtc;
     private BrowserSignInRequest? _browserSignInRequest;
     private string? _unreadableKeyFile;
     private bool _recomputing;
@@ -403,6 +406,10 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
     [ObservableProperty]
     public partial string? SignInTimeLeft { get; private set; }
 
+    /// <summary>The fraction of the browser sign-in window still available.</summary>
+    [ObservableProperty]
+    public partial double SignInTimeLeftFraction { get; private set; }
+
     /// <summary>The address preview line (UIS-033); <see langword="null"/> when there is none.</summary>
     [ObservableProperty]
     public partial string? AddressPreview { get; private set; }
@@ -489,6 +496,7 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
         LocalizationSource.Current.Changed -= OnLanguageChanged;
         _letterTimer?.Dispose();
         _letterTimer = null;
+        ClearSignInWait();
         _operation?.Cancel();
         _lifetime.Cancel();
         if (IsNew && !_added && _services.Session.Engine is { } engine)
@@ -780,6 +788,10 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
         }
 
         CapabilityAnswer publicScope = _profile.Query(AppFeature.PublicScope, new CapabilityQuery(key));
+        CapabilityAnswer mountPublic = _profile.QueryMount(new MountKind(
+            UseLetter ? MountTargetKind.DriveLetter : MountTargetKind.Folder,
+            LocalDisk ? MountAppearance.LocalDisk : MountAppearance.NetworkDrive,
+            MountScope.Public));
         if (kindPolicy?.ForceScope is { } scope)
         {
             IsPublic = scope == MountScope.Public;
@@ -789,14 +801,12 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
         }
         else
         {
-            CapabilityAnswer mountPublic = _profile.QueryMount(new MountKind(
-                UseLetter ? MountTargetKind.DriveLetter : MountTargetKind.Folder,
-                LocalDisk ? MountAppearance.LocalDisk : MountAppearance.NetworkDrive,
-                MountScope.Public));
             CanPublic = publicScope.IsAvailable && mountPublic.IsAvailable || IsPublic;
             PublicReason = ReasonText(publicScope.IsAvailable ? mountPublic : publicScope);
             CanChooseScope = true;
         }
+        UpdatePublicServiceAction(publicScope, mountPublic, kindPolicy?.ForceScope != MountScope.Private
+            && key is not null && _profile.CanUseStorage(key).IsAvailable);
 
         CapabilityAnswer lanShare = _profile.Query(AppFeature.LanShare, new CapabilityQuery(key));
         CanShareOnLan = LocalDisk && IsPublic && lanShare.IsAvailable || ShareOnLan;

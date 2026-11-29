@@ -31,6 +31,7 @@
   -->
   <ItemGroup>
     <EmbeddedResource Include="Resources\*.json" WithCulture="false" LogicalName="Drivio.Localization.Resources.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="StorageGuides\*.json" LogicalName="Drivio.Localization.StorageGuides.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

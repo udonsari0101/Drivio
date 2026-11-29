@@ -18,7 +18,7 @@ $ArtifactsPath = [IO.Path]::GetFullPath($ArtifactsPath)
 if (-not $OutputPath) { $OutputPath = Join-Path $ArtifactsPath 'out' }
 $OutputPath = [IO.Path]::GetFullPath($OutputPath)
 
-$version = ([xml](Get-Content -LiteralPath (Join-Path $engine 'Directory.Build.props') -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+$version = ([xml](Get-Content -LiteralPath (Join-Path $repository 'Version.props') -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
 $packageName = "Drivio-Portable-$version-win-$Architecture.zip"
 $workingDirectory = Join-Path $ArtifactsPath "stage-$([Guid]::NewGuid().ToString('N'))"
 $bundle = Join-Path $workingDirectory 'bundle'

@@ -10,11 +10,15 @@
 
 ## 시작하기
 
-- **Windows 설치판**. `Drivio-Setup-*.exe`로 설치한 뒤 시작 메뉴에서 Drivio를 엽니다.
+- **Windows 설치판**. `Drivio-Setup-*.exe`의 **Options**에서 설치 폴더, 바로가기, Windows 로그인 시 자동 실행을 선택할 수 있습니다.
 - **Windows 포터블**. 쓰기 가능한 폴더에 ZIP을 풀고 WinFsp를 설치한 뒤 `Drivio-Portable.cmd`를 실행합니다. 프로필은 같은 위치의 `data` 폴더에 저장됩니다.
 - **Linux·macOS 포터블**. Linux에는 FUSE 3, macOS에는 macFUSE를 설치합니다. 쓰기 가능한 폴더에 압축을 풀고 `./drivio-portable`을 실행합니다.
 
 **드라이브 추가**에서 저장소 종류를 고르고 접속 정보를 입력합니다. Windows에서는 검색과 함께 개인·비즈니스·엔터프라이즈·NAS 필터를 사용할 수 있습니다.
+
+연결 단계의 **도움말**에서 선택한 서비스의 준비 과정, 입력값, 오류 해결 방법을 볼 수 있습니다. 드라이브 목록에서 행을 더블클릭하면 파일 관리자가 열립니다. 연결이 끊긴 드라이브는 연결을 먼저 시도합니다.
+
+**설정 → 업데이트**는 기본으로 GitHub Releases를 확인합니다. Windows 설치판은 해당 설치 파일을 다운로드하고 검증한 뒤 Drivio를 종료하고 설치 화면을 엽니다. 포터블과 다른 플랫폼은 릴리스 페이지를 엽니다. [릴리스](https://github.com/udonsari0101/Drivio/releases)
 
 <details>
 <summary>드라이브 추가 화면</summary>
@@ -36,7 +40,7 @@
 
 두 방식 모두 원격 저장소를 읽고 쓰며 같은 캐시와 전송 엔진을 사용합니다. Windows는 호환되는 드라이브를 빈 폴더로 연결할 수도 있습니다. Linux와 macOS는 마운트 폴더를 사용합니다.
 
-**개인 드라이브**는 현재 Windows 세션에서 사용합니다. **공용 드라이브**는 선택 설치인 Windows 서비스를 통해 같은 컴퓨터의 다른 사용자도 접근할 수 있습니다. 서비스는 Windows 로그인 전에도 연결할 수 있으며, 공용 로컬 디스크의 LAN 공유를 켜면 네트워크에서도 접근할 수 있습니다.
+**개인 드라이브**는 현재 Windows 세션에서 사용합니다. **공용 드라이브**는 선택 설치인 Windows 서비스를 통해 같은 컴퓨터의 다른 사용자도 접근할 수 있습니다. 연결 화면에서 **공용 드라이브 활성화**를 선택하면 서비스 설치에 필요한 관리자 승인을 요청합니다. 서비스는 Windows 로그인 전에도 연결할 수 있으며, 공용 로컬 디스크의 LAN 공유를 켜면 네트워크에서도 접근할 수 있습니다.
 
 | 마운트 옵션 | 사용 방법 |
 | --- | --- |
@@ -53,7 +57,7 @@
 - **대체 서버 주소**. 지원하는 서버형 연결에 예비 주소를 추가하면 기본 주소로 연결하지 못할 때 시도할 수 있습니다. 드라이브의 계정 정보와 폴더 경로는 같은 값을 사용합니다.
 - **재연결**. 일시적인 네트워크 오류로 연결이 끊기면 다시 연결을 시도합니다. 드라이브 상세에서 현재 상태와 오류 원인, 다시 시도나 재로그인 같은 조치를 확인할 수 있습니다.
 
-Windows에서 **Google Drive**를 처음 연결할 때 연결 화면의 **등록하고 로그인**을 누릅니다. Google Cloud 프로젝트에서 Drive API를 활성화하고 **데스크톱 앱** OAuth 클라이언트를 만든 뒤 내려받은 JSON을 가져옵니다. Drivio가 클라이언트 ID와 보안 비밀을 채우고 이후 같은 프로필에서 등록을 재사용합니다. [Google Drive 설정 안내](https://developers.google.com/workspace/drive/api/quickstart/python)
+Windows에서 **Google Drive**를 연결할 때 **등록하고 로그인**을 누릅니다. Google Cloud 프로젝트에서 Drive API를 활성화하고 **데스크톱 앱** OAuth 클라이언트를 만드세요. 내려받은 JSON을 등록 창에 끌어다 놓거나 **JSON 가져오기**를 누릅니다. 앱이 **테스트 중**이면 같은 프로젝트의 **Google Auth Platform → 대상 → 테스트 사용자**에서 로그인할 계정을 추가하세요. [Google Drive 설정 안내](https://developers.google.com/workspace/drive/api/quickstart/python) · [OAuth 테스트 사용자 안내](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview)
 
 ### 프록시와 VPN
 
@@ -133,7 +137,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\engine\installer\build.ps1
 대상 OS에서 .NET 10 SDK, Go 1.23.1 이상, C 도구로 빌드합니다. Linux는 FUSE 3 개발 헤더와 `pkg-config`가 필요하며 macOS는 macFUSE SDK가 필요합니다. 포터블만 빌드하려면 `--portable-only`를 추가합니다.
 
 ```sh
-sh packaging/unix/build.sh 0.1.0 artifacts/release
+sh packaging/unix/build.sh 0.1.1 artifacts/release
 ```
 
 ## 전송 검증

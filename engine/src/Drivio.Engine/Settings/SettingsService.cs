@@ -249,8 +249,15 @@ public sealed partial class SettingsService : IEngineSettingsService, IAsyncDisp
         try
         {
             AutostartState state = _autostart.GetState();
-            // A Windows Startup apps disable is an explicit user choice. A missing entry is not: repair it
-            // when the stored preference is enabled, including on the first launch with default settings.
+            if (loaded.Source == StoreLoadSource.Empty && _autostart.InstalledDefault is { } installedDefault)
+            {
+                // Use the installer's choice only for new profiles. Keep the existing entry when a saved document could not be read.
+                settings = settings with
+                {
+                    General = settings.General with { StartWithWindows = state != AutostartState.NotRegistered || (loaded.Error is null && installedDefault) },
+                };
+            }
+
             if (_autostart.IsSupported && settings.General.StartWithWindows && state == AutostartState.NotRegistered)
             {
                 _autostart.SetEnabled(true);

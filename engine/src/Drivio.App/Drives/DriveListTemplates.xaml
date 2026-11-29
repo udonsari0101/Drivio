@@ -628,7 +628,7 @@
                           drives:DriveListBehavior.SortMarks="True"
                           drives:DriveListBehavior.FillColumn="True"
                           drives:DriveListBehavior.Keyboard="True"
-                          drives:DriveListBehavior.DoubleClickCommand="{Binding DefaultActionCommand}"
+                          drives:DriveListBehavior.DoubleClickCommand="{Binding OpenRowCommand}"
                           drives:DriveListBehavior.Reorder="True"
                           drives:DriveListBehavior.TrackSelection="True"
                           AutomationProperties.AutomationId="Drive_List"

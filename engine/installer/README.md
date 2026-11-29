@@ -25,12 +25,21 @@ The script writes the MSI and setup EXE to `<ArtifactsPath>\installer\out` and p
 
 The MSI installs Drivio, its WireGuard component, and the classic Explorer menu. The optional **Drivio Service** enables public mounts and connections before sign-in. Settings and drives are kept during upgrades.
 
+Open **Options** to choose the installation folder, Start menu and desktop shortcuts, automatic launch at Windows sign-in, and the optional service. The Start menu shortcut is selected by default. The service requires the default Drivio folder in Program Files. Review the license and check the agreement box before choosing **Install**.
+
 | MSI property | Effect |
 | --- | --- |
+| `DRIVIO_INSTALL_START_MENU=0` | Omit the Start menu shortcut from a new installation. |
+| `DRIVIO_INSTALL_DESKTOP_SHORTCUT=1` | Create a desktop shortcut on a new installation. |
+| `DRIVIO_INSTALL_AUTOSTART=1` | Enable launch at Windows sign-in for a new profile. Saved Drivio preferences take precedence. |
 | `DRIVIO_INSTALL_SERVICE=1` | Install the optional service on a new installation. |
-| `INSTALLFOLDER=<folder>` | Set a custom installation directory. Pass it again when upgrading. |
+| `INSTALLFOLDER=<folder>` | Set a custom installation directory. Upgrades use the saved installation folder by default. |
 | `DRIVIO_PURGE_USER_DATA=1` | Remove the uninstalling user’s Drivio profile. |
 | `DRIVIO_PURGE_ALL_USER_DATA=1` | With the user-data purge property, also clean verified signed-out Windows profiles. |
+
+## Publishing updates
+
+Set `Version` in `Version.props` before building. For version `0.1.1`, publish a GitHub Release tagged `v0.1.1` and upload the setup EXEs with their generated names, such as `Drivio-Setup-0.1.1-x64.exe`. Drivio uses the matching native architecture and the SHA-256 digest provided by GitHub.
 
 ## Windows 11 context menu
 

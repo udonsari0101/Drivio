@@ -3,8 +3,8 @@
   Drivio-Setup-<version>-<architecture>.exe. The first page shows the GPL-3.0 licence of Drivio, with a note on the two
   prerequisites, and the licences of the parts of the setup program itself. The chain:
 
-    1. WinFsp 2.2, the unmodified MSI of the official release, embedded - only when no WinFsp 2.x is installed. An
-       installed WinFsp 1.x stops the setup with a message: it cannot be upgraded in place (SVC-011).
+    1. WinFsp 2.2, the unmodified MSI of the official release, embedded. Reuse an installed WinFsp 2.x. If only
+       WinFsp 1.x is installed, setup explains that it must first be removed.
     2. .NET Desktop Runtime 10 for this architecture, Microsoft's unmodified installer - only when no 10.x is installed. It is not
        redistributed: the setup engine downloads it from Microsoft's download location when it is needed and checks
        it against the pinned size and SHA-512 before running it (DotNetRuntimeMode Download). An offline build embeds
@@ -13,6 +13,9 @@
 
   Both prerequisites are permanent: removing Drivio leaves them installed, for they are separate products that
   other programs may use. Command-line variables (WixStdBA, NAME=value):
+    DRIVIO_INSTALL_START_MENU=0       omit the Start menu shortcut (installed by default)
+    DRIVIO_INSTALL_DESKTOP_SHORTCUT=1 create a desktop shortcut (off by default)
+    DRIVIO_INSTALL_AUTOSTART=1        start Drivio when the installing user signs in (off by default)
     DRIVIO_INSTALL_SERVICE=1   select the optional service for a new installation (decision D-04)
     DRIVIO_PURGE_USER_DATA=1   with /uninstall: also remove the uninstalling user's data (CLI-005, PER-012)
     DRIVIO_PURGE_ALL_USER_DATA=1   with /uninstall and DRIVIO_PURGE_USER_DATA=1: also clean verified other users
@@ -43,21 +46,45 @@
   </Bundle>
 <?endif?>
 
+<?ifdef AppIcon ?>
+  <?define DrivioThemeFile = RtfTheme.xml ?>
+<?else?>
+  <?define DrivioThemeFile = RtfTheme.NoIcon.xml ?>
+<?endif?>
+
   <Fragment>
     <BootstrapperApplication>
-      <!-- No options page: the installation folder is the MSI's native Program Files folder. -->
-      <bal:WixStandardBootstrapperApplication Theme="rtfLicense" LicenseFile="$(var.LicenseRtf)"
-                                              ShowVersion="yes" SuppressOptionsUI="yes" />
+      <!-- The theme uses the bundled ICO for its window; IconSourceFile above brands the outer EXE. -->
+<?ifdef DrivioLogoPng ?>
+      <bal:WixStandardBootstrapperApplication Theme="rtfLicense" ThemeFile="$(var.DrivioThemeFile)"
+                                              LocalizationFile="RtfTheme.wxl" LogoFile="$(var.DrivioLogoPng)"
+                                              LicenseFile="$(var.LicenseRtf)" ShowVersion="yes"
+                                              SuppressOptionsUI="no" />
+<?else?>
+      <bal:WixStandardBootstrapperApplication Theme="rtfLicense" ThemeFile="$(var.DrivioThemeFile)"
+                                              LocalizationFile="RtfTheme.wxl" LicenseFile="$(var.LicenseRtf)"
+                                              ShowVersion="yes" SuppressOptionsUI="no" />
+<?endif?>
+<?ifdef AppIcon ?>
+      <Payload Name="drivio.ico" SourceFile="$(var.AppIcon)" Compressed="yes" />
+<?endif?>
     </BootstrapperApplication>
 
-    <Variable Name="DRIVIO_INSTALL_SERVICE" Value="0" bal:Overridable="yes" />
+    <!-- The native Program Files folder matches the MSI architecture; upgrade search restores a saved path. -->
+    <Variable Name="InstallFolder" Type="formatted" Value="[ProgramFiles6432Folder]Drivio\" Persisted="yes" bal:Overridable="yes" />
+    <Variable Name="DRIVIO_INSTALL_START_MENU" Type="numeric" Value="1" bal:Overridable="yes" />
+    <Variable Name="DRIVIO_INSTALL_DESKTOP_SHORTCUT" Type="numeric" Value="0" bal:Overridable="yes" />
+    <Variable Name="DRIVIO_INSTALL_AUTOSTART" Type="numeric" Value="0" bal:Overridable="yes" />
+    <Variable Name="DRIVIO_INSTALL_SERVICE" Type="numeric" Value="0" bal:Overridable="yes" />
     <Variable Name="DRIVIO_PURGE_USER_DATA" Value="0" bal:Overridable="yes" />
     <Variable Name="DRIVIO_PURGE_ALL_USER_DATA" Value="0" bal:Overridable="yes" />
     <!-- The "Launch" button of the last page starts the App for the user, which then sets itself up for that user
          (start-up entry, File Explorer extension). -->
-    <Variable Name="LaunchTarget" Value="[ProgramFiles6432Folder]Drivio\Drivio.App.exe" />
+    <Variable Name="LaunchTarget" Type="formatted" Value="[InstallFolder]\Drivio.App.exe" />
 
     <!-- ===== Detection ===== -->
+    <util:RegistrySearch Id="DrivioInstallFolderSearch" Root="HKLM" Key="SOFTWARE\Drivio\Installation"
+                         Value="InstallFolder" Result="value" Variable="InstallFolder" Bitness="default" />
 
     <!-- WinFsp 1.x installers used an upgrade code of their own and cannot be upgraded; WinFsp 2.x shares one. -->
     <util:ProductSearch Id="WinFsp1Search" UpgradeCode="82F812D9-4083-4EF1-8BC8-0F1EDA05B46B" Result="version" Variable="WINFSP1_VERSION" />
@@ -70,7 +97,9 @@
     <!-- Windows 10 build 14393 or later; the native processor must match the package. -->
     <bal:Condition Message="!(loc.RequiresWindows)" Condition="WixBundleInstalled OR (WindowsBuildNumber &gt;= 14393)" />
     <bal:Condition Message="!(loc.RequiresArchitecture)" Condition="WixBundleInstalled OR (NativeMachine = $(var.NativeMachine))" />
-    <bal:Condition Message="!(loc.WinFsp1Installed)" Condition="WixBundleInstalled OR (NOT WINFSP1_VERSION)" />
+    <!-- ProductSearch sets a missing version to v0.0.0.0, which still counts as a set variable. -->
+    <bal:Condition Message="!(loc.WinFsp1Installed)"
+                   Condition="WixBundleInstalled OR (WINFSP2_VERSION &gt;= v2.0.0.0) OR (WINFSP1_VERSION = v0.0.0.0)" />
 
     <!-- ===== Chain ===== -->
 
@@ -79,7 +108,7 @@
       <MsiPackage Id="WinFsp"
                   SourceFile="$(var.WinFspMsi)"
                   Name="prerequisites\winfsp-$(var.WinFspVersion).msi"
-                  InstallCondition="NOT WINFSP2_VERSION"
+                  InstallCondition="WINFSP2_VERSION &lt; v2.0.0.0"
                   Permanent="yes"
                   Visible="yes"
                   Vital="yes"
@@ -89,7 +118,7 @@
       <ExePackage Id="DotNetDesktopRuntime10"
                   SourceFile="$(var.DotNetRuntimeExe)"
                   Name="prerequisites\$(var.DotNetRuntimeFileName)"
-                  DetectCondition="DOTNET_DESKTOP10_VERSION"
+                  DetectCondition="DOTNET_DESKTOP10_VERSION &gt;= v10.0.0.0"
                   InstallArguments="/install /quiet /norestart"
                   PerMachine="yes"
                   Permanent="yes"
@@ -99,7 +128,7 @@
       <!-- Downloaded at install time from Microsoft's official download location, only when it is missing; the
            setup engine refuses a file whose size or SHA-512 differs from the pins (installer/prerequisites.psd1). -->
       <ExePackage Id="DotNetDesktopRuntime10"
-                  DetectCondition="DOTNET_DESKTOP10_VERSION"
+                  DetectCondition="DOTNET_DESKTOP10_VERSION &gt;= v10.0.0.0"
                   InstallArguments="/install /quiet /norestart"
                   PerMachine="yes"
                   Permanent="yes"
@@ -115,6 +144,10 @@
 <?endif?>
 
       <MsiPackage Id="Drivio" SourceFile="$(var.Drivio.Msi.TargetPath)" Vital="yes">
+        <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" Condition="WixBundleAction = 6" />
+        <MsiProperty Name="DRIVIO_INSTALL_START_MENU" Value="[DRIVIO_INSTALL_START_MENU]" />
+        <MsiProperty Name="DRIVIO_INSTALL_DESKTOP_SHORTCUT" Value="[DRIVIO_INSTALL_DESKTOP_SHORTCUT]" />
+        <MsiProperty Name="DRIVIO_INSTALL_AUTOSTART" Value="[DRIVIO_INSTALL_AUTOSTART]" />
         <MsiProperty Name="DRIVIO_INSTALL_SERVICE" Value="[DRIVIO_INSTALL_SERVICE]" />
         <MsiProperty Name="DRIVIO_PURGE_USER_DATA" Value="[DRIVIO_PURGE_USER_DATA]" />
         <MsiProperty Name="DRIVIO_PURGE_ALL_USER_DATA" Value="[DRIVIO_PURGE_ALL_USER_DATA]" />

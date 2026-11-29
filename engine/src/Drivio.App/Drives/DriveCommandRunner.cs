@@ -54,10 +54,12 @@ internal sealed class DriveCommandRunner
     /// <summary>Connects a drive and, when that fails for a reason that needs the user, shows the connection-error dialog.</summary>
     /// <param name="driveId">The drive.</param>
     /// <param name="cancellationToken">Cancels the attempt (the engine returns the drive to "not connected").</param>
+    /// <param name="openFileManager">Whether to open the connected mount. Null follows the general setting.</param>
     /// <returns>The outcome; <see langword="null"/> when there is no engine or it could not be reached.</returns>
-    public async Task<DriveOperationResult?> ConnectAsync(Guid driveId, CancellationToken cancellationToken = default)
+    public async Task<DriveOperationResult?> ConnectAsync(Guid driveId, CancellationToken cancellationToken = default, bool? openFileManager = null)
     {
-        DriveOperationResult? result = await CallAsync(engine => engine.Drives.ConnectAsync(driveId, DriveConnectOptions.Default, cancellationToken)).ConfigureAwait(true);
+        DriveOperationResult? result = await CallAsync(engine => engine.Drives.ConnectAsync(driveId,
+            DriveConnectOptions.Default with { OpenFileManager = openFileManager }, cancellationToken)).ConfigureAwait(true);
         if (result is { Succeeded: false, Error: { } error } && ShouldReport(result))
         {
             await ReportConnectFailureAsync(driveId, NameOf(result.Drive, driveId), error).ConfigureAwait(true);
@@ -68,10 +70,12 @@ internal sealed class DriveCommandRunner
 
     /// <summary>Signs in to a drive's storage again and connects it.</summary>
     /// <param name="driveId">The drive.</param>
+    /// <param name="openFileManager">Whether to open the connected mount. Null follows the general setting.</param>
     /// <returns>The outcome; <see langword="null"/> when there is no engine.</returns>
-    public async Task<DriveOperationResult?> SignInAsync(Guid driveId)
+    public async Task<DriveOperationResult?> SignInAsync(Guid driveId, bool? openFileManager = null)
     {
-        DriveOperationResult? result = await CallAsync(engine => engine.Drives.SignInAsync(driveId, DriveConnectOptions.Default, CancellationToken.None)).ConfigureAwait(true);
+        DriveOperationResult? result = await CallAsync(engine => engine.Drives.SignInAsync(driveId,
+            DriveConnectOptions.Default with { OpenFileManager = openFileManager }, CancellationToken.None)).ConfigureAwait(true);
         if (result is { Succeeded: false, Error: { } error } && ShouldReport(result))
         {
             await ReportConnectFailureAsync(driveId, NameOf(result.Drive, driveId), error).ConfigureAwait(true);

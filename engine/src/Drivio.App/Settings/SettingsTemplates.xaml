@@ -551,6 +551,24 @@
                     Content="{loc:Text settings.update.open.download.page}"
                     Visibility="{Binding CanOpenDownloadPage, Converter={StaticResource Drivio.BoolToVisibility}}"
                     AutomationProperties.AutomationId="Settings_Update_OpenDownloadPage" />
+            <StackPanel Margin="0,6,0,0"
+                        Orientation="Horizontal"
+                        Visibility="{Binding CanInstallUpdate, Converter={StaticResource Drivio.BoolToVisibility}}">
+                <Button Style="{StaticResource Drivio.Settings.Button}"
+                        Command="{Binding DownloadAndInstallCommand}"
+                        Content="{loc:Text ui.settings.update.download.install}"
+                        AutomationProperties.AutomationId="Settings_Update_DownloadAndInstall" />
+                <Button Margin="8,0,0,0"
+                        Style="{StaticResource Drivio.LinkButton}"
+                        Command="{Binding CancelDownloadCommand}"
+                        Content="{loc:Text ui.settings.update.cancel.download}"
+                        Visibility="{Binding IsDownloading, Converter={StaticResource Drivio.BoolToVisibility}}"
+                        AutomationProperties.AutomationId="Settings_Update_CancelDownload" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource Drivio.Settings.Hint}"
+                       Text="{Binding InstallStatusText}"
+                       Visibility="{Binding InstallStatusText, Converter={x:Static settings:TextVisibilityConverter.Instance}}"
+                       AutomationProperties.AutomationId="Settings_Update_InstallStatus" />
             <Button Margin="0,6,0,0"
                     Style="{StaticResource Drivio.LinkButton}"
                     Command="{Binding SkipVersionCommand}"

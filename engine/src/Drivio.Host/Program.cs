@@ -42,6 +42,13 @@ internal static class HostProgram
         ArgumentNullException.ThrowIfNull(shell);
         ArgumentNullException.ThrowIfNull(sparse);
         ArgumentNullException.ThrowIfNull(autostart);
+
+        bool portable = AppPathLayout.IsPortableMode(Environment.GetEnvironmentVariable(AppPathLayout.PortableModeEnvironmentVariable));
+        if (arguments is [InstalledAutostartCommand.Switch])
+        {
+            return portable ? ExitCodes.InvalidCommandLine : InstalledAutostartCommand.Run(console);
+        }
+
         HostCommandLine commandLine = CommandLineParser.ParseHost(arguments);
         if (!commandLine.IsValid)
         {
@@ -61,7 +68,6 @@ internal static class HostProgram
             return ExitCodes.Success;
         }
 
-        bool portable = AppPathLayout.IsPortableMode(Environment.GetEnvironmentVariable(AppPathLayout.PortableModeEnvironmentVariable));
         if (portable)
         {
             if (commandLine.Command != HostCommandKind.Run)

@@ -1,18 +1,23 @@
+using System.ComponentModel;
 using System.Globalization;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Drivio.Core.Engine;
 using Drivio.Core.Settings;
+using Drivio.Localization;
 
 namespace Drivio.Desktop;
 
 /// <summary>
 /// The Settings page (docs/UI.md "Settings"): a category list on the leading side (General, Language and appearance,
-/// Cache) and one scrolling form with a heading and a line per category; rows are check boxes (28 DIP apart) or
+/// Cache, Update) and one scrolling form with a heading and a line per category; rows are check boxes (28 DIP apart) or
 /// label-above inputs no wider than 360 DIP. The Avalonia shell keeps its Save button in the footer. The page is built
 /// from a snapshot of the settings, and Save writes the same four sections with the same values as before the
 /// redesign. Choosing a category scrolls to it; Tab, Enter or Space on the list then moves into that category.
@@ -22,6 +27,16 @@ internal sealed partial class MainWindow
     private const double SettingsInputWidth = 360;
 
     private TextBlock? _settingsMessage;
+
+    private int _settingsSelectedIndex;
+    private UpdateCheckResult? _settingsUpdateResult;
+    private string? _settingsUpdateFailure;
+    private bool _settingsUpdateChecking;
+    private TextBlock? _settingsUpdateCurrentVersion;
+    private TextBlock? _settingsUpdateResultText;
+    private TextBlock? _settingsUpdateGuidance;
+    private Button? _settingsUpdateCheck;
+    private Button? _settingsUpdateOpenPage;
 
     /// <summary>The category list of the Settings page shown last (for the smoke run).</summary>
     private ListBox? _settingsIndex;
@@ -107,10 +122,43 @@ internal sealed partial class MainWindow
             Seconds(T("settings.cache.write.lifetime", U("Write cache: keep content for", "쓰기 캐시 보존 시간")), write),
             keep);
 
+        // Updates are checked by the engine only when requested here. On all desktop platforms this page
+        // opens the release page for a manual download; it does not install a package.
+        var updateCurrentVersion = Ui.Text(string.Empty, "secondary");
+        AutomationProperties.SetAutomationId(updateCurrentVersion, "Settings_Update_CurrentVersion");
+        var updateResult = Ui.Text(string.Empty);
+        AutomationProperties.SetAutomationId(updateResult, "Settings_Update_Result");
+        AutomationProperties.SetLiveSetting(updateResult, AutomationLiveSetting.Polite);
+        var updateGuidance = Ui.Text(U("Choose and install the package for this computer from the release page.",
+            "릴리스 페이지에서 이 컴퓨터에 맞는 패키지를 선택해 설치하십시오."), "secondary");
+        var updateCheck = Ui.Button("Settings_Update_Check",
+            T(SettingsStringKeys.Update.Check, U("Check for updates", "업데이트 확인")));
+        updateCheck.Click += async (_, _) => await CheckSettingsUpdateAsync();
+        var updateOpenPage = Ui.Button("Settings_Update_OpenDownloadPage",
+            T(SettingsStringKeys.Update.OpenDownloadPage, U("Open download page", "다운로드 페이지 열기")), "link");
+        updateOpenPage.Click += async (_, _) => await OpenSettingsUpdatePageAsync();
+        var updateActions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12,
+            Children = { updateCheck, updateOpenPage },
+        };
+        string updateTitle = T("settings.section.update", U("Update", "업데이트"));
+        var updates = Section("Settings_Section_Update", updateTitle,
+            updateCurrentVersion, updateActions, updateResult, updateGuidance);
+        _settingsUpdateCurrentVersion = updateCurrentVersion;
+        _settingsUpdateResultText = updateResult;
+        _settingsUpdateGuidance = updateGuidance;
+        _settingsUpdateCheck = updateCheck;
+        _settingsUpdateOpenPage = updateOpenPage;
+        RefreshSettingsUpdateStatus();
+
         form.Children.Add(general);
         form.Children.Add(appearance);
         form.Children.Add(caching);
+        form.Children.Add(updates);
         general.IsEnabled = appearance.IsEnabled = caching.IsEnabled = editable;
+        updates.IsEnabled = live;
 
         var scroll = new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = new FormColumn(688) { Child = form } };
         AutomationProperties.SetAutomationId(scroll, "Settings_Scroll");
@@ -124,6 +172,7 @@ internal sealed partial class MainWindow
             ("Settings_Index_General", generalTitle, (Control)general),
             ("Settings_Index_Language", appearanceTitle, appearance),
             ("Settings_Index_Cache", cacheTitle, caching),
+            ("Settings_Index_Update", updateTitle, updates),
         })
         {
             var item = new ListBoxItem { Content = title, Tag = section };
@@ -131,12 +180,21 @@ internal sealed partial class MainWindow
             AutomationProperties.SetName(item, title);
             index.Items.Add(item);
         }
-        index.SelectedIndex = 0;
+        index.SelectedIndex = Math.Clamp(_settingsSelectedIndex, 0, index.ItemCount - 1);
         index.SelectionChanged += (_, _) =>
         {
             if (index.SelectedItem is ListBoxItem { Tag: Control section })
+            {
+                _settingsSelectedIndex = index.SelectedIndex;
                 section.BringIntoView(new Rect(0, 0, section.Bounds.Width, scroll.Viewport.Height));
+            }
         };
+        if (_settingsSelectedIndex > 0)
+            scroll.AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                if (_page == Page.Settings && index.SelectedItem is ListBoxItem { Tag: Control section })
+                    section.BringIntoView(new Rect(0, 0, section.Bounds.Width, scroll.Viewport.Height));
+            }, DispatcherPriority.Loaded);
         // Tab (or Enter, Space) on the category list enters the chosen category: without this the next tab stop is
         // the first control of General, and focusing it scrolls the form back to the top.
         index.AddHandler(KeyDownEvent, (_, args) =>
@@ -245,6 +303,134 @@ internal sealed partial class MainWindow
                 Children = { Ui.Text(label), new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { box, unit } } },
             };
         }
+    }
+
+    private async Task CheckSettingsUpdateAsync()
+    {
+        if (_engine is not { } engine || _operation is not null || _closing || _settingsUpdateChecking)
+            return;
+
+        _settingsUpdateChecking = true;
+        _settingsUpdateFailure = null;
+        _settingsUpdateResult = null;
+        RefreshSettingsUpdateStatus();
+        try
+        {
+            await RunAsync(async token =>
+            {
+                try
+                {
+                    _settingsUpdateResult = await engine.Settings.CheckForUpdateAsync(token);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (EngineException exception)
+                {
+                    _settingsUpdateFailure = _text.GetText(exception.Error);
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException and not OperationCanceledException)
+                {
+                    _settingsUpdateFailure = T(SettingsStringKeys.Update.FailedFeed,
+                        U("The update information could not be read.", "업데이트 정보를 읽지 못했습니다."));
+                }
+            }, T(SettingsStringKeys.Update.Checking, U("Checking for updates…", "업데이트를 확인하는 중…")), renderPage: false);
+        }
+        finally
+        {
+            _settingsUpdateChecking = false;
+            RefreshSettingsUpdateStatus();
+        }
+    }
+
+    private async Task OpenSettingsUpdatePageAsync()
+    {
+        Uri? page = _settingsUpdateResult is { FailureKey: null, IsUpToDate: false } result
+            ? result.DownloadPage : null;
+        if (_closing || page is not { IsAbsoluteUri: true } || page.Scheme != Uri.UriSchemeHttps ||
+            !string.IsNullOrEmpty(page.UserInfo))
+            return;
+
+        try
+        {
+            if (await Launcher.LaunchUriAsync(page))
+                return;
+        }
+        catch (Exception exception) when (exception is IOException or Win32Exception or InvalidOperationException
+                                         or NotSupportedException or UnauthorizedAccessException)
+        {
+            // The operating system could not hand the verified page to a browser.
+        }
+        SetMessage(U("Could not open the release page.", "릴리스 페이지를 열지 못했습니다."), error: true);
+    }
+
+    private void RefreshSettingsUpdateStatus()
+    {
+        if (_settingsUpdateCurrentVersion is null || _settingsUpdateResultText is null ||
+            _settingsUpdateGuidance is null || _settingsUpdateCheck is null || _settingsUpdateOpenPage is null)
+            return;
+
+        string current = _settingsUpdateResult?.CurrentVersion ?? SettingsProductVersion();
+        _settingsUpdateCurrentVersion.Text = string.Format(_text.Culture,
+            U("Current version: {0}", "현재 버전: {0}"), current);
+
+        string status;
+        StatusTone tone;
+        if (_settingsUpdateChecking)
+        {
+            status = T(SettingsStringKeys.Update.Checking, U("Checking for updates…", "업데이트를 확인하는 중…"));
+            tone = StatusTone.Busy;
+        }
+        else if (_settingsUpdateFailure is { } failure)
+        {
+            status = failure;
+            tone = StatusTone.Danger;
+        }
+        else if (_settingsUpdateResult is { FailureKey: { } failureKey })
+        {
+            status = T(failureKey, U("The update check could not finish.", "업데이트 확인을 완료하지 못했습니다."));
+            tone = StatusTone.Danger;
+        }
+        else if (_settingsUpdateResult is { IsUpToDate: true })
+        {
+            status = T(SettingsStringKeys.Update.UpToDate, U("Drivio is up to date.", "Drivio가 최신 버전입니다."));
+            tone = StatusTone.Success;
+        }
+        else if (_settingsUpdateResult is { } result)
+        {
+            status = TF(SettingsStringKeys.Update.Available,
+                U("Version {0} is available (released {1}).", "버전 {0}을 사용할 수 있습니다 (출시일 {1})."),
+                result.LatestVersion ?? string.Empty,
+                result.ReleaseDate?.ToLocalTime().ToString("d", _text.Culture)
+                    ?? T(UiStringKeys.Common.Unknown, U("Unknown", "알 수 없음")));
+            tone = StatusTone.Info;
+        }
+        else
+        {
+            status = string.Empty;
+            tone = StatusTone.Neutral;
+        }
+
+        _settingsUpdateResultText.Text = status;
+        _settingsUpdateResultText.IsVisible = status.Length > 0;
+        Ui.SetTone(_settingsUpdateResultText, tone);
+        bool hasPage = !_settingsUpdateChecking && _settingsUpdateResult is { FailureKey: null, IsUpToDate: false,
+            DownloadPage: { IsAbsoluteUri: true } page } && page.Scheme == Uri.UriSchemeHttps &&
+            string.IsNullOrEmpty(page.UserInfo);
+        _settingsUpdateOpenPage.IsVisible = hasPage;
+        _settingsUpdateOpenPage.IsEnabled = hasPage && _operation is null;
+        _settingsUpdateGuidance.IsVisible = hasPage;
+        _settingsUpdateCheck.IsEnabled = !_settingsUpdateChecking && _operation is null && _engine is not null;
+    }
+
+    private static string SettingsProductVersion()
+    {
+        string? version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? typeof(MainWindow).Assembly.GetName().Version?.ToString();
+        if (string.IsNullOrEmpty(version)) return "?";
+        int plus = version.IndexOf('+', StringComparison.Ordinal);
+        return plus > 0 ? version[..plus] : version;
     }
 
     /// <summary>

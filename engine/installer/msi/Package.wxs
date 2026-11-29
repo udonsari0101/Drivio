@@ -3,12 +3,11 @@
   Drivio-<version>-<architecture>.msi: Drivio for every user of the machine, in its native Program Files folder.
 
   - Feature "Main" (always installed): Drivio.App, Drivio.Host and the libraries they share, the File Explorer
-    extension at shell\Drivio.ShellExtension.dll, LICENSE.txt and the third-party notices, and a Start-menu
-    shortcut to the App.
+    extension at shell\Drivio.ShellExtension.dll, LICENSE.txt and the third-party notices.
+  - Separate features control the Start menu shortcut, desktop shortcut and first sign-in registration.
   - Feature "Service" (optional, off unless DRIVIO_INSTALL_SERVICE=1 or chosen in the dialog, decision D-04):
     Drivio.Service, registered with the service control manager the way its own install switch registers it.
-  - Not done by this package, by design: no Explorer registration and no start-up (Run) entry - the installed
-    App writes both for each user -, no firewall rule, no event-log source, no Explorer restart (SVC-011).
+  - The installed app handles per-user Explorer registration and changes to the sign-in preference.
   - Uninstall, for the user who runs it: Drivio.Host.exe with the switch unregister-shell, and with the switch
     uninstall-cleanup as well when DRIVIO_PURGE_USER_DATA=1 (CLI-005, PER-012). Other signed-out users' data is
     cleaned only when DRIVIO_PURGE_ALL_USER_DATA=1 is also set. A major upgrade runs none of these actions, so drives
@@ -54,6 +53,13 @@
 
     <!-- ===== Public properties ===== -->
 
+    <Property Id="DRIVIO_INSTALL_START_MENU" Secure="yes" />
+    <Property Id="DRIVIO_INSTALL_DESKTOP_SHORTCUT" Secure="yes" />
+    <Property Id="DRIVIO_INSTALL_AUTOSTART" Secure="yes" />
+    <Property Id="DRIVIO_PREVIOUS_INSTALL_FOLDER" Secure="yes">
+      <RegistrySearch Id="DrivioInstallFolderSearch" Root="HKLM" Key="SOFTWARE\Drivio\Installation"
+                      Name="InstallFolder" Type="raw" />
+    </Property>
     <!-- 1: select the optional service feature for a new installation. -->
     <Property Id="DRIVIO_INSTALL_SERVICE" Secure="yes" />
     <!-- 1: at uninstall, also remove the uninstalling user's configuration, secrets, cache and logs. -->
@@ -89,14 +95,31 @@
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
 
     <Feature Id="Main" Title="!(loc.FeatureMainTitle)" Description="!(loc.FeatureMainDescription)"
-             Level="1" AllowAbsent="no" AllowAdvertise="no" Display="expand">
+             Level="1" AllowAbsent="no" AllowAdvertise="no" Display="expand" ConfigurableDirectory="INSTALLFOLDER">
       <ComponentRef Id="AppExecutable" />
       <ComponentRef Id="HostExecutable" />
+      <ComponentRef Id="InstallationMarker" />
       <ComponentGroupRef Id="MainFiles" />
       <ComponentGroupRef Id="ShellExtension" />
 
+      <Feature Id="StartMenu" Title="!(loc.FeatureStartMenuTitle)" Description="!(loc.FeatureStartMenuDescription)"
+               Level="1" AllowAdvertise="no">
+        <Level Value="1000" Condition="DRIVIO_INSTALL_START_MENU = 0" />
+        <ComponentRef Id="StartMenuShortcut" />
+      </Feature>
+      <Feature Id="DesktopShortcut" Title="!(loc.FeatureDesktopShortcutTitle)" Description="!(loc.FeatureDesktopShortcutDescription)"
+               Level="1000" AllowAdvertise="no">
+        <Level Value="1" Condition="DRIVIO_INSTALL_DESKTOP_SHORTCUT = 1" />
+        <ComponentRef Id="DesktopShortcutComponent" />
+      </Feature>
+      <Feature Id="Autostart" Title="!(loc.FeatureAutostartTitle)" Description="!(loc.FeatureAutostartDescription)"
+               Level="1000" AllowAdvertise="no">
+        <Level Value="1" Condition="DRIVIO_INSTALL_AUTOSTART = 1" />
+        <ComponentRef Id="AutostartSelection" />
+      </Feature>
       <Feature Id="Service" Title="!(loc.FeatureServiceTitle)" Description="!(loc.FeatureServiceDescription)"
                Level="1000" AllowAdvertise="no">
         <Level Value="1" Condition="DRIVIO_INSTALL_SERVICE = 1" />
@@ -108,12 +131,36 @@
     <!-- ===== Main feature ===== -->
 
     <Component Id="AppExecutable" Directory="INSTALLFOLDER">
-      <File Id="DrivioAppExe" Source="$(var.StagingMain)\Drivio.App.exe" KeyPath="yes">
-        <Shortcut Id="DrivioStartMenuShortcut" Directory="ProgramMenuFolder" Name="!(loc.ShortcutName)"
-                  Description="!(loc.ShortcutDescription)" WorkingDirectory="INSTALLFOLDER">
-          <ShortcutProperty Key="System.AppUserModel.ID" Value="Drivio.Desktop" />
-        </Shortcut>
-      </File>
+      <File Id="DrivioAppExe" Source="$(var.StagingMain)\Drivio.App.exe" KeyPath="yes" />
+    </Component>
+
+    <Component Id="InstallationMarker" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="ApplicationPath" Type="string"
+                     Value="[INSTALLFOLDER]Drivio.App.exe" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="InstallFolder" Type="string"
+                     Value="[INSTALLFOLDER]" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="ProductCode" Type="string"
+                     Value="[ProductCode]" />
+    </Component>
+
+    <Component Id="StartMenuShortcut" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      <Shortcut Id="DrivioStartMenuShortcut" Directory="ProgramMenuFolder" Name="!(loc.ShortcutName)"
+                Description="!(loc.ShortcutDescription)" Target="[INSTALLFOLDER]Drivio.App.exe" WorkingDirectory="INSTALLFOLDER">
+        <ShortcutProperty Key="System.AppUserModel.ID" Value="Drivio.Desktop" />
+      </Shortcut>
+    </Component>
+
+    <Component Id="DesktopShortcutComponent" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      <Shortcut Id="DrivioDesktopShortcut" Directory="DesktopFolder" Name="!(loc.ShortcutName)"
+                Description="!(loc.ShortcutDescription)" Target="[INSTALLFOLDER]Drivio.App.exe" WorkingDirectory="INSTALLFOLDER">
+        <ShortcutProperty Key="System.AppUserModel.ID" Value="Drivio.Desktop" />
+      </Shortcut>
+    </Component>
+
+    <Component Id="AutostartSelection" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="AutostartSelected" Type="integer" Value="1" KeyPath="yes" />
     </Component>
 
     <Component Id="HostExecutable" Directory="INSTALLFOLDER">
@@ -205,13 +252,26 @@
     <CustomAction Id="DrivioUninstallCleanupOtherUsers" FileRef="DrivioHostExe" ExeCommand="--uninstall-cleanup --all-users"
                   Execute="deferred" Impersonate="no" Return="ignore" />
 
+    <!-- Commit the current user's sign-in preference only after a successful fresh install. -->
+    <CustomAction Id="DrivioInitializeAutostart" FileRef="DrivioHostExe" ExeCommand="--initialize-installed-autostart"
+                  Execute="commit" Impersonate="yes" TerminalServerAware="yes" Return="ignore" />
+
+    <SetDirectory Id="INSTALLFOLDER" Value="[DRIVIO_PREVIOUS_INSTALL_FOLDER]" Sequence="both"
+                  Condition="NOT INSTALLFOLDER AND DRIVIO_PREVIOUS_INSTALL_FOLDER" />
+    <SetProperty Id="DRIVIO_PROTECTED_INSTALL_FOLDER" Value="[ProgramFiles6432Folder]Drivio\" After="CostFinalize" Sequence="execute" />
+    <CustomAction Id="DrivioRequireProtectedServiceFolder" Error="!(loc.ServiceRequiresProgramFiles)" />
+
     <InstallExecuteSequence>
+      <Custom Action="DrivioRequireProtectedServiceFolder" Before="InstallValidate"
+              Condition="(&amp;Service = 3) AND (NOT (INSTALLFOLDER ~= DRIVIO_PROTECTED_INSTALL_FOLDER))" />
+      <Custom Action="DrivioInitializeAutostart" Before="InstallFinalize"
+              Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND (&amp;Autostart = 3) AND (DRIVIO_DOTNET10_REGISTERED OR DRIVIO_DOTNET10_DEFAULT)" />
       <Custom Action="DrivioUnregisterShell" Before="RemoveFiles"
               Condition="(REMOVE~=&quot;ALL&quot;) AND (NOT UPGRADINGPRODUCTCODE) AND (DRIVIO_DOTNET10_REGISTERED OR DRIVIO_DOTNET10_DEFAULT)" />
       <Custom Action="DrivioUninstallCleanup" After="DrivioUnregisterShell"
               Condition="(REMOVE~=&quot;ALL&quot;) AND (NOT UPGRADINGPRODUCTCODE) AND (DRIVIO_PURGE_USER_DATA = 1) AND (DRIVIO_DOTNET10_REGISTERED OR DRIVIO_DOTNET10_DEFAULT)" />
       <Custom Action="DrivioUninstallCleanupOtherUsers" After="DrivioUninstallCleanup"
-              Condition="(REMOVE~=&quot;ALL&quot;) AND (NOT UPGRADINGPRODUCTCODE) AND (DRIVIO_PURGE_USER_DATA = 1) AND (DRIVIO_PURGE_ALL_USER_DATA = 1) AND (DRIVIO_DOTNET10_REGISTERED OR DRIVIO_DOTNET10_DEFAULT)" />
+              Condition="(REMOVE~=&quot;ALL&quot;) AND (NOT UPGRADINGPRODUCTCODE) AND (DRIVIO_PURGE_USER_DATA = 1) AND (DRIVIO_PURGE_ALL_USER_DATA = 1) AND (INSTALLFOLDER ~= DRIVIO_PROTECTED_INSTALL_FOLDER) AND (DRIVIO_DOTNET10_REGISTERED OR DRIVIO_DOTNET10_DEFAULT)" />
     </InstallExecuteSequence>
 
     <!-- ===== User interface ===== -->

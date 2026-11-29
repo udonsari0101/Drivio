@@ -296,6 +296,16 @@ internal sealed class DriveError
     public string? Status { get; init; }
 
     public List<DriveErrorDetail>? Errors { get; init; }
+
+    public List<DriveErrorInfo>? Details { get; init; }
+}
+
+internal sealed class DriveErrorInfo
+{
+    [JsonPropertyName("@type")]
+    public string? Type { get; init; }
+
+    public string? Reason { get; init; }
 }
 
 internal sealed class DriveErrorDetail

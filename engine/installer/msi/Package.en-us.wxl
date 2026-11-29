@@ -9,8 +9,15 @@
   <String Id="RequiresArchitecture" Value="This Drivio package does not match the native processor architecture of this Windows installation." />
   <String Id="FeatureMainTitle" Value="Drivio" />
   <String Id="FeatureMainDescription" Value="The Drivio application, its background engine and the File Explorer extension." />
+  <String Id="FeatureStartMenuTitle" Value="Start menu shortcut" />
+  <String Id="FeatureStartMenuDescription" Value="Add Drivio to the Start menu app list for all users." />
+  <String Id="FeatureDesktopShortcutTitle" Value="Desktop shortcut" />
+  <String Id="FeatureDesktopShortcutDescription" Value="Add a Drivio shortcut to the desktop for all users." />
+  <String Id="FeatureAutostartTitle" Value="Start Drivio when I sign in" />
+  <String Id="FeatureAutostartDescription" Value="Set up Drivio to start in the notification area when you sign in to Windows." />
   <String Id="FeatureServiceTitle" Value="Drivio Service (optional)" />
   <String Id="FeatureServiceDescription" Value="A Windows service for public drives, drives that connect before you sign in, and drive letters for programs that run as administrator. Most users do not need it." />
+  <String Id="ServiceRequiresProgramFiles" Value="Installing Drivio Service requires the default Drivio folder in Program Files. Select the default folder or clear the Windows service option." />
   <String Id="ShortcutName" Value="Drivio" />
   <String Id="ShortcutDescription" Value="Mount remote storage as Windows drives" />
 </WixLocalization>

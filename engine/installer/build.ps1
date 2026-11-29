@@ -4,7 +4,7 @@
     Builds Drivio-<version>-<architecture>.msi and Drivio-Setup-<version>-<architecture>.exe.
 
 .DESCRIPTION
-    1. Reads the product version from the MSBuild properties of the repository (engine/Directory.Build.props).
+    1. Reads the product version from the MSBuild properties of the repository (Version.props).
     2. Publishes Drivio.App, Drivio.Host, Drivio.Cli and Drivio.Service (Release, selected Windows RID,
        framework-dependent) and Drivio.ShellExtension (Release, same RID, native AOT).
     3. Stages the installed layout: one folder for the executables of App, Host and Cli, the files only the
@@ -200,11 +200,6 @@ $appProject = Join-Path $DrivioRoot 'src\Drivio.App\Drivio.App.csproj'
 $version = (& dotnet msbuild $appProject -nologo -getProperty:Version -p:Configuration=Release) 2>$null
 if ($LASTEXITCODE -ne 0) { throw 'The version of Drivio.App could not be evaluated.' }
 $version = "$version".Trim()
-if (-not $version) {
-    # The repository defines Version in engine/Directory.Build.props; this is the documented fallback.
-    $version = '0.1.0'
-    Write-Warning "No Version property was found; using $version."
-}
 $versionFields = $version -split '\.'
 if ($versionFields.Count -ne 3 -or
     ($versionFields | Where-Object { $_ -notmatch '^\d+$' }) -or

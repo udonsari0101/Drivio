@@ -98,7 +98,7 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
                 _logger.LogWarning("No usable settings document was found; the defaults are in force.");
             }
 
-            return new SettingsStoreLoadResult { Settings = AppSettings.Default, Source = StoreLoadSource.Empty, Error = primary.Error };
+            return new SettingsStoreLoadResult { Settings = AppSettings.Default, Source = StoreLoadSource.Empty, Error = primary.Error ?? backup.Error };
         }
         finally
         {

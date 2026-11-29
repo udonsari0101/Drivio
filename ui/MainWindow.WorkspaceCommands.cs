@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using Avalonia.Platform.Storage;
 using Drivio.Core.Security;
+using Drivio.Localization;
 
 namespace Drivio.Desktop;
 
@@ -56,7 +58,14 @@ internal sealed partial class MainWindow
 
     private async Task OpenWorkspaceHelpAsync()
     {
-        if (_closing || _options.Smoke || WorkspaceHelpAddress(AppContext.BaseDirectory) is not { } address)
+        if (_closing || _options.Smoke)
+            return;
+        if (!IsLocked && _page == Page.Drives && _editor?.GuideStorageKey is { } storageKey)
+        {
+            await OpenStorageGuideAsync(storageKey);
+            return;
+        }
+        if (WorkspaceHelpAddress(AppContext.BaseDirectory) is not { } address)
             return;
 
         try
@@ -68,6 +77,21 @@ internal sealed partial class MainWindow
                                          or NotSupportedException or UnauthorizedAccessException)
         {
             // Show the same status when the desktop cannot hand the local page to a browser.
+        }
+        SetMessage(U("Could not open the local help page.", "로컬 도움말 페이지를 열지 못했습니다."), error: true);
+    }
+
+    internal async Task OpenStorageGuideAsync(string storageKey)
+    {
+        if (_closing || _options.Smoke || IsLocked) return;
+        try
+        {
+            string file = StorageGuide.Write(storageKey, _text, hasRegistrationEditor: false);
+            if (await Launcher.LaunchFileInfoAsync(new FileInfo(file))) return;
+        }
+        catch (Exception exception) when (exception is IOException or Win32Exception or InvalidOperationException
+                                         or NotSupportedException or UnauthorizedAccessException)
+        {
         }
         SetMessage(U("Could not open the local help page.", "로컬 도움말 페이지를 열지 못했습니다."), error: true);
     }

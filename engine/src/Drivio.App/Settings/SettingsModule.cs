@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Drivio.App.Engine;
 using Drivio.App.Lock;
+using Drivio.App.Shell;
 using Drivio.App.Shell.Navigation;
 using Drivio.Localization;
 
@@ -28,6 +29,10 @@ internal static class SettingsModule
             provider.GetRequiredService<IScreenDialogHost>(), provider.GetRequiredService<ILocalizer>(),
             ScreenServiceDefaults.Dialogs(provider), provider.GetRequiredService<ISystemLauncher>()));
         services.TryAddSingleton<IApplicationRegistrationFlow, ApplicationRegistrationFlow>();
+        services.TryAddSingleton(provider => new UpdateInstallCoordinator(
+            ScreenServiceDefaults.Environment(provider),
+            () => provider.GetRequiredService<IShellHost>(),
+            provider.GetRequiredService<ILogger<UpdateInstallCoordinator>>()));
         services.TryAddSingleton(provider => new SettingsServices(
             provider.GetRequiredService<IEngineSession>(),
             provider.GetRequiredService<ILocalizer>(),
@@ -39,7 +44,10 @@ internal static class SettingsModule
             ScreenServiceDefaults.Environment(provider),
             ScreenServiceDefaults.Ui(provider),
             ScreenServiceDefaults.Time(provider),
-            ScreenServiceDefaults.Logging(provider)));
+            ScreenServiceDefaults.Logging(provider))
+        {
+            UpdateInstaller = provider.GetRequiredService<UpdateInstallCoordinator>(),
+        });
         services.AddSingleton<IFlyoutPageProvider>(provider => new SettingsFlyoutProvider(provider.GetRequiredService<SettingsServices>()));
         return services;
     }

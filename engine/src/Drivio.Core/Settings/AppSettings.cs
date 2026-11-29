@@ -452,12 +452,22 @@ public sealed record UpdateCheckResult
     /// <summary>The page from which the newer release can be downloaded; opened in the browser by the "check" button when a newer release exists.</summary>
     public Uri? DownloadPage { get; init; }
 
+    /// <summary>The verified download metadata for the native Windows setup, when offered by the built-in release feed.</summary>
+    public UpdateInstallerAsset? InstallerAsset { get; init; }
+
     /// <summary>
     /// String key of the reason when the check could not be carried out (no connection, feed unreadable);
     /// <see langword="null"/> when it was. Keys are in <see cref="SettingsStringKeys.Update"/>.
     /// </summary>
     public string? FailureKey { get; init; }
 }
+
+/// <summary>A Windows setup asset from the official release feed.</summary>
+/// <param name="FileName">The release asset's file name.</param>
+/// <param name="DownloadUri">The GitHub Releases download address.</param>
+/// <param name="Sha256">The expected SHA-256 digest, as hexadecimal without a prefix.</param>
+/// <param name="Size">The expected size in bytes.</param>
+public sealed record UpdateInstallerAsset(string FileName, Uri DownloadUri, string Sha256, long Size);
 
 /// <summary>
 /// Looks for a newer release of the product. Implemented by the application; the only network call the

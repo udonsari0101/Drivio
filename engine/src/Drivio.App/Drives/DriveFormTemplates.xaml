@@ -886,6 +886,14 @@
                             <TextBlock Style="{StaticResource Drivio.Text.Secondary}" FontSize="13" Text="{Binding StorageDisplayName}" />
                         </StackPanel>
 
+                        <Button Margin="0,0,0,12"
+                                HorizontalAlignment="Left"
+                                Style="{StaticResource Drivio.LinkButton}"
+                                Command="{Binding HelpCommand}"
+                                Content="{loc:Text ui.common.help}"
+                                Visibility="{Binding HelpCommand, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}}"
+                                AutomationProperties.AutomationId="DriveForm_StorageGuide" />
+
                         <StackPanel Margin="0,0,0,12"
                                     IsEnabled="{Binding CanEditInputs}"
                                     Visibility="{Binding ShowProxySettings, Converter={StaticResource Drivio.BoolToVisibility}}">
@@ -1150,6 +1158,23 @@
                                          AutomationProperties.Name="{loc:Text ui.driveform.mount.lan}" />
                             </DockPanel>
                         </StackPanel>
+                        <TextBlock Margin="24,2,0,0"
+                                   Style="{StaticResource Drives.Note}"
+                                   Text="{Binding PublicServiceReason}"
+                                   Visibility="{Binding CanEnablePublicService, Converter={StaticResource Drivio.BoolToVisibility}}"
+                                   AutomationProperties.AutomationId="DriveForm_PublicServiceReason" />
+                        <Button Margin="24,4,0,0"
+                                HorizontalAlignment="Left"
+                                Style="{StaticResource Drives.Button}"
+                                Command="{Binding EnablePublicServiceCommand}"
+                                Content="{loc:Text ui.driveform.public.service.enable}"
+                                Visibility="{Binding CanEnablePublicService, Converter={StaticResource Drivio.BoolToVisibility}}"
+                                AutomationProperties.AutomationId="DriveForm_EnablePublicService" />
+                        <TextBlock Margin="24,4,0,0"
+                                   Style="{StaticResource Drives.Note}"
+                                   Text="{Binding PublicServiceStatus}"
+                                   Visibility="{Binding PublicServiceStatus, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}}"
+                                   AutomationProperties.AutomationId="DriveForm_PublicServiceStatus" />
 
                         <!-- When to connect. -->
                         <TextBlock Style="{StaticResource Drives.Question}" Text="{loc:Text ui.driveform.mount.when}" />
@@ -1574,7 +1599,8 @@
                 <StackPanel Width="380" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock HorizontalAlignment="Center" TextAlignment="Center" Style="{StaticResource Drivio.Text.Body}" Text="{Binding SignInText}" />
                     <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" Style="{StaticResource Drivio.Text.Secondary}" Text="{Binding SignInTimeLeft}" />
-                    <ProgressBar Width="200" Margin="0,16,0,0" Style="{StaticResource Drivio.ProgressBar}" IsIndeterminate="{Binding IsSigningIn}" />
+                    <ProgressBar Width="200" Margin="0,16,0,0" Style="{StaticResource Drivio.ProgressBar}"
+                                 Maximum="1" Value="{Binding SignInTimeLeftFraction, Mode=OneWay}" />
                     <TextBlock Margin="0,16,0,0" HorizontalAlignment="Center" TextAlignment="Center" Style="{StaticResource Drivio.Text.Secondary}" Text="{loc:Text ui.signin.browser.opened}" />
                     <WrapPanel Margin="0,16,0,0" HorizontalAlignment="Center">
                         <Button Margin="0,0,8,0" Style="{StaticResource Drivio.Button}" Command="{Binding ReopenSignInPageCommand}" Content="{loc:Text interaction.action.open.again}" AutomationProperties.AutomationId="DriveForm_SignInOpenAgain" />

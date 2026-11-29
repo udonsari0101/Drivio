@@ -487,12 +487,15 @@ internal sealed partial class DriveListViewModel : ObservableObject, IDriveListC
                 await RunAsync(row, () => _runner.DisconnectAsync(row.Id)).ConfigureAwait(true);
                 break;
             default:
-                await RunAsync(row, () => row.Snapshot.Status.State == DriveState.SignInRequired
-                    ? _runner.SignInAsync(row.Id)
-                    : _runner.ConnectAsync(row.Id)).ConfigureAwait(true);
+                await ConnectRowAsync(row).ConfigureAwait(true);
                 break;
         }
     }
+
+    private Task ConnectRowAsync(DriveRowViewModel row, bool? openFileManager = null) =>
+        RunAsync(row, () => row.Snapshot.Status.State == DriveState.SignInRequired
+            ? _runner.SignInAsync(row.Id, openFileManager)
+            : _runner.ConnectAsync(row.Id, openFileManager: openFileManager));
 
     /// <summary>Opens the drive's properties (DRV-012).</summary>
     /// <param name="row">The row.</param>
@@ -581,7 +584,7 @@ internal sealed partial class DriveListViewModel : ObservableObject, IDriveListC
         }
     }
 
-    /// <summary>The double-click of a row (D-15): opens a connected drive, otherwise connects it.</summary>
+    /// <summary>Enter on a row opens a connected drive or connects according to the general settings.</summary>
     /// <param name="row">The row.</param>
     /// <returns>A task.</returns>
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -601,6 +604,15 @@ internal sealed partial class DriveListViewModel : ObservableObject, IDriveListC
             await ToggleAsync(row).ConfigureAwait(true);
         }
     }
+
+    /// <summary>Double-click opens the mount, connecting first when necessary.</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task OpenRowAsync(DriveRowViewModel? row) => row switch
+    {
+        { CanOpen: true } => OpenAsync(row),
+        { ToggleAction: DriveToggleAction.Connect, CanToggle: true } => ConnectRowAsync(row, openFileManager: true),
+        _ => Task.CompletedTask,
+    };
 
     /// <summary>
     /// The Delete key: removes the selected drives, each after its own confirmation, or the given drive when only
@@ -883,7 +895,26 @@ internal sealed partial class DriveListViewModel : ObservableObject, IDriveListC
         IsReady,
         _services.Time.GetUtcNow());
 
-    private void OnDriveChanged(object? sender, DriveChange change) => Synchronize();
+    private void OnDriveChanged(object? sender, DriveChange change)
+    {
+        // Live status cannot move a row in the unfiltered manual list.
+        if (change is { Kind: DriveChangeKind.StatusChanged, Drive: { } drive }
+            && SortField == DriveSortField.Manual && !IsFiltered
+            && Rows.FirstOrDefault(row => row.Id == change.DriveId) is { } changed)
+        {
+            changed.Update(drive, CreateContext());
+            if (_selectedRows.Contains(changed))
+            {
+                OnPropertyChanged(nameof(CanConnectSelected));
+                OnPropertyChanged(nameof(CanDisconnectSelected));
+                OnPropertyChanged(nameof(CanRemoveSelected));
+            }
+
+            return;
+        }
+
+        Synchronize();
+    }
 
     private void OnDrivesReloaded(object? sender, EventArgs e) => Synchronize();
 

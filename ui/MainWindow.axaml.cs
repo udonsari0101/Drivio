@@ -37,6 +37,9 @@ internal sealed partial class MainWindow : Window
 {
     private enum Page { Drives, Activity, Settings, Tools }
 
+    [Flags]
+    private enum RefreshParts { None = 0, Drives = 1, Notices = 2, All = Drives | Notices }
+
     /// <summary>Below this window width the details panel is hidden (docs/UI.md "Drives", Compact).</summary>
     private const double CompactWidth = 860;
 
@@ -44,6 +47,7 @@ internal sealed partial class MainWindow : Window
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ILocalizer _text = new Localizer();
     private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    private RefreshParts _pendingRefresh;
     private readonly DrivesView _drivesView;
     private readonly ActivityPage _activityPage;
     private readonly ToolsPage _toolsPage;
@@ -331,9 +335,9 @@ internal sealed partial class MainWindow : Window
         _engine.Lock.Changed -= OnLockChanged;
     }
 
-    private void OnDriveChanged(object? sender, EngineEventArgs<DriveChange> args) => QueueRefresh();
-    private void OnNoticeRaised(object? sender, EngineEventArgs<EngineNotice> args) => QueueRefresh();
-    private void OnStatusChanged(object? sender, EngineEventArgs<EngineStatus> args) => QueueRefresh();
+    private void OnDriveChanged(object? sender, EngineEventArgs<DriveChange> args) => QueueRefresh(RefreshParts.Drives);
+    private void OnNoticeRaised(object? sender, EngineEventArgs<EngineNotice> args) => QueueRefresh(RefreshParts.Notices);
+    private void OnStatusChanged(object? sender, EngineEventArgs<EngineStatus> args) => QueueRefresh(RefreshParts.All);
     private void OnLockChanged(object? sender, AppLockChangedEventArgs args)
     {
         Dispatcher.UIThread.Post(() =>
@@ -344,12 +348,14 @@ internal sealed partial class MainWindow : Window
                 Render();
             }
         });
-        QueueRefresh();
+        QueueRefresh(RefreshParts.All);
     }
 
-    private void QueueRefresh() => Dispatcher.UIThread.Post(() =>
+    private void QueueRefresh(RefreshParts parts) => Dispatcher.UIThread.Post(() =>
     {
-        if (!_closing && _operation is null && !_refreshTimer.IsEnabled)
+        if (_closing) return;
+        _pendingRefresh |= parts;
+        if (_operation is null && !_refreshTimer.IsEnabled)
             _refreshTimer.Start();
     });
 
@@ -357,10 +363,19 @@ internal sealed partial class MainWindow : Window
     {
         _refreshTimer.Stop();
         if (_closing || _operation is not null || _engine is null) return;
+        RefreshParts parts = _pendingRefresh;
+        if (parts == RefreshParts.None) return;
+        _pendingRefresh = RefreshParts.None;
         await RunAsync(async token =>
         {
-            _drives = await _engine.Drives.GetDrivesAsync(token);
-            _notices = await _engine.Notifications.GetRecentAsync(0, 40, token);
+            // Assign both snapshots together when the engine status changes. A second event arriving during
+            // these reads stays pending and is fetched in the next tick after RunAsync releases the gate.
+            IReadOnlyList<DriveSnapshot> drives = (parts & RefreshParts.Drives) != 0
+                ? await _engine.Drives.GetDrivesAsync(token) : _drives;
+            IReadOnlyList<EngineNotice> notices = (parts & RefreshParts.Notices) != 0
+                ? await _engine.Notifications.GetRecentAsync(0, 40, token) : _notices;
+            _drives = drives;
+            _notices = notices;
         }, null, renderPage: false);
         if (_closing) return;
         // The page is updated in place (rows, details, notices); the wizard and the settings page keep their input.
@@ -426,6 +441,8 @@ internal sealed partial class MainWindow : Window
                 if (renderPage) Render();
                 else if (visible) RefreshInteractivity();
                 else RenderChrome();
+                if (_pendingRefresh != RefreshParts.None && !_refreshTimer.IsEnabled)
+                    _refreshTimer.Start();
             }
         }
     }
@@ -526,6 +543,7 @@ internal sealed partial class MainWindow : Window
         else if (_page == Page.Drives && _editor is null && _engineCard is null) _drivesView.Update(_drives, Idle);
         else if (_page == Page.Drives && _editor is null && _engineCard is not null) Render();
         else if (_page == Page.Activity) _activityPage.Update(_notices, _drives, Idle);
+        else if (_page == Page.Settings) RefreshSettingsUpdateStatus();
         else if (_page == Page.Tools) _toolsPage.Update(Idle);
     }
 
@@ -797,7 +815,7 @@ internal sealed partial class MainWindow : Window
         return DriveFacts.IsStable(drive.Status.State) ? RunDriveAsync(drive, "connect") : Task.CompletedTask;
     }
 
-    /// <summary>Enter and double-click: open a connected drive, otherwise connect or sign in.</summary>
+    /// <summary>Enter opens a connected drive or connects according to the general settings.</summary>
     internal Task DefaultActionAsync(DriveSnapshot drive)
     {
         drive = Current(drive);
@@ -811,6 +829,13 @@ internal sealed partial class MainWindow : Window
         return drive.Status.State == DriveState.Connected ? RunDriveAsync(drive, "open") : Task.CompletedTask;
     }
 
+    internal Task OpenDriveRowAsync(DriveSnapshot drive)
+    {
+        drive = Current(drive);
+        if (drive.Status.IsMounted) return RunDriveAsync(drive, "open");
+        return DriveFacts.IsStable(drive.Status.State) ? RunDriveAsync(drive, "connect", openFileManager: true) : Task.CompletedTask;
+    }
+
     /// <summary>
     /// The demo keeps the drive commands enabled, so its screens show the real enabled styling; a command answers with
     /// <see cref="ShowDemoMessage"/> and calls no engine.
@@ -822,20 +847,20 @@ internal sealed partial class MainWindow : Window
         return true;
     }
 
-    private Task RunDriveAsync(DriveSnapshot drive, string verb) => AnswerDemo() ? Task.CompletedTask : RunAsync(async token =>
+    private Task RunDriveAsync(DriveSnapshot drive, string verb, bool? openFileManager = null) => AnswerDemo() ? Task.CompletedTask : RunAsync(async token =>
     {
         if (_engine is null) return;
         Guid id = drive.Definition.Id;
         EngineError? error = verb switch
         {
-            "connect" => (await _engine.Drives.ConnectAsync(id, new DriveConnectOptions { Interactive = true }, token)).Error,
+            "connect" => (await _engine.Drives.ConnectAsync(id, DriveConnectOptions.Default with { OpenFileManager = openFileManager }, token)).Error,
             "disconnect" => (await _engine.Drives.DisconnectAsync(id, null, token)).Error,
             "open" => (await _engine.Drives.OpenInFileManagerAsync(id, null, token)).Error,
             _ => throw new ArgumentOutOfRangeException(nameof(verb))
         };
         if (error is not null) SetMessage(_text.GetText(error), error: true);
-        _drives = await _engine.Drives.GetDrivesAsync(token);
-    }, U("Working on drive…", "드라이브 작업 중…"));
+        if (verb != "open") _drives = await _engine.Drives.GetDrivesAsync(token);
+    }, U("Working on drive…", "드라이브 작업 중…"), renderPage: verb != "open");
 
     /// <summary>Bulk connect: one engine call per selected drive that can connect, one after another.</summary>
     internal Task ConnectDrivesAsync(IReadOnlyList<DriveSnapshot> drives) => AnswerDemo() ? Task.CompletedTask : RunAsync(async token =>
@@ -1369,10 +1394,11 @@ internal sealed partial class MainWindow : Window
             ShowPage(Page.Settings);
             await Settle();
             Check(_page == Page.Settings && PageContent.Content is Control, "settings page");
-            Check(Has("Settings_Status", "Settings_Index_Language", "Settings_Section_Language"), "settings ids as in the Windows client");
+            Check(Has("Settings_Status", "Settings_Index_Language", "Settings_Section_Language",
+                "Settings_Index_Update", "Settings_Section_Update", "Settings_Update_Check"), "settings and update ids");
             await Capture("settings");
             // Keyboard: choosing a category in the list and pressing Tab enters that category (not General again).
-            if (_settingsIndex is { ItemCount: 3 } index && index.Items[2] is ListBoxItem { Tag: Control cache })
+            if (_settingsIndex is { ItemCount: 4 } index && index.Items[2] is ListBoxItem { Tag: Control cache })
             {
                 index.SelectedIndex = 2;
                 index.Focus(NavigationMethod.Tab);

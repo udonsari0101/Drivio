@@ -805,17 +805,18 @@ internal static class DriveListBehavior
             return;
         }
 
-        list.MouseDoubleClick -= OnMouseDoubleClick;
+        list.PreviewMouseDown -= OnRowDoubleClick;
         if (e.NewValue is not null)
         {
-            list.MouseDoubleClick += OnMouseDoubleClick;
+            list.PreviewMouseDown += OnRowDoubleClick;
         }
     }
 
-    private static void OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
+    private static void OnRowDoubleClick(object sender, MouseButtonEventArgs e)
     {
         var list = (ListBox)sender;
-        if (e.OriginalSource is not DependencyObject source || FindAncestor<ButtonBase>(source) is not null)
+        if (e.ChangedButton != MouseButton.Left || e.ClickCount != 2
+            || e.OriginalSource is not DependencyObject source || FindAncestor<ButtonBase>(source) is not null)
         {
             return;
         }

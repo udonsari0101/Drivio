@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Version.props" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <EnableWindowsEngineClient Condition="'$(EnableWindowsEngineClient)' == '' And ($([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win-')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows'))))">true</EnableWindowsEngineClient>

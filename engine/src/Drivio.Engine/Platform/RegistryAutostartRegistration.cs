@@ -19,6 +19,9 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
 
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ApprovedKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    private const string InstallationKeyPath = @"SOFTWARE\Drivio\Installation";
+    private const string ApplicationPathValueName = "ApplicationPath";
+    private const string AutostartSelectedValueName = "AutostartSelected";
 
     private readonly RegistryKey _root;
     private readonly string _runKeyPath;
@@ -56,6 +59,23 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
 
     /// <summary>The command line the entry holds when it is written.</summary>
     public string CommandLine => AutostartContract.BuildCommandLine(ApplicationPath);
+
+    /// <inheritdoc />
+    public bool? InstalledDefault
+    {
+        get
+        {
+            // The package and the installed executables use the same architecture-specific registry view.
+            using RegistryKey? installation = Registry.LocalMachine.OpenSubKey(InstallationKeyPath);
+            if (installation?.GetValue(ApplicationPathValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+                is not string installedPath || !string.Equals(installedPath, ApplicationPath, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            return installation.GetValue(AutostartSelectedValueName) is 1;
+        }
+    }
 
     /// <summary>The registration for the user interface that sits beside the running engine.</summary>
     /// <returns>A registration for <see cref="AppExecutableName"/> in <see cref="AppContext.BaseDirectory"/>.</returns>

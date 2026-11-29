@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Drivio.Core.Providers;
 using Drivio.Core.Storage;
 
 namespace Drivio.Providers.GoogleDrive;
@@ -9,8 +10,8 @@ namespace Drivio.Providers.GoogleDrive;
 /// <summary>
 /// Maps the error answers of the Drive API (<c>{"error": {"code", "message", "errors": [{"domain", "reason",
 /// "message", "location"}]}}</c>) onto the storage error taxonomy. The reason decides where the API gives one
-/// (rate limits, quotas, download restrictions); the HTTP status decides otherwise, with the shared table of
-/// <see cref="StorageErrorKindExtensions.FromHttpStatus"/> refined for 400 and 502.
+/// (rate limits, quotas, disabled API, download restrictions); the HTTP status decides otherwise, with the shared
+/// table of <see cref="StorageErrorKindExtensions.FromHttpStatus"/> refined for 400 and 502.
 /// </summary>
 internal static class DriveErrors
 {
@@ -66,7 +67,8 @@ internal static class DriveErrors
         return new StorageException(kind, text)
         {
             ProviderCode = code,
-            ProviderMessage = Trim(message),
+            ProviderMessage = IsApiDisabled(status, reason) ? null : Trim(message),
+            DetailKey = IsApiDisabled(status, reason) ? ProviderStringKeys.Notes.GoogleDriveApiDisabled : null,
             RetryAfter = retryAfter is { } delay && delay < TimeSpan.Zero ? TimeSpan.Zero : retryAfter,
             ItemId = item,
         };
@@ -77,6 +79,8 @@ internal static class DriveErrors
     {
         switch (reason)
         {
+            case "accessNotConfigured" or "SERVICE_DISABLED" when status == 403:
+                return StorageErrorKind.InvalidConfiguration;
             case "rateLimitExceeded" or "userRateLimitExceeded" or "sharingRateLimitExceeded" or "dailyLimitExceeded"
                 or "UrlLeaseLimitExceeded" or "quotaExceeded" when status is 403 or 429:
                 return StorageErrorKind.Throttled;
@@ -143,6 +147,14 @@ internal static class DriveErrors
             }
 
             DriveErrorDetail? detail = error.Errors is { Count: > 0 } details ? details[0] : null;
+            // Newer Google APIs may report service activation only in google.rpc.ErrorInfo.
+            // Ignore other detail types and reasons so ordinary 403 permissions keep their classification.
+            if (error.Details?.Any(info =>
+                    string.Equals(info.Type, "type.googleapis.com/google.rpc.ErrorInfo", StringComparison.Ordinal) &&
+                    string.Equals(info.Reason, "SERVICE_DISABLED", StringComparison.Ordinal)) == true)
+            {
+                detail = new DriveErrorDetail { Reason = "SERVICE_DISABLED" };
+            }
             return (detail, error.Message);
         }
         catch (JsonException)
@@ -155,6 +167,9 @@ internal static class DriveErrors
 
     private static bool IsPageTokenLocation(string? location) =>
         string.Equals(location, "pageToken", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsApiDisabled(int status, string? reason) =>
+        status == 403 && reason is ("accessNotConfigured" or "SERVICE_DISABLED");
 
     private static TimeSpan? GetRetryAfter(HttpResponseMessage response, TimeProvider clock)
     {

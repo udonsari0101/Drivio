@@ -513,6 +513,12 @@ internal sealed partial class DriveEditorPage
 
     private void BuildConnectionPanel()
     {
+        var guide = Ui.Button("DriveForm_StorageGuide", _owner.T("ui.common.help", _owner.U("Help", "도움말")), "link");
+        guide.HorizontalAlignment = HorizontalAlignment.Left;
+        guide.Click += async (_, _) =>
+        {
+            if (GuideStorageKey is { } storageKey) await _owner.OpenStorageGuideAsync(storageKey);
+        };
         AutomationProperties.SetAutomationId(_testStatus, "DriveForm_TestStatus");
         AutomationProperties.SetLiveSetting(_testStatus, AutomationLiveSetting.Polite);
         _testStatus.IsVisible = false;
@@ -524,6 +530,7 @@ internal sealed partial class DriveEditorPage
             Children =
             {
                 _connectionNote,
+                guide,
                 _connectionFields,
                 _noFields,
                 BuildAddressPreview(),
@@ -539,6 +546,8 @@ internal sealed partial class DriveEditorPage
             _owner.U("Some Microsoft shared items may be missing.", "일부 Microsoft 공유 항목이 표시되지 않을 수 있습니다."));
         Ui.SetTone(_sharedItemsWarning, StatusTone.Warning);
     }
+
+    internal string? GuideStorageKey => _descriptor?.Key;
 
     private void BuildMountPanel()
     {

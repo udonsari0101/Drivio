@@ -12,9 +12,8 @@ using Drivio.Localization;
 namespace Drivio.App.Settings;
 
 /// <summary>
-/// "Update": check now (the result sentence, and the download page when a newer release exists), check
-/// automatically with its interval, include pre-releases, when the last check ran. Only the product's own
-/// release feed is asked; nothing is downloaded or installed.
+/// "Update": check now, download and install a verified official release for this installed app, or open the
+/// release page; check automatically with its interval, include pre-releases, and show the last check time.
 /// </summary>
 internal sealed partial class UpdateSection : SettingsSection
 {
@@ -63,6 +62,7 @@ internal sealed partial class UpdateSection : SettingsSection
     /// <summary>True while a check runs.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CheckCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DownloadAndInstallCommand))]
     public partial bool IsChecking { get; private set; }
 
     /// <summary>True when the last check found a newer release with a download page.</summary>
@@ -105,7 +105,7 @@ internal sealed partial class UpdateSection : SettingsSection
     partial void OnFeedAddressChanged(string value) =>
         _ = Change(settings => settings with { Update = settings.Update with { FeedAddress = string.IsNullOrWhiteSpace(value) ? null : value.Trim() } });
 
-    private bool CanCheck() => !IsChecking;
+    private bool CanCheck() => !IsChecking && !IsDownloading;
 
     /// <summary>Asks the release feed now.</summary>
     /// <returns>A task.</returns>
@@ -173,6 +173,7 @@ internal sealed partial class UpdateSection : SettingsSection
 
         UpdateCheckResult? result = _result;
         CanOpenDownloadPage = result is { FailureKey: null, IsUpToDate: false, DownloadPage: not null };
+        RefreshInstallAvailability();
         CanSkipVersion = result is { FailureKey: null, IsUpToDate: false, LatestVersion: not null }
             && !string.Equals(result.LatestVersion, settings.Update.SkippedVersion, StringComparison.Ordinal);
         ResultText = result switch

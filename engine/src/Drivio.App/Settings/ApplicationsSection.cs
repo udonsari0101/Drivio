@@ -4,6 +4,7 @@ using System.Security;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MahApps.Metro.Controls.Dialogs;
@@ -94,6 +95,7 @@ internal sealed class ApplicationRegistrationDialog : ScreenDialog<bool>
 {
     private static readonly Uri GoogleDesktopGuide = new("https://developers.google.com/identity/protocols/oauth2/native-app");
     private static readonly Uri GoogleCloudClients = new("https://console.cloud.google.com/auth/clients");
+    private static readonly Uri GoogleCloudAudience = new("https://console.cloud.google.com/auth/audience");
     private readonly ApplicationDialogRequest _request;
     private readonly IDialogService _dialogs;
     private readonly ISystemLauncher _launcher;
@@ -127,12 +129,19 @@ internal sealed class ApplicationRegistrationDialog : ScreenDialog<bool>
             var links = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
             links.Children.Add(CreateGoogleButton(localizer[UiStringKeys.Settings.GoogleOpenClients],
                 "Dialog_Application_GoogleClients", () => OpenGooglePage(GoogleCloudClients)));
+            links.Children.Add(CreateGoogleButton(localizer[UiStringKeys.Settings.GoogleOpenAudience],
+                "Dialog_Application_GoogleAudience", () => OpenGooglePage(GoogleCloudAudience)));
             links.Children.Add(CreateGoogleButton(localizer[UiStringKeys.Settings.GoogleOpenGuide],
                 "Dialog_Application_GoogleGuide", () => OpenGooglePage(GoogleDesktopGuide)));
             _importButton = CreateGoogleButton(localizer[UiStringKeys.Settings.GoogleImportJson],
-                "Dialog_Application_GoogleImport", ImportGoogleClientFileAsync);
+                "Dialog_Application_GoogleImport", () => ImportGoogleClientFileAsync());
             links.Children.Add(_importButton);
             Body.Children.Add(links);
+            Body.Background = Brushes.Transparent;
+            Body.AllowDrop = true;
+            Body.PreviewDragEnter += OnGoogleJsonDragOver;
+            Body.PreviewDragOver += OnGoogleJsonDragOver;
+            Body.PreviewDrop += OnGoogleJsonDrop;
         }
 
         foreach (ProviderField field in request.Descriptor.Fields)
@@ -178,7 +187,28 @@ internal sealed class ApplicationRegistrationDialog : ScreenDialog<bool>
         return Task.CompletedTask;
     }
 
-    private async Task ImportGoogleClientFileAsync()
+    private void OnGoogleJsonDragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop, autoConvert: false))
+            return;
+
+        e.Effects = !_importing && GetDroppedGoogleJson(e.Data) is not null && (e.AllowedEffects & DragDropEffects.Copy) != 0
+            ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnGoogleJsonDrop(object sender, DragEventArgs e)
+    {
+        OnGoogleJsonDragOver(sender, e);
+        if (e.Handled && e.Effects == DragDropEffects.Copy && GetDroppedGoogleJson(e.Data) is { } path)
+            await ImportGoogleClientFileAsync(path).ConfigureAwait(true);
+    }
+
+    internal static string? GetDroppedGoogleJson(IDataObject data) =>
+        data.GetData(DataFormats.FileDrop, autoConvert: false) is string[] { Length: 1 } files
+        && string.Equals(Path.GetExtension(files[0]), ".json", StringComparison.OrdinalIgnoreCase) ? files[0] : null;
+
+    private async Task ImportGoogleClientFileAsync(string? path = null)
     {
         if (_importing)
             return;
@@ -188,7 +218,7 @@ internal sealed class ApplicationRegistrationDialog : ScreenDialog<bool>
             _importButton.IsEnabled = false;
         try
         {
-            string? path = _dialogs.PickOpenFile(new FileDialogRequest
+            path ??= _dialogs.PickOpenFile(new FileDialogRequest
             {
                 Title = Localizer[UiStringKeys.Settings.GoogleImportJson],
                 Filters = [new FileFilter(Localizer[UiStringKeys.Settings.GoogleJsonFiles], ["*.json"])],

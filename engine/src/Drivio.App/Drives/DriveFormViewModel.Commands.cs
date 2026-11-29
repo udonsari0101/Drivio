@@ -478,11 +478,7 @@ internal sealed partial class DriveFormViewModel
         finally
         {
             IsSigningIn = false;
-            SignInTimeLeft = null;
-            _signInInteraction = null;
-            _browserSignInRequest = null;
-            ExtendSignInCommand.NotifyCanExecuteChanged();
-            ReopenSignInPageCommand.NotifyCanExecuteChanged();
+            ClearSignInWait();
         }
 
         if (result.Succeeded)
@@ -505,7 +501,11 @@ internal sealed partial class DriveFormViewModel
             return true;
         }
 
-        if (result.Error is { IsSilent: false } error)
+        if (result.Error is { Storage.ProviderCode: "access_denied" } && descriptor.Application == ApplicationKeys.Google)
+        {
+            ErrorText = Localizer[UiStringKeys.SignIn.GoogleAccessDenied];
+        }
+        else if (result.Error is { IsSilent: false } error)
         {
             ErrorText = _runner.Describe(error);
             IsApplicationMissing |= RequiresRegistration(error, descriptor);
@@ -874,17 +874,15 @@ internal sealed partial class DriveFormViewModel
         {
             if (_signInInteraction == request.Id)
             {
-                _signInInteraction = null;
-                _browserSignInRequest = null;
-                SignInTimeLeft = null;
+                ClearSignInWait();
             }
+
+            return;
         }
-        else
-        {
-            _signInInteraction = request.Id;
-            _browserSignInRequest = request.BrowserSignIn;
-            UpdateSignInWait(status);
-        }
+
+        _signInInteraction = request.Id;
+        _browserSignInRequest = request.BrowserSignIn;
+        UpdateSignInWait(status);
 
         ExtendSignInCommand.NotifyCanExecuteChanged();
         ReopenSignInPageCommand.NotifyCanExecuteChanged();
@@ -892,10 +890,61 @@ internal sealed partial class DriveFormViewModel
 
     private void UpdateSignInWait(InteractionStatus status)
     {
-        if (status.Request.ExpiresUtc is { } expires)
+        if (status.Request.Id != _signInInteraction || status.IsFinished)
         {
-            SignInTimeLeft = Localizer.Format(EngineStringKeys.Interactions.TimeRemaining, Localizer.FormatDuration(expires - _services.Time.GetUtcNow()));
+            return;
         }
+
+        if (status.Request.ExpiresUtc is null)
+        {
+            _signInExpiresUtc = null;
+            _signInTimer?.Dispose();
+            _signInTimer = null;
+            SignInTimeLeft = null;
+            SignInTimeLeftFraction = 0;
+            return;
+        }
+
+        _signInStartedUtc ??= _services.Time.GetUtcNow();
+        _signInExpiresUtc = status.Request.ExpiresUtc;
+        TickSignInWait();
+        if (_signInExpiresUtc > _services.Time.GetUtcNow())
+        {
+            TimeSpan interval = TimeSpan.FromSeconds(1);
+            _signInTimer ??= _services.Time.CreateTimer(_ => Post(TickSignInWait), null, interval, interval);
+        }
+    }
+
+    private void TickSignInWait()
+    {
+        if (_signInExpiresUtc is not { } expires || _signInStartedUtc is not { } started)
+        {
+            return;
+        }
+
+        TimeSpan remaining = expires - _services.Time.GetUtcNow();
+        TimeSpan shown = TimeSpan.FromSeconds(Math.Max(0, Math.Ceiling(remaining.TotalSeconds)));
+        SignInTimeLeft = Localizer.Format(EngineStringKeys.Interactions.TimeRemaining, Localizer.FormatDuration(shown));
+        SignInTimeLeftFraction = Math.Clamp(remaining.TotalSeconds / Math.Max(1, (expires - started).TotalSeconds), 0, 1);
+        if (remaining <= TimeSpan.Zero)
+        {
+            _signInTimer?.Dispose();
+            _signInTimer = null;
+        }
+    }
+
+    private void ClearSignInWait()
+    {
+        _signInStartedUtc = null;
+        _signInExpiresUtc = null;
+        _signInTimer?.Dispose();
+        _signInTimer = null;
+        _signInInteraction = null;
+        _browserSignInRequest = null;
+        SignInTimeLeft = null;
+        SignInTimeLeftFraction = 0;
+        ExtendSignInCommand.NotifyCanExecuteChanged();
+        ReopenSignInPageCommand.NotifyCanExecuteChanged();
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)

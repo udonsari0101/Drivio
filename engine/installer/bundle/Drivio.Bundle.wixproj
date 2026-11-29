@@ -19,6 +19,7 @@
     <InstallerPlatform>$(DrivioArchitecture)</InstallerPlatform>
     <OutputName>Drivio-Setup-$(DrivioVersion)-$(DrivioArchitecture)</OutputName>
     <Cultures>en-US</Cultures>
+    <DrivioLogoPng Condition="'$(DrivioLogoPng)' == ''">$(MSBuildProjectDirectory)\..\..\..\assets\icons\drivio.png</DrivioLogoPng>
     <DrivioDotNetRuntimeMode Condition="'$(DrivioDotNetRuntimeMode)' == ''">Download</DrivioDotNetRuntimeMode>
     <DefineConstants>
       ProductVersion=$(DrivioVersion);
@@ -35,6 +36,10 @@
       DotNetRuntimeSize=$(DrivioDotNetRuntimeSize);
       DotNetRuntimeSha512=$(DrivioDotNetRuntimeSha512)
     </DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="Exists('$(DrivioLogoPng)')">
+    <DefineConstants>$(DefineConstants);DrivioLogoPng=$(DrivioLogoPng)</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

@@ -647,6 +647,33 @@ public static partial class UiStringKeys
         /// <summary>Check box under the Everyone choice, followed by the box with the network name.</summary>
         public const string MountLan = "ui.driveform.mount.lan";
 
+        /// <summary>Action that adds the optional per-machine service for public drives.</summary>
+        public const string PublicServiceEnable = "ui.driveform.public.service.enable";
+
+        /// <summary>Confirmation before Windows Installer requests elevation for the optional service.</summary>
+        public const string PublicServiceConfirm = "ui.driveform.public.service.confirm";
+
+        /// <summary>Explanation when this installation has no safe registered MSI repair source.</summary>
+        public const string PublicServiceSetupRequired = "ui.driveform.public.service.setup.required";
+
+        /// <summary>Status while Windows Installer adds the service feature.</summary>
+        public const string PublicServiceInstalling = "ui.driveform.public.service.installing";
+
+        /// <summary>Status when the user cancels elevation or the MSI maintenance UI.</summary>
+        public const string PublicServiceCancelled = "ui.driveform.public.service.cancelled";
+
+        /// <summary>Status when the service feature could not be installed.</summary>
+        public const string PublicServiceFailed = "ui.driveform.public.service.failed";
+
+        /// <summary>Status when the live engine reports the service available.</summary>
+        public const string PublicServiceReady = "ui.driveform.public.service.ready";
+
+        /// <summary>Status when Windows Installer requests a restart.</summary>
+        public const string PublicServiceRestart = "ui.driveform.public.service.restart";
+
+        /// <summary>Status when installation finished but the live service did not answer yet.</summary>
+        public const string PublicServiceNotReady = "ui.driveform.public.service.not.ready";
+
         /// <summary>Question heading on the Mount step: when the drive connects.</summary>
         public const string MountWhen = "ui.driveform.mount.when";
 
@@ -730,7 +757,10 @@ public static partial class UiStringKeys
             WireGuardFile, WireGuardConfigured, WireGuardMissing, WireGuardInvalid, WireGuardRemember,
             VpnGateway, VpnGatewayHint,
             GroupBrowser, GroupAccount, GroupServer, GroupKeys, MountWhere, MountLetter, MountFolder,
-            MountAppearance, MountNetwork, MountLocal, MountWho, MountOnlyMe, MountEveryone, MountLan, MountWhen,
+            MountAppearance, MountNetwork, MountLocal, MountWho, MountOnlyMe, MountEveryone, MountLan,
+            PublicServiceEnable, PublicServiceConfirm, PublicServiceSetupRequired, PublicServiceInstalling,
+            PublicServiceCancelled, PublicServiceFailed, PublicServiceReady, PublicServiceRestart,
+            PublicServiceNotReady, MountWhen,
             MountAccess, OptionsTransfers, OptionsFiles, OptionsQuick, OptionsPrograms, .. ProcessAccess.All,
         ];
     }
@@ -894,6 +924,9 @@ public static partial class UiStringKeys
         /// <summary>Hint under the waiting text of a browser sign-in.</summary>
         public const string BrowserOpened = "ui.signin.browser.opened";
 
+        /// <summary>Help when a Google OAuth sign-in returns access_denied.</summary>
+        public const string GoogleAccessDenied = "ui.signin.google.access.denied";
+
         /// <summary>Busy text of the embedded sign-in window.</summary>
         public const string EmbeddedLoading = "ui.signin.embedded.loading";
 
@@ -911,7 +944,7 @@ public static partial class UiStringKeys
 
         internal static IReadOnlyList<string> All { get; } =
         [
-            BrowserOpened, EmbeddedLoading, EmbeddedFailed, EmbeddedRuntimeMissing, Completed, TimedOut,
+            BrowserOpened, GoogleAccessDenied, EmbeddedLoading, EmbeddedFailed, EmbeddedRuntimeMissing, Completed, TimedOut,
         ];
     }
 
@@ -1008,6 +1041,9 @@ public static partial class UiStringKeys
         /// <summary>Button: open the Google Cloud OAuth clients page.</summary>
         public const string GoogleOpenClients = "ui.settings.google.open.clients";
 
+        /// <summary>Button: open the Google Auth Platform audience page for test users.</summary>
+        public const string GoogleOpenAudience = "ui.settings.google.open.audience";
+
         /// <summary>Button: open Google's desktop OAuth setup guide.</summary>
         public const string GoogleOpenGuide = "ui.settings.google.open.guide";
 
@@ -1038,6 +1074,30 @@ public static partial class UiStringKeys
         /// <summary>Caption of the choice of how often updates are looked for; the chosen interval follows it.</summary>
         public const string UpdateInterval = "ui.settings.update.interval";
 
+        /// <summary>Button: download a verified official installer and install the update.</summary>
+        public const string UpdateDownloadInstall = "ui.settings.update.download.install";
+
+        /// <summary>Button: stop downloading the update.</summary>
+        public const string UpdateCancelDownload = "ui.settings.update.cancel.download";
+
+        /// <summary>Confirmation before closing mounted drives and launching the installer. Argument: version.</summary>
+        public const string UpdateConfirm = "ui.settings.update.confirm";
+
+        /// <summary>Download progress. Argument: integer percentage.</summary>
+        public const string UpdateDownloading = "ui.settings.update.downloading";
+
+        /// <summary>Status: the verified installer is ready and Drivio is closing.</summary>
+        public const string UpdateVerifying = "ui.settings.update.verifying";
+
+        /// <summary>Status: download was cancelled.</summary>
+        public const string UpdateCancelled = "ui.settings.update.cancelled";
+
+        /// <summary>Status: download or verification failed.</summary>
+        public const string UpdateFailed = "ui.settings.update.failed";
+
+        /// <summary>Status: the user or engine cancelled normal shutdown.</summary>
+        public const string UpdateExitCancelled = "ui.settings.update.exit.cancelled";
+
         /// <summary>Button: open the PIN set-up dialog.</summary>
         public const string LockSetPin = "ui.settings.lock.set.pin";
 
@@ -1058,10 +1118,12 @@ public static partial class UiStringKeys
             CacheInUse, CacheDeleteSelected, CacheOlderDays, CacheDeleteOlder, CacheOlderConfirm,
             CacheOlderInvalid, CacheFilesEmpty, ProxyChecking, ProxyApplied, ProxySystemLoaded,
             ApplicationsDialogTitle, ApplicationsRemoveConfirm, ApplicationsSecretStored, ApplicationsOptional,
-            GoogleDesktopJsonHint, GoogleOpenClients, GoogleOpenGuide, GoogleImportJson, GoogleJsonFiles,
+            GoogleDesktopJsonHint, GoogleOpenClients, GoogleOpenAudience, GoogleOpenGuide, GoogleImportJson, GoogleJsonFiles,
             GoogleJsonInvalid, GoogleJsonUnreadable, GoogleOpenFailed, GoogleImportInProgress,
             UpdateLastChecked, UpdateSkipVersion,
-            UpdateInterval, LockSetPin, LockRemovePin, SaveFailed, Index,
+            UpdateInterval, UpdateDownloadInstall, UpdateCancelDownload, UpdateConfirm, UpdateDownloading,
+            UpdateVerifying, UpdateCancelled, UpdateFailed, UpdateExitCancelled,
+            LockSetPin, LockRemovePin, SaveFailed, Index,
         ];
     }
 

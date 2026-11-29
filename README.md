@@ -10,11 +10,15 @@
 
 ## Getting started
 
-- **Windows installer**. Run `Drivio-Setup-*.exe` and open Drivio from the Start menu.
+- **Windows installer**. Run `Drivio-Setup-*.exe`. Use **Options** to choose the installation folder, shortcuts, and whether to start at Windows sign-in.
 - **Windows portable**. Extract the ZIP to a writable folder, install WinFsp, and run `Drivio-Portable.cmd`. The profile is stored in the adjacent `data` folder.
 - **Linux and macOS portable**. Install FUSE 3 on Linux or macFUSE on macOS. Extract the archive to a writable folder and run `./drivio-portable`.
 
 Choose **Add drive**, select a storage provider, and enter its connection details. On Windows, the provider list can be searched or filtered by Personal, Business, Enterprise, or NAS.
+
+Open **Help** in the connection step for the selected service's setup steps, input fields, and common errors. Double-click a drive in the list to open it in the file manager. A disconnected drive connects first.
+
+**Settings → Update** checks GitHub Releases by default. The installed Windows app can download and verify the matching installer, then open it after Drivio exits. Portable builds and other platforms open the release page. [Releases](https://github.com/udonsari0101/Drivio/releases)
 
 <details>
 <summary>Add drive screen</summary>
@@ -36,7 +40,7 @@ Menu paths below use the Windows desktop client. The available options depend on
 
 Both modes read and write the same remote storage through Drivio. They use the same cache and transfer engine. Windows can also mount supported drives inside an empty folder. Linux and macOS use mount folders.
 
-A **private** drive belongs to the current Windows session. A **public** drive is available to other users on the same computer through the optional service. The service can connect before sign-in. A public local disk can also be shared over the LAN when LAN sharing is enabled.
+A **private** drive belongs to the current Windows session. A **public** drive is available to other users on the same computer through the optional service. Choose **Enable all-user drives** in the mount form to request administrator approval for the service. It can connect before sign-in. A public local disk can also be shared over the LAN when LAN sharing is enabled.
 
 | Mount option | How to use it |
 | --- | --- |
@@ -53,7 +57,7 @@ Drivio connects to cloud storage, WebDAV, SFTP, FTP, NAS presets, and object sto
 - **Alternate server addresses.** Add backup addresses for supported server-based connections. Drivio can try them when the primary address cannot connect. The addresses share the drive's credentials and folder path.
 - **Reconnect.** Drivio retries connections lost to temporary network errors. Open the drive's details to see the current state, the error, and available actions such as retrying or signing in again.
 
-For **Google Drive** on Windows, choose **Register and sign in** in the connection form. Enable the Drive API in your Google Cloud project, create a **Desktop app** OAuth client, and import its downloaded JSON. Drivio fills the client ID and secret and keeps the registration in your profile for future drives. [Google Drive setup](https://developers.google.com/workspace/drive/api/quickstart/python)
+For **Google Drive** on Windows, choose **Register and sign in**. Enable the Drive API in your Google Cloud project and create a **Desktop app** OAuth client. Drop the downloaded JSON into the registration dialog or choose **Import JSON**. If the OAuth app is in **Testing**, add the account you will sign in with under **Google Auth Platform → Audience → Test users** in the same project. [Google Drive setup](https://developers.google.com/workspace/drive/api/quickstart/python) · [OAuth test users](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview)
 
 ### Proxy and VPN
 
@@ -133,7 +137,7 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 Build on the target OS with the .NET 10 SDK, Go 1.23.1 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
-sh packaging/unix/build.sh 0.1.0 artifacts/release
+sh packaging/unix/build.sh 0.1.1 artifacts/release
 ```
 
 ## Transfer validation

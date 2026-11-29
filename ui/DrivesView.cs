@@ -586,7 +586,7 @@ internal sealed class DrivesView
             _view = view;
             _drive0 = drive;
             string prefix = "Drive_" + drive.Definition.Id.ToString("N", CultureInfo.InvariantCulture);
-            var grid = new Grid { ColumnDefinitions = NewColumns(), Height = 32 };
+            var grid = new Grid { ColumnDefinitions = NewColumns(), Height = 32, Background = Brushes.Transparent };
             ColumnDefs = grid.ColumnDefinitions;
             var name = new Grid { ColumnDefinitions = ColumnDefinitions.Parse("Auto,*"), ColumnSpacing = 8, Margin = new Thickness(10, 0), Children = { _glyph, _name } };
             Grid.SetColumn(_name, 1);
@@ -613,7 +613,7 @@ internal sealed class DrivesView
             Item.DoubleTapped += (_, args) =>
             {
                 args.Handled = true;
-                _ = _view._owner.DefaultActionAsync(_drive0);
+                _ = _view._owner.OpenDriveRowAsync(_drive0);
             };
         }
 

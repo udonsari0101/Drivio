@@ -1069,6 +1069,7 @@ public static partial class StringKeyCatalog
         ("storage.note.application.required", ProviderNotes, "Shown when a kind needs an application registration that has not been entered yet.", []),
         ("storage.note.browser.signin", ProviderNotes, "Shown with browser sign-in kinds: the sign-in happens in the browser when connecting.", []),
         ("storage.note.dormant", ProviderNotes, "A vendor preset that is kept for existing drives but not offered.", []),
+        ("storage.note.google.drive.api.disabled", ProviderNotes, "Google Drive API is disabled for the project that owns the OAuth client.", []),
         ("storage.note.hidden", ProviderNotes, "The entry exists but is not offered in the gallery.", []),
         ("storage.note.legacy", ProviderNotes, "The entry was replaced by another entry or by a location choice of another entry.", []),
         ("storage.note.regional", ProviderNotes, "A regional or national-cloud variant of another entry.", []),

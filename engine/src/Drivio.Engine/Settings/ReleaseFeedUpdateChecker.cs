@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -13,17 +14,18 @@ public sealed record ReleaseFeedOptions
 {
     /// <summary>
     /// The environment variable that overrides the release feed for development and tests (an absolute
-    /// <c>https</c> address, or <c>http</c> on the loopback interface). The feed itself is a setting
-    /// (<see cref="UpdateSettings.FeedAddress"/>); the product ships without a feed of its own, so no check
-    /// contacts any server unless the user configured one.
+    /// <c>https</c> address, or <c>http</c> on the loopback interface).
     /// </summary>
     public const string FeedEnvironmentVariable = "DRIVIO_UPDATE_FEED";
+
+    /// <summary>The public GitHub Releases endpoint used when no override is configured.</summary>
+    public static Uri BuiltInFeed { get; } = new("https://api.github.com/repos/udonsari0101/Drivio/releases");
 
     /// <summary>The time limit of one check: 30 seconds.</summary>
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>Supplies the feed address at the time of each check; <see langword="null"/> from the function means "no feed configured". Default: <see cref="FromEnvironment"/>.</summary>
-    public Func<Uri?> FeedAddress { get; init; } = FromEnvironment;
+    /// <summary>Supplies the feed address at the time of each check; <see langword="null"/> from the function means no feed. By default, the environment can override the built-in feed.</summary>
+    public Func<Uri?> FeedAddress { get; init; } = static () => Resolve(null);
 
     /// <summary>Supplies the user's preference for pre-releases at the time of each check. Default: never.</summary>
     public Func<bool> IncludePrereleases { get; init; } = static () => false;
@@ -35,12 +37,11 @@ public sealed record ReleaseFeedOptions
     public TimeSpan Timeout { get; init; } = DefaultTimeout;
 
     /// <summary>
-    /// The feed of a check: the development override (<see cref="FromEnvironment"/>) when it is set, otherwise
-    /// the address in the settings (<see cref="FromSetting"/>).
+    /// The development override when acceptable, then the address in the settings, then the built-in feed.
     /// </summary>
     /// <param name="setting">The value of <see cref="UpdateSettings.FeedAddress"/>.</param>
-    /// <returns>The address; <see langword="null"/> when no acceptable feed is configured.</returns>
-    public static Uri? Resolve(string? setting) => FromEnvironment() ?? FromSetting(setting);
+    /// <returns>The feed address.</returns>
+    public static Uri Resolve(string? setting) => FromEnvironment() ?? FromSetting(setting) ?? BuiltInFeed;
 
     /// <summary>Reads the feed address of the settings (<see cref="UpdateSettings.FeedAddress"/>).</summary>
     /// <param name="setting">The setting's value.</param>
@@ -89,10 +90,9 @@ public static class ProductVersion
 }
 
 /// <summary>
-/// Looks for a newer release in the product's own release feed: a JSON document
+/// Looks for a newer release in GitHub Releases or an explicitly configured feed, a JSON document
 /// <c>{ "releases": [ { "version": "1.2.0", "published": "2026-12-01T00:00:00Z", "downloadPage": "https://...", "prerelease": false } ] }</c>.
-/// Without a configured feed it answers at once, without any network request, that no feed is configured
-/// (<see cref="SettingsStringKeys.Update.NoFeed"/>). It sends nothing about the user or the machine.
+/// It sends the application version and nothing about the user or the machine.
 /// Thread-safe; concurrent checks share one request.
 /// </summary>
 public sealed class ReleaseFeedUpdateChecker : IUpdateChecker, IDisposable
@@ -107,7 +107,7 @@ public sealed class ReleaseFeedUpdateChecker : IUpdateChecker, IDisposable
     private Task<UpdateCheckResult>? _running;
 
     /// <summary>Creates the checker.</summary>
-    /// <param name="options">Feed and preferences; <see langword="null"/> for the defaults (feed from the environment only).</param>
+    /// <param name="options">Feed and preferences; <see langword="null"/> for the defaults.</param>
     /// <param name="httpClient">The client to send the request with; <see langword="null"/> creates one on first use.</param>
     /// <param name="logger">Receives diagnostics; <see langword="null"/> for none.</param>
     public ReleaseFeedUpdateChecker(ReleaseFeedOptions? options = null, HttpClient? httpClient = null, ILogger<ReleaseFeedUpdateChecker>? logger = null)
@@ -208,11 +208,17 @@ public sealed class ReleaseFeedUpdateChecker : IUpdateChecker, IDisposable
         }
 
         byte[] body;
+        bool builtIn = string.Equals(feed.AbsoluteUri, ReleaseFeedOptions.BuiltInFeed.AbsoluteUri, StringComparison.Ordinal);
         try
         {
             using var timeout = new CancellationTokenSource(_options.Timeout);
             using var request = new HttpRequestMessage(HttpMethod.Get, feed);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(builtIn ? "application/vnd.github+json" : "application/json"));
+            if (builtIn)
+            {
+                request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+            }
+
             request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Drivio", current));
             using HttpResponseMessage response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
@@ -222,6 +228,11 @@ public sealed class ReleaseFeedUpdateChecker : IUpdateChecker, IDisposable
             }
 
             if (response.Content.Headers.ContentLength > MaxFeedBytes)
+            {
+                return Failed(current, SettingsStringKeys.Update.FailedFeed);
+            }
+
+            if (builtIn && response.RequestMessage?.RequestUri != ReleaseFeedOptions.BuiltInFeed)
             {
                 return Failed(current, SettingsStringKeys.Update.FailedFeed);
             }
@@ -251,7 +262,10 @@ public sealed class ReleaseFeedUpdateChecker : IUpdateChecker, IDisposable
             return Failed(current, SettingsStringKeys.Update.FailedOffline);
         }
 
-        return Evaluate(body, current, _options.IncludePrereleases());
+        bool includePrereleases = _options.IncludePrereleases();
+        return builtIn
+            ? GitHubReleaseFeed.Evaluate(body, current, includePrereleases, OperatingSystem.IsWindows() ? RuntimeInformation.OSArchitecture : null)
+            : Evaluate(body, current, includePrereleases);
     }
 
     /// <summary>Picks the newest admissible release of a feed document. Pure.</summary>
@@ -261,7 +275,8 @@ public sealed class ReleaseFeedUpdateChecker : IUpdateChecker, IDisposable
         try
         {
             using JsonDocument document = JsonDocument.Parse(feed, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-            if (!document.RootElement.TryGetProperty("releases", out JsonElement releases) || releases.ValueKind != JsonValueKind.Array)
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("releases", out JsonElement releases) || releases.ValueKind != JsonValueKind.Array)
             {
                 return Failed(currentVersion, SettingsStringKeys.Update.FailedFeed);
             }

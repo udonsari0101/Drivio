@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Drivio.App.Engine;
+using Drivio.App.Hosting;
 using Drivio.App.Shell;
 using Drivio.App.Shell.Dialogs;
 using Drivio.App.Shell.Interactions;
@@ -39,7 +40,8 @@ internal static class DrivesModule
             provider.GetService<TimeProvider>() ?? TimeProvider.System,
             provider.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance,
             provider.GetRequiredService<ISynologyLanDiscovery>(),
-            provider.GetService<IApplicationRegistrationFlow>()));
+            provider.GetService<IApplicationRegistrationFlow>(),
+            provider.GetService<AppEnvironment>()));
         services.AddSingleton<DriveCommandRunner>();
         services.AddSingleton<DriveListViewModel>();
         services.AddSingleton<IDriveListContent>(provider => provider.GetRequiredService<DriveListViewModel>());
@@ -67,6 +69,7 @@ internal sealed class DriveScreenServices
     /// <param name="loggerFactory">Logging.</param>
     /// <param name="synologyDiscovery">Optional local NAS discovery; the default is used by direct form tests.</param>
     /// <param name="applicationRegistration">Opens one registration over the current form.</param>
+    /// <param name="environment">Installed-app facts; absent in isolated screen tests.</param>
     public DriveScreenServices(
         IEngineSession session,
         INavigationService navigation,
@@ -76,7 +79,8 @@ internal sealed class DriveScreenServices
         TimeProvider time,
         ILoggerFactory loggerFactory,
         ISynologyLanDiscovery? synologyDiscovery = null,
-        IApplicationRegistrationFlow? applicationRegistration = null)
+        IApplicationRegistrationFlow? applicationRegistration = null,
+        AppEnvironment? environment = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(navigation);
@@ -94,10 +98,14 @@ internal sealed class DriveScreenServices
         LoggerFactory = loggerFactory;
         SynologyDiscovery = synologyDiscovery ?? new SynologyLanDiscovery();
         ApplicationRegistration = applicationRegistration;
+        Environment = environment;
     }
 
     /// <summary>The engine as the screens see it (snapshots and events on the user-interface thread).</summary>
     public IEngineSession Session { get; }
+
+    /// <summary>The running installation, when supplied by the application host.</summary>
+    public AppEnvironment? Environment { get; }
 
     /// <summary>The flyouts.</summary>
     public INavigationService Navigation { get; }

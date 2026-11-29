@@ -1,5 +1,7 @@
 <Project>
 
+  <Import Project="../Version.props" />
+
   <PropertyGroup>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
@@ -12,7 +14,6 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <Version>0.1.0</Version>
     <Product>Drivio</Product>
     <Company>udonsari0101</Company>
     <Authors>udonsari0101</Authors>

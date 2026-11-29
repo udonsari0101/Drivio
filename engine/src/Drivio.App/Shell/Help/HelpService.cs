@@ -2,8 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Net;
-using System.Text;
 using Microsoft.Extensions.Logging;
 using Drivio.App.Shell.Navigation;
 using Drivio.Core.Providers;
@@ -158,11 +156,7 @@ internal sealed class LocalHelpService(string helpFolder, ILogger logger, Func<C
             if (topic.StartsWith("storage.", StringComparison.Ordinal) && localizer is not null
                 && StorageCatalog.Find(topic["storage.".Length..]) is { } descriptor)
             {
-                string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Drivio", "help");
-                Directory.CreateDirectory(folder);
-                destination = Path.Combine(folder, topic + "-" + localizer.Culture.TwoLetterISOLanguageName + ".html");
-                File.WriteAllText(destination, BuildStoragePage(descriptor, localizer), Encoding.UTF8);
+                destination = StorageGuide.Write(descriptor.Key, localizer);
             }
 
             using Process? process = Process.Start(new ProcessStartInfo(destination!) { UseShellExecute = true });
@@ -177,29 +171,5 @@ internal sealed class LocalHelpService(string helpFolder, ILogger logger, Func<C
     }
 
     /// <summary>Builds a local help page from the provider's actual connection fields and their localized help.</summary>
-    internal static string BuildStoragePage(ProviderDescriptor descriptor, ILocalizer text)
-    {
-        bool korean = text.Culture.TwoLetterISOLanguageName == "ko";
-        string title = WebUtility.HtmlEncode(descriptor.DisplayName);
-        var page = new StringBuilder("<!doctype html><html lang=\"")
-            .Append(korean ? "ko" : "en")
-            .Append("\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>")
-            .Append(title).Append("</title><style>body{font:16px system-ui;margin:2rem auto;max-width:48rem;line-height:1.55;padding:0 1rem}dt{font-weight:650;margin-top:1rem}dd{margin:0 0 .5rem;color:#43515b}</style></head><body><main><h1>").Append(title).Append("</h1><p>")
-            .Append(korean ? "연결 양식에서 다음 항목을 입력합니다." : "Enter these values in the connection form.")
-            .Append("</p><dl>");
-        foreach (ProviderField field in descriptor.Fields.Where(field => field.IsPersisted && field.Group != ProviderFieldGroup.Advanced))
-        {
-            page.Append("<dt>").Append(WebUtility.HtmlEncode(text[field.LabelKey])).Append("</dt>");
-            string? detail = field.HelpKey ?? field.DescriptionKey;
-            if (detail is not null)
-                page.Append("<dd>").Append(WebUtility.HtmlEncode(text[detail])).Append("</dd>");
-        }
-
-        page.Append("</dl>");
-        if (descriptor.Application is not null)
-            page.Append("<p>").Append(korean
-                ? "브라우저 로그인 전에 설정에서 이 저장소의 애플리케이션 등록 정보를 입력합니다."
-                : "Enter this storage's application registration in Settings before browser sign-in.").Append("</p>");
-        return page.Append("</main></body></html>").ToString();
-    }
+    internal static string BuildStoragePage(ProviderDescriptor descriptor, ILocalizer text) => StorageGuide.Build(descriptor, text);
 }

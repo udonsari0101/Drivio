@@ -15,6 +15,9 @@ public interface IAutostartRegistration
     /// <summary>Whether the current platform can change the system's sign-in registration.</summary>
     bool IsSupported => true;
 
+    /// <summary>The installer's startup selection, or <see langword="null"/> when the installer does not own this executable.</summary>
+    bool? InstalledDefault => null;
+
     /// <summary>Reads the effective state: entry present, and not switched off in the Windows "Startup apps" list.</summary>
     /// <returns>The state.</returns>
     AutostartState GetState();
