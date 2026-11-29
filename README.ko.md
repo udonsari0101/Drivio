@@ -137,7 +137,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\engine\installer\build.ps1
 대상 OS에서 .NET 10 SDK, Go 1.23.1 이상, C 도구로 빌드합니다. Linux는 FUSE 3 개발 헤더와 `pkg-config`가 필요하며 macOS는 macFUSE SDK가 필요합니다. 포터블만 빌드하려면 `--portable-only`를 추가합니다.
 
 ```sh
-sh packaging/unix/build.sh 0.1.2 artifacts/release
+sh packaging/unix/build.sh 0.1.3 artifacts/release
 ```
 
 ## 라이선스

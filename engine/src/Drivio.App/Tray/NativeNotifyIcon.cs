@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
+using Drivio.App.Interop;
 using Drivio.App.Shell;
 using WinForms = System.Windows.Forms;
 using Drawing = System.Drawing;
@@ -28,6 +29,7 @@ internal sealed class NativeNotifyIcon : IDisposable
     private const int WmContextMenu = 0x007B;
     private const int NinBalloonUserClick = 0x0405;
     private const int WsExToolWindow = 0x00000080;
+    private static readonly IntPtr HwndTopMost = new(-1);
     private readonly IconWindow _window;
     private readonly Drawing.Icon _balloonIcon;
     private readonly WinForms.ContextMenuStrip _menu;
@@ -152,11 +154,30 @@ internal sealed class NativeNotifyIcon : IDisposable
                 break;
             case WmRightButtonUp:
             case WmContextMenu:
-                _menu.Show(WinForms.Cursor.Position);
+                ShowContextMenu();
                 break;
             case NinBalloonUserClick:
                 BalloonClicked?.Invoke(this, EventArgs.Empty);
                 break;
+        }
+    }
+
+    private void ShowContextMenu()
+    {
+        if (_disposed || _menu.Visible)
+        {
+            return;
+        }
+
+        // Match WinForms NotifyIcon's activation order: make the callback window foreground
+        // before showing the menu so the popup receives input and dismisses normally.
+        _ = NativeMethods.SetForegroundWindow(_window.Handle);
+        _menu.Show(WinForms.Cursor.Position, WinForms.ToolStripDropDownDirection.AboveLeft);
+        if (_menu.Visible && !NativeMethods.SetWindowPos(_menu.Handle, HwndTopMost, 0, 0, 0, 0,
+                NativeMethods.SwpNoSize | NativeMethods.SwpNoMove | NativeMethods.SwpNoActivate))
+        {
+            _logger.LogDebug("Windows could not place the Drivio tray menu above other windows (error {Error}).",
+                Marshal.GetLastWin32Error());
         }
     }
 
