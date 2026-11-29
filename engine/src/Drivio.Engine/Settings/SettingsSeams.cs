@@ -18,6 +18,12 @@ public interface IAutostartRegistration
     /// <summary>The installer's startup selection, or <see langword="null"/> when the installer does not own this executable.</summary>
     bool? InstalledDefault => null;
 
+    /// <summary>Whether an enabled, product-owned start-up command points to an older executable and can be repaired without overriding Windows' disabled state.</summary>
+    bool NeedsRepair => false;
+
+    /// <summary>Whether removal of this registration may also remove its Windows start-up approval value.</summary>
+    bool CanRemoveApproval => true;
+
     /// <summary>Reads the effective state: entry present, and not switched off in the Windows "Startup apps" list.</summary>
     /// <returns>The state.</returns>
     AutostartState GetState();

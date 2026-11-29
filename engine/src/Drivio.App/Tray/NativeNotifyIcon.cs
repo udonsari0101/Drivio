@@ -27,6 +27,7 @@ internal sealed class NativeNotifyIcon : IDisposable
     private const int WmRightButtonUp = 0x0205;
     private const int WmContextMenu = 0x007B;
     private const int NinBalloonUserClick = 0x0405;
+    private const int WsExToolWindow = 0x00000080;
     private readonly IconWindow _window;
     private readonly Drawing.Icon _balloonIcon;
     private readonly WinForms.ContextMenuStrip _menu;
@@ -50,6 +51,8 @@ internal sealed class NativeNotifyIcon : IDisposable
     public event EventHandler? BalloonClicked;
 
     public Drawing.Icon Icon { get; }
+
+    internal IntPtr CallbackWindowHandle => _window.Handle;
 
     public string Text
     {
@@ -166,7 +169,9 @@ internal sealed class NativeNotifyIcon : IDisposable
         {
             _owner = owner;
             _taskbarCreated = (int)RegisterWindowMessage("TaskbarCreated");
-            CreateHandle(new WinForms.CreateParams { Caption = "Drivio notification icon" });
+            // The callback HWND is an unowned top-level window. It must never acquire a taskbar button when
+            // Windows activates the tray context menu; keep it top-level to receive TaskbarCreated broadcasts.
+            CreateHandle(new WinForms.CreateParams { Caption = "Drivio notification icon", ExStyle = WsExToolWindow });
         }
 
         protected override void WndProc(ref WinForms.Message message)

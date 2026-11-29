@@ -255,6 +255,9 @@
     <!-- Commit the current user's sign-in preference only after a successful fresh install. -->
     <CustomAction Id="DrivioInitializeAutostart" FileRef="DrivioHostExe" ExeCommand="--initialize-installed-autostart"
                   Execute="commit" Impersonate="yes" TerminalServerAware="yes" Return="ignore" />
+    <!-- On upgrade, refresh the installing user's existing path and keep the Windows startup approval. -->
+    <CustomAction Id="DrivioRefreshAutostart" FileRef="DrivioHostExe" ExeCommand="--refresh-installed-autostart"
+                  Execute="commit" Impersonate="yes" TerminalServerAware="yes" Return="ignore" />
 
     <SetDirectory Id="INSTALLFOLDER" Value="[DRIVIO_PREVIOUS_INSTALL_FOLDER]" Sequence="both"
                   Condition="NOT INSTALLFOLDER AND DRIVIO_PREVIOUS_INSTALL_FOLDER" />
@@ -266,6 +269,8 @@
               Condition="(&amp;Service = 3) AND (NOT (INSTALLFOLDER ~= DRIVIO_PROTECTED_INSTALL_FOLDER))" />
       <Custom Action="DrivioInitializeAutostart" Before="InstallFinalize"
               Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND (&amp;Autostart = 3) AND (DRIVIO_DOTNET10_REGISTERED OR DRIVIO_DOTNET10_DEFAULT)" />
+      <Custom Action="DrivioRefreshAutostart" Before="InstallFinalize"
+              Condition="NOT Installed AND WIX_UPGRADE_DETECTED AND (DRIVIO_DOTNET10_REGISTERED OR DRIVIO_DOTNET10_DEFAULT)" />
       <Custom Action="DrivioUnregisterShell" Before="RemoveFiles"
               Condition="(REMOVE~=&quot;ALL&quot;) AND (NOT UPGRADINGPRODUCTCODE) AND (DRIVIO_DOTNET10_REGISTERED OR DRIVIO_DOTNET10_DEFAULT)" />
       <Custom Action="DrivioUninstallCleanup" After="DrivioUnregisterShell"

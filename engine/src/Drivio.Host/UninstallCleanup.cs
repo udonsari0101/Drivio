@@ -2,6 +2,8 @@
 using Microsoft.Win32;
 using Drivio.Core.Hosting;
 using Drivio.Core.Settings;
+using Drivio.Engine.Platform;
+using Drivio.Engine.Settings;
 
 namespace Drivio.Host;
 
@@ -23,13 +25,38 @@ internal sealed class RegistryAutostartEntry : IAutostartEntry
 {
     private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 
+    private readonly IAutostartRegistration _run;
+    private readonly RegistryKey _root;
+    private readonly string _approvedKey;
+
+    public RegistryAutostartEntry()
+        : this(RegistryAutostartRegistration.ForCurrentInstallation(), Registry.CurrentUser, ApprovedKey)
+    {
+    }
+
+    internal RegistryAutostartEntry(IAutostartRegistration run, RegistryKey root, string approvedKey)
+    {
+        _run = run;
+        _root = root;
+        _approvedKey = approvedKey;
+    }
+
     public bool Remove()
     {
-        Drivio.Engine.Platform.RegistryAutostartRegistration run = Drivio.Engine.Platform.RegistryAutostartRegistration.ForCurrentInstallation();
-        bool removed = run.GetState() != AutostartState.NotRegistered;
-        run.SetEnabled(false);
+        if (!_run.IsSupported || !_run.CanRemoveApproval)
+        {
+            return false;
+        }
 
-        using RegistryKey? approved = Registry.CurrentUser.OpenSubKey(ApprovedKey, writable: true);
+        bool removed = _run.GetState() != AutostartState.NotRegistered;
+        _run.SetEnabled(false);
+        if (_run.GetState() != AutostartState.NotRegistered)
+        {
+            // A foreign command was preserved; its Windows approval must remain untouched too.
+            return false;
+        }
+
+        using RegistryKey? approved = _root.OpenSubKey(_approvedKey, writable: true);
         if (approved?.GetValue(AutostartContract.RunValueName) is not null)
         {
             approved.DeleteValue(AutostartContract.RunValueName, throwOnMissingValue: false);

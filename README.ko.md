@@ -4,7 +4,7 @@
 
 <p align="center">클라우드, NAS, 오브젝트 스토리지를 파일 관리자에 연결합니다.</p>
 
-<p align="center"><a href="#주요-기능">주요 기능</a> · <a href="#시작하기">시작하기</a> · <a href="#소스에서-빌드">소스에서 빌드</a> · <a href="#전송-검증">전송 검증</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="#주요-기능">주요 기능</a> · <a href="#시작하기">시작하기</a> · <a href="#소스에서-빌드">소스에서 빌드</a> · <a href="README.md">English</a></p>
 
 ![예시 드라이브 목록을 보여주는 Drivio Windows 앱](assets/screenshots/drivio-desktop-ko.png)
 
@@ -137,17 +137,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\engine\installer\build.ps1
 대상 OS에서 .NET 10 SDK, Go 1.23.1 이상, C 도구로 빌드합니다. Linux는 FUSE 3 개발 헤더와 `pkg-config`가 필요하며 macOS는 macFUSE SDK가 필요합니다. 포터블만 빌드하려면 `--portable-only`를 추가합니다.
 
 ```sh
-sh packaging/unix/build.sh 0.1.1 artifacts/release
+sh packaging/unix/build.sh 0.1.2 artifacts/release
 ```
-
-## 전송 검증
-
-같은 Windows x64 클라이언트와 HTTPS WebDAV 서버로 1 GiB 파일을 왕복 전송했습니다. 업로드 시간은 파일 생성과 서버 저장 확인을 포함합니다. 다운로드는 Drivio 캐시가 비어 있는 상태에서 시작했습니다. 두 방식 모두 SHA-256이 원본과 일치했습니다.
-
-| Windows 마운트 방식 | 업로드 | 다운로드 |
-| --- | ---: | ---: |
-| 로컬 디스크 | 39.267초 · 26.1 MiB/s | 93.518초 · 10.9 MiB/s |
-| 네트워크 드라이브 | 30.827초 · 33.2 MiB/s | 82.168초 · 12.5 MiB/s |
 
 ## 라이선스
 

@@ -39,7 +39,7 @@ Open **Options** to choose the installation folder, Start menu and desktop short
 
 ## Publishing updates
 
-Set `Version` in `Version.props` before building. For version `0.1.1`, publish a GitHub Release tagged `v0.1.1` and upload the setup EXEs with their generated names, such as `Drivio-Setup-0.1.1-x64.exe`. Drivio uses the matching native architecture and the SHA-256 digest provided by GitHub.
+Set `Version` in `Version.props` before building. For version `0.1.2`, publish a GitHub Release tagged `v0.1.2` and upload the setup EXEs with their generated names, such as `Drivio-Setup-0.1.2-x64.exe`. Drivio uses the matching native architecture and the SHA-256 digest provided by GitHub.
 
 ## Windows 11 context menu
 

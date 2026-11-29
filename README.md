@@ -4,7 +4,7 @@
 
 <p align="center">Mount cloud storage, NAS, and object storage in your file manager.</p>
 
-<p align="center"><a href="#features">Features</a> · <a href="#getting-started">Getting started</a> · <a href="#build-from-source">Build from source</a> · <a href="#transfer-validation">Transfer validation</a> · <a href="README.ko.md">한국어</a></p>
+<p align="center"><a href="#features">Features</a> · <a href="#getting-started">Getting started</a> · <a href="#build-from-source">Build from source</a> · <a href="README.ko.md">한국어</a></p>
 
 ![Drivio's Windows desktop showing sample drives](assets/screenshots/drivio-desktop.png)
 
@@ -137,17 +137,8 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 Build on the target OS with the .NET 10 SDK, Go 1.23.1 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
-sh packaging/unix/build.sh 0.1.1 artifacts/release
+sh packaging/unix/build.sh 0.1.2 artifacts/release
 ```
-
-## Transfer validation
-
-One Windows x64 client transferred a 1 GiB file in each direction to the same HTTPS WebDAV server. Upload time includes file creation and server confirmation. Downloads started with an empty Drivio cache. Both SHA-256 checks matched.
-
-| Windows mount mode | Upload | Download |
-| --- | ---: | ---: |
-| Local Disk | 39.267 s · 26.1 MiB/s | 93.518 s · 10.9 MiB/s |
-| Network Drive | 30.827 s · 33.2 MiB/s | 82.168 s · 12.5 MiB/s |
 
 ## License
 

@@ -6,12 +6,13 @@ using Drivio.Engine.Settings;
 
 namespace Drivio.Host;
 
-/// <summary>Applies the installer-selected Windows startup option to a new user profile.</summary>
+/// <summary>Maintains the current user's startup command after installation.</summary>
 internal static class InstalledAutostartCommand
 {
     internal const string Switch = "--initialize-installed-autostart";
+    internal const string RefreshSwitch = "--refresh-installed-autostart";
 
-    internal static int Run(HostConsole console)
+    internal static int Run(HostConsole console, bool refresh)
     {
         try
         {
@@ -23,19 +24,28 @@ internal static class InstalledAutostartCommand
             }
 
             var registration = RegistryAutostartRegistration.ForCurrentInstallation();
-            if (registration.InstalledDefault is not true || !File.Exists(registration.ApplicationPath))
+            bool? startupSelected = registration.InstalledDefault;
+            if (startupSelected is null || (!refresh && startupSelected is not true))
             {
-                console.WriteLine("The Drivio startup entry requires a matching Windows installation with startup selected.");
+                console.WriteLine("The Drivio startup operation requires a matching Windows installation.");
                 return ExitCodes.MaintenanceFailed;
             }
 
-            IAppPaths paths = HostProgram.ResolvePaths(CommonStartOptions.Default);
-            Initialize(paths, registration);
+            if (refresh)
+            {
+                registration.RefreshInstalledCommand();
+            }
+            else
+            {
+                IAppPaths paths = HostProgram.ResolvePaths(CommonStartOptions.Default);
+                Initialize(paths, registration);
+            }
+
             return ExitCodes.Success;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException or ArgumentException)
         {
-            console.WriteLine("The Drivio startup entry could not be initialized: " + exception.Message);
+            console.WriteLine("The Drivio startup entry could not be updated: " + exception.Message);
             return ExitCodes.MaintenanceFailed;
         }
     }

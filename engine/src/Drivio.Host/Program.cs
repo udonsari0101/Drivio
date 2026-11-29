@@ -44,9 +44,10 @@ internal static class HostProgram
         ArgumentNullException.ThrowIfNull(autostart);
 
         bool portable = AppPathLayout.IsPortableMode(Environment.GetEnvironmentVariable(AppPathLayout.PortableModeEnvironmentVariable));
-        if (arguments is [InstalledAutostartCommand.Switch])
+        if (arguments is [InstalledAutostartCommand.Switch or InstalledAutostartCommand.RefreshSwitch])
         {
-            return portable ? ExitCodes.InvalidCommandLine : InstalledAutostartCommand.Run(console);
+            return portable ? ExitCodes.InvalidCommandLine
+                : InstalledAutostartCommand.Run(console, refresh: arguments[0] == InstalledAutostartCommand.RefreshSwitch);
         }
 
         HostCommandLine commandLine = CommandLineParser.ParseHost(arguments);

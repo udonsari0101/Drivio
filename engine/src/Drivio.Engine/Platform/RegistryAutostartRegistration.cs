@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using System.Security;
 using Drivio.Core.Hosting;
 using Drivio.Core.Settings;
 using Drivio.Engine.Settings;
@@ -27,18 +28,23 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
     private readonly string _runKeyPath;
     private readonly string _approvedKeyPath;
     private readonly string _valueName;
+    private readonly Func<(string ApplicationPath, bool AutostartSelected)?> _readInstallation;
+    private readonly Func<string, bool> _fileExists;
 
     /// <summary>Creates the registration for a user-interface executable.</summary>
     /// <param name="appExecutablePath">The absolute path of the user-interface executable; must not be <see langword="null"/> or empty.</param>
     /// <exception cref="ArgumentException"><paramref name="appExecutablePath"/> is <see langword="null"/>, empty or not fully qualified.</exception>
     public RegistryAutostartRegistration(string appExecutablePath)
-        : this(appExecutablePath, Registry.CurrentUser, RunKeyPath, ApprovedKeyPath, AutostartContract.RunValueName)
+        : this(appExecutablePath, Registry.CurrentUser, RunKeyPath, ApprovedKeyPath, AutostartContract.RunValueName,
+            ReadInstalledRegistration, File.Exists)
     {
     }
 
     /// <summary>Creates a registration against other keys (tests: a scratch key below the current user's hive).</summary>
     internal RegistryAutostartRegistration(
-        string appExecutablePath, RegistryKey root, string runKeyPath, string approvedKeyPath, string valueName)
+        string appExecutablePath, RegistryKey root, string runKeyPath, string approvedKeyPath, string valueName,
+        Func<(string ApplicationPath, bool AutostartSelected)?>? readInstallation = null,
+        Func<string, bool>? fileExists = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(appExecutablePath);
         if (!Path.IsPathFullyQualified(appExecutablePath))
@@ -52,6 +58,8 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
         _runKeyPath = runKeyPath;
         _approvedKeyPath = approvedKeyPath;
         _valueName = valueName;
+        _readInstallation = readInstallation ?? (() => null);
+        _fileExists = fileExists ?? File.Exists;
     }
 
     /// <summary>The user-interface executable the entry starts.</summary>
@@ -61,19 +69,69 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
     public string CommandLine => AutostartContract.BuildCommandLine(ApplicationPath);
 
     /// <inheritdoc />
+    public bool IsSupported => GetValidInstallation() is not { } installed
+        || SamePath(installed.ApplicationPath, ApplicationPath);
+
+    /// <inheritdoc />
+    public bool CanRemoveApproval
+    {
+        get
+        {
+            if (GetValidInstallation() is not { } installed)
+            {
+                return true;
+            }
+
+            if (!SamePath(installed.ApplicationPath, ApplicationPath))
+            {
+                return false;
+            }
+
+            using RegistryKey? run = _root.OpenSubKey(_runKeyPath, writable: false);
+            object? existing = run?.GetValue(_valueName);
+            return existing is null || existing is string command && IsProductCommand(command);
+        }
+    }
+
+    /// <inheritdoc />
     public bool? InstalledDefault
     {
         get
         {
-            // The package and the installed executables use the same architecture-specific registry view.
-            using RegistryKey? installation = Registry.LocalMachine.OpenSubKey(InstallationKeyPath);
-            if (installation?.GetValue(ApplicationPathValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
-                is not string installedPath || !string.Equals(installedPath, ApplicationPath, StringComparison.OrdinalIgnoreCase))
+            (string path, bool selected)? installed = GetValidInstallation();
+            return installed is { } owner && SamePath(owner.path, ApplicationPath) ? owner.selected : null;
+        }
+    }
+
+    /// <inheritdoc />
+    public bool NeedsRepair
+    {
+        get
+        {
+            if (GetValidInstallation() is not { } installed || !SamePath(installed.ApplicationPath, ApplicationPath)
+                || GetState() != AutostartState.Enabled)
             {
-                return null;
+                return false;
             }
 
-            return installation.GetValue(AutostartSelectedValueName) is 1;
+            using RegistryKey? run = _root.OpenSubKey(_runKeyPath, writable: false);
+            return IsOutdatedProductCommand(run?.GetValue(_valueName));
+        }
+    }
+
+    /// <summary>Updates an existing Drivio startup command to this installation's executable.</summary>
+    /// <remarks>An absent entry stays absent, and Windows' StartupApproved value is preserved.</remarks>
+    public void RefreshInstalledCommand()
+    {
+        if (InstalledDefault is null)
+        {
+            return;
+        }
+
+        using RegistryKey? run = _root.OpenSubKey(_runKeyPath, writable: true);
+        if (run is not null && IsOutdatedProductCommand(run.GetValue(_valueName)))
+        {
+            run.SetValue(_valueName, CommandLine, RegistryValueKind.String);
         }
     }
 
@@ -103,10 +161,23 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
     {
         try
         {
+            (string path, bool selected)? installed = GetValidInstallation();
+            if (installed is { } owner && !SamePath(owner.path, ApplicationPath))
+            {
+                // A development or portable build must never take over the installed app's shared Run value.
+                return;
+            }
+
             if (enabled)
             {
                 using RegistryKey run = _root.CreateSubKey(_runKeyPath, writable: true);
-                if (!string.Equals(run.GetValue(_valueName) as string, CommandLine, StringComparison.Ordinal))
+                object? existing = run.GetValue(_valueName);
+                if (installed is not null && existing is not null && (existing is not string command || !IsProductCommand(command)))
+                {
+                    return;
+                }
+
+                if (!string.Equals(existing as string, CommandLine, StringComparison.Ordinal))
                 {
                     run.SetValue(_valueName, CommandLine, RegistryValueKind.String);
                 }
@@ -114,6 +185,12 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
             else
             {
                 using RegistryKey? run = _root.OpenSubKey(_runKeyPath, writable: true);
+                if (installed is not null && run?.GetValue(_valueName) is { } existing
+                    && (existing is not string command || !IsProductCommand(command)))
+                {
+                    return;
+                }
+
                 run?.DeleteValue(_valueName, throwOnMissingValue: false);
             }
         }
@@ -121,5 +198,52 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
         {
             throw new UnauthorizedAccessException("The start-up entry may not be changed.", exception);
         }
+    }
+
+    private (string ApplicationPath, bool AutostartSelected)? GetValidInstallation()
+    {
+        try
+        {
+            (string ApplicationPath, bool AutostartSelected)? installed = _readInstallation();
+            return installed is { } candidate
+                && Path.IsPathFullyQualified(candidate.ApplicationPath)
+                && string.Equals(Path.GetFileName(candidate.ApplicationPath), AppExecutableName, StringComparison.OrdinalIgnoreCase)
+                && _fileExists(candidate.ApplicationPath)
+                    ? candidate : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static (string ApplicationPath, bool AutostartSelected)? ReadInstalledRegistration()
+    {
+        // The package and installed executables use the same architecture-specific registry view.
+        using RegistryKey? installation = Registry.LocalMachine.OpenSubKey(InstallationKeyPath);
+        return installation?.GetValue(ApplicationPathValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+            is string path ? (path, installation.GetValue(AutostartSelectedValueName) is 1) : null;
+    }
+
+    private static bool SamePath(string left, string right) =>
+        string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
+
+    private bool IsOutdatedProductCommand(object? value) => value is string command
+        && !string.Equals(command, CommandLine, StringComparison.Ordinal)
+        && IsProductCommand(command);
+
+    private static bool IsProductCommand(string command)
+    {
+        const string suffix = " --background";
+        if (!command.EndsWith(suffix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string text = command[..^suffix.Length];
+        string path = text.Length >= 2 && text[0] == '"' && text[^1] == '"' ? text[1..^1] : text;
+        return Path.IsPathFullyQualified(path)
+            && string.Equals(Path.GetFileName(path), AppExecutableName, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(command, AutostartContract.BuildCommandLine(path), StringComparison.Ordinal);
     }
 }

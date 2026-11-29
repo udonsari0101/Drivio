@@ -258,7 +258,9 @@ public sealed partial class SettingsService : IEngineSettingsService, IAsyncDisp
                 };
             }
 
-            if (_autostart.IsSupported && settings.General.StartWithWindows && state == AutostartState.NotRegistered)
+            if (_autostart.IsSupported && settings.General.StartWithWindows
+                && (state == AutostartState.NotRegistered
+                    || (state == AutostartState.Enabled && _autostart.NeedsRepair)))
             {
                 _autostart.SetEnabled(true);
             }
