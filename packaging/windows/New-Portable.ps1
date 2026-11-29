@@ -91,7 +91,10 @@ try {
         Copy-PublishedFiles $publish $bundle
     }
 
-    foreach ($required in 'Drivio.App.exe', 'Drivio.Host.exe', 'Drivio.Cli.exe', 'coreclr.dll', 'drivio-drive.ico') {
+    & (Join-Path $PSScriptRoot 'Build-WireGuard.ps1') -Architecture $Architecture -OutputPath (Join-Path $bundle 'Drivio.WireGuard.exe')
+    Copy-Item -LiteralPath (Join-Path $repository 'network/Drivio.WireGuard/THIRD-PARTY-LICENSES.txt') -Destination (Join-Path $bundle 'WireGuard-LICENSES.txt')
+
+    foreach ($required in 'Drivio.App.exe', 'Drivio.Host.exe', 'Drivio.Cli.exe', 'Drivio.WireGuard.exe', 'coreclr.dll', 'drivio-drive.ico') {
         if (-not (Test-Path -LiteralPath (Join-Path $bundle $required) -PathType Leaf)) {
             throw "The portable package is missing $required."
         }

@@ -75,6 +75,12 @@ public enum DriveProxyMode
 
     /// <summary>The drive's own proxy, <see cref="DriveNetworkOptions.CustomProxy"/>.</summary>
     Custom = 2,
+
+    /// <summary>An isolated WireGuard tunnel whose configuration is stored in the drive's secret scope.</summary>
+    WireGuard = 3,
+
+    /// <summary>A SOCKS5 gateway on an external VPN. The drive requires this route for storage requests.</summary>
+    VpnGateway = 4,
 }
 
 /// <summary>In which order a drive tries its primary and alternate addresses.</summary>

@@ -446,6 +446,9 @@ public static partial class UiStringKeys
         /// <summary>Button: sign in again with a different account.</summary>
         public const string SigninChange = "ui.driveform.signin.change";
 
+        /// <summary>Button: register the required OAuth application and then begin browser sign-in.</summary>
+        public const string RegisterAndSignin = "ui.driveform.application.register.signin";
+
         /// <summary>Tool-tip of the refresh button of a list that is loaded from the storage (buckets, containers, sites, projects).</summary>
         public const string RemoteRefreshTooltip = "ui.driveform.remote.refresh.tooltip";
 
@@ -581,6 +584,27 @@ public static partial class UiStringKeys
         /// <summary>Text shown instead of the storage tiles when no storage type matches the search.</summary>
         public const string GalleryNoMatch = "ui.driveform.gallery.no.match";
 
+        /// <summary>Button and file dialog for selecting a WireGuard configuration.</summary>
+        public const string WireGuardFile = "ui.driveform.vpn.file";
+
+        /// <summary>Use an external VPN application's local SOCKS5 gateway for this drive.</summary>
+        public const string VpnGateway = "ui.driveform.vpn.gateway";
+
+        /// <summary>Explains the required SOCKS5 listener for an external VPN gateway.</summary>
+        public const string VpnGatewayHint = "ui.driveform.vpn.gateway.hint";
+
+        /// <summary>The drive has a WireGuard profile ready to use.</summary>
+        public const string WireGuardConfigured = "ui.driveform.vpn.configured";
+
+        /// <summary>The drive needs a WireGuard configuration file.</summary>
+        public const string WireGuardMissing = "ui.driveform.vpn.missing";
+
+        /// <summary>The selected WireGuard file could not be imported.</summary>
+        public const string WireGuardInvalid = "ui.driveform.vpn.invalid";
+
+        /// <summary>The VPN route needs a persistently stored connection profile.</summary>
+        public const string WireGuardRemember = "ui.driveform.vpn.remember";
+
         /// <summary>Group heading of the storage list: services the user signs in to with a browser.</summary>
         public const string GroupBrowser = "ui.driveform.group.browser";
 
@@ -694,7 +718,7 @@ public static partial class UiStringKeys
         internal static IReadOnlyList<string> All { get; } =
         [
             AddTitle, EditTitle, GalleryUnavailableTooltip, GalleryDisabledByPolicy, AddressPreview, AddressOpenTooltip,
-            AlternateAddTooltip, AlternateRemoveTooltip, UncPreview, SigninAction, SigninAccount, SigninChange,
+            AlternateAddTooltip, AlternateRemoveTooltip, UncPreview, SigninAction, SigninAccount, SigninChange, RegisterAndSignin,
             RemoteRefreshTooltip, RemoteLoading, RemoteCount, RemoteEmpty, RemoteNeedsCredentials, RemoteFailed, SharedItemsWarning,
             SynologyFind, SynologyUse, SynologyDescription, SynologySearching, SynologyNone, SynologyHint,
             SynologyFailed, SynologyUnverified,
@@ -703,6 +727,8 @@ public static partial class UiStringKeys
             DiscardConfirmTitle, DiscardConfirmText, DiscardConfirmAction, StepsLabel, StepStorage, StepConnection,
             StepMount, StepProblem, StepStorageHint, StepConnectionHint, StepMountHint, StepCounter,
             StepOptions, StepOptionsHint, StepOptional, Next, MoreOptions, GallerySearch, GalleryNoMatch,
+            WireGuardFile, WireGuardConfigured, WireGuardMissing, WireGuardInvalid, WireGuardRemember,
+            VpnGateway, VpnGatewayHint,
             GroupBrowser, GroupAccount, GroupServer, GroupKeys, MountWhere, MountLetter, MountFolder,
             MountAppearance, MountNetwork, MountLocal, MountWho, MountOnlyMe, MountEveryone, MountLan, MountWhen,
             MountAccess, OptionsTransfers, OptionsFiles, OptionsQuick, OptionsPrograms, .. ProcessAccess.All,
@@ -976,6 +1002,33 @@ public static partial class UiStringKeys
         /// <summary>State of a registration that nothing needs: the storage kinds that name it also work without it, and nothing is entered.</summary>
         public const string ApplicationsOptional = "ui.settings.applications.optional";
 
+        /// <summary>Explains that a Google Desktop app OAuth JSON file can fill two fields.</summary>
+        public const string GoogleDesktopJsonHint = "ui.settings.google.desktop.json.hint";
+
+        /// <summary>Button: open the Google Cloud OAuth clients page.</summary>
+        public const string GoogleOpenClients = "ui.settings.google.open.clients";
+
+        /// <summary>Button: open Google's desktop OAuth setup guide.</summary>
+        public const string GoogleOpenGuide = "ui.settings.google.open.guide";
+
+        /// <summary>Button and file picker title for importing a desktop client JSON file.</summary>
+        public const string GoogleImportJson = "ui.settings.google.import.json";
+
+        /// <summary>File picker filter name for JSON files.</summary>
+        public const string GoogleJsonFiles = "ui.settings.google.json.files";
+
+        /// <summary>Error when the selected JSON is not a Google Desktop app OAuth client.</summary>
+        public const string GoogleJsonInvalid = "ui.settings.google.json.invalid";
+
+        /// <summary>Error when the selected JSON file could not be read.</summary>
+        public const string GoogleJsonUnreadable = "ui.settings.google.json.unreadable";
+
+        /// <summary>Error when Windows could not open an official Google page.</summary>
+        public const string GoogleOpenFailed = "ui.settings.google.open.failed";
+
+        /// <summary>Warning when Save is pressed while the selected JSON file is still being read.</summary>
+        public const string GoogleImportInProgress = "ui.settings.google.import.in.progress";
+
         /// <summary>Line under the update button. Argument: date and time.</summary>
         public const string UpdateLastChecked = "ui.settings.update.last.checked";
 
@@ -1004,7 +1057,10 @@ public static partial class UiStringKeys
             CacheClearConfirm, CacheClearing, CacheOpenFolder, CacheFiles, CacheDriveUsage, CacheColumnLastUsed,
             CacheInUse, CacheDeleteSelected, CacheOlderDays, CacheDeleteOlder, CacheOlderConfirm,
             CacheOlderInvalid, CacheFilesEmpty, ProxyChecking, ProxyApplied, ProxySystemLoaded,
-            ApplicationsDialogTitle, ApplicationsRemoveConfirm, ApplicationsSecretStored, ApplicationsOptional, UpdateLastChecked, UpdateSkipVersion,
+            ApplicationsDialogTitle, ApplicationsRemoveConfirm, ApplicationsSecretStored, ApplicationsOptional,
+            GoogleDesktopJsonHint, GoogleOpenClients, GoogleOpenGuide, GoogleImportJson, GoogleJsonFiles,
+            GoogleJsonInvalid, GoogleJsonUnreadable, GoogleOpenFailed, GoogleImportInProgress,
+            UpdateLastChecked, UpdateSkipVersion,
             UpdateInterval, LockSetPin, LockRemovePin, SaveFailed, Index,
         ];
     }

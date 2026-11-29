@@ -450,6 +450,7 @@ public static class DriveRuntimeMapper
                     applicationSecrets?.Get(AppSecretKeys.ProxyKeyPassphrase));
 
             case DriveProxyMode.Custom:
+            case DriveProxyMode.VpnGateway:
                 return definition.Network.CustomProxy.ToProviderProxy(
                     driveSecrets?.Get(DriveSecretKeys.ProxyPassword),
                     driveSecrets?.Get(DriveSecretKeys.ProxyPrivateKey),

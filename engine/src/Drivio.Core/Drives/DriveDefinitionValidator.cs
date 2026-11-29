@@ -4,6 +4,7 @@ using Drivio.Core.Capabilities;
 using Drivio.Core.FileSystem;
 using Drivio.Core.Policy;
 using Drivio.Core.Providers;
+using Drivio.Core.Security;
 using Drivio.Core.Settings;
 
 namespace Drivio.Core.Drives;
@@ -267,6 +268,11 @@ public static class DriveDefinitionValidator
         ValidateMount(definition, context, issues);
         ValidateBehavior(definition, issues);
         ValidateNetwork(definition.Network ?? new DriveNetworkOptions(), issues);
+        if (definition.Network?.ProxyMode is DriveProxyMode.WireGuard or DriveProxyMode.VpnGateway
+            && definition.Behavior?.SignInOnEachConnection == true)
+        {
+            Add(issues, DriveOptionKeys.SignInEachTime, DriveValidationCode.Conflict, DriveStringKeys.Validation.InvalidValue);
+        }
         ValidateAdvanced(definition.Advanced ?? new DriveAdvancedOptions(), issues);
         ValidateSettings(definition, descriptor, context, issues);
         ValidatePolicy(definition, descriptor, context, issues);
@@ -490,6 +496,10 @@ public static class DriveDefinitionValidator
         if (network.ProxyMode == DriveProxyMode.Custom && proxy.Kind == ProxyKind.None)
         {
             Add(issues, DriveOptionKeys.ProxyType, DriveValidationCode.Required, DriveStringKeys.Validation.Required);
+        }
+        else if (network.ProxyMode == DriveProxyMode.VpnGateway && proxy.Kind != ProxyKind.Socks5)
+        {
+            Add(issues, DriveOptionKeys.ProxyType, DriveValidationCode.InvalidValue, DriveStringKeys.Validation.InvalidValue);
         }
 
         foreach (SettingValidationError error in AppSettingsValidator.ValidateEndpoint(
@@ -833,7 +843,8 @@ public static class DriveDefinitionValidator
 
         if (settingKey.StartsWith("oauth.", StringComparison.Ordinal)
             || settingKey.StartsWith("proxy.", StringComparison.Ordinal)
-            || settingKey is ProviderSecretKeys.Session or ProviderSecretKeys.Cookies or ProviderSecretKeys.PrivateKey)
+            || settingKey is ProviderSecretKeys.Session or ProviderSecretKeys.Cookies or ProviderSecretKeys.PrivateKey
+                or DriveSecretKeys.WireGuardConfiguration)
         {
             return true;
         }

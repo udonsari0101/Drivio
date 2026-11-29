@@ -277,6 +277,7 @@ internal sealed partial class DriveFormViewModel
     {
         _base = updated.Definition;
         Drive = updated;
+        RebaseVpnGatewaySecret();
         foreach (SecretFieldViewModel secret in _fields.OfType<SecretFieldViewModel>())
         {
             if (secret.Value.Length > 0)
@@ -717,10 +718,22 @@ internal sealed partial class DriveFormViewModel
             || (error.StorageKind == StorageErrorKind.InvalidConfiguration && error.Storage?.DetailKey is null && error.Storage?.SettingKey is null);
     }
 
-    /// <summary>Opens the application registrations in the settings (for kinds whose sign-in needs one).</summary>
+    /// <summary>Edits this storage's application registration over the form, then resumes browser sign-in.</summary>
     /// <returns>A task.</returns>
     [RelayCommand]
-    private Task OpenApplicationSettingsAsync() => _services.Navigation.OpenSettingsAsync(SettingsSections.Applications);
+    private async Task OpenApplicationSettingsAsync()
+    {
+        if (Descriptor?.Application is not { } key || _services.ApplicationRegistration is not { } registration)
+            return;
+
+        bool saved = await registration.OpenAsync(key).ConfigureAwait(true);
+        if (!saved || !IsOpen)
+            return;
+
+        await RefreshAuthorizationAsync().ConfigureAwait(true);
+        if (!IsApplicationMissing && IsOpen)
+            await SignInAsync().ConfigureAwait(true);
+    }
 
     /// <summary>
     /// Opens the Options step (the place of the former advanced block), or goes back to the Mount step from it.
@@ -729,7 +742,7 @@ internal sealed partial class DriveFormViewModel
     [RelayCommand]
     private void ToggleAdvanced() => ShowStep(Step == DriveFormStep.Options ? DriveFormStep.Mount : DriveFormStep.Options, moveFocus: true);
 
-    private bool CanOpenAddress() => AddressUri is not null;
+    private bool CanOpenAddress() => AddressUri is not null && !UseWireGuard;
 
     /// <summary>Opens the address preview in the browser.</summary>
     [RelayCommand(CanExecute = nameof(CanOpenAddress))]

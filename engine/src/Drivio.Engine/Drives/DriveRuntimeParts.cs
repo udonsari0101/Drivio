@@ -145,6 +145,8 @@ internal sealed class ConnectAttempt : IDisposable
 
     public IStorageProvider? Provider { get; set; }
 
+    public WireGuardRoutes.Lease? Tunnel { get; set; }
+
     public IVirtualVolumeSession? Session { get; set; }
 
     public IMountedVolume? Mounted { get; set; }
@@ -174,6 +176,8 @@ internal sealed class DriveConnection
     }
 
     public IStorageProvider Provider { get; set; }
+
+    public WireGuardRoutes.Lease? Tunnel { get; set; }
 
     internal Guid ShareLinkScope { get; } = Guid.NewGuid();
 

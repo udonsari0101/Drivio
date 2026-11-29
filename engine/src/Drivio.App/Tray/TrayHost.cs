@@ -45,7 +45,7 @@ internal interface ITrayHost : IDisposable
 }
 
 /// <summary>
-/// The notification-area icon over the Windows Forms notify icon: our own drawn icon, a context menu built from
+/// The notification-area icon: our own drawn icon, a context menu built from
 /// <see cref="TrayMenuBuilder"/>'s model in the colours of the current theme (light or dark: Canvas, Text, Hover,
 /// Line, TextDisabled), a tool-tip, notifications with a click action, and a double-click that opens the window.
 /// The default entry (Open Drivio) is bold; drive entries carry their state mark. The menu's font and reading
@@ -56,11 +56,9 @@ internal sealed class NotifyIconTrayHost : ITrayHost
     /// <summary>The longest tool-tip the notify icon accepts.</summary>
     public const int MaxTooltipLength = 127;
 
-    private const int NotificationTimeoutMilliseconds = 6000;
-
     private readonly PresentationApplier _presentation;
     private readonly ILogger _logger;
-    private readonly WinForms.NotifyIcon _icon;
+    private readonly NativeNotifyIcon _icon;
     private readonly WinForms.ContextMenuStrip _menu;
     private readonly Dictionary<string, Drawing.Image> _glyphs = new(StringComparer.Ordinal);
     private IReadOnlyList<TrayMenuItem> _items = [];
@@ -100,20 +98,11 @@ internal sealed class NotifyIconTrayHost : ITrayHost
             }
         };
 
-        _icon = new WinForms.NotifyIcon
-        {
-            Icon = AppIcon.CreateTrayIcon(WinForms.SystemInformation.SmallIconSize.Width),
-            Text = AppText(Hosting.AppEnvironment.ProductName),
-            ContextMenuStrip = _menu,
-        };
-        _icon.MouseDoubleClick += (_, e) =>
-        {
-            if (e.Button == WinForms.MouseButtons.Left)
-            {
-                OpenRequested?.Invoke(this, EventArgs.Empty);
-            }
-        };
-        _icon.BalloonTipClicked += (_, _) =>
+        _icon = new NativeNotifyIcon(
+            AppIcon.CreateTrayIcon(WinForms.SystemInformation.SmallIconSize.Width),
+            AppText(Hosting.AppEnvironment.ProductName), _menu, logger);
+        _icon.DoubleClicked += (_, _) => OpenRequested?.Invoke(this, EventArgs.Empty);
+        _icon.BalloonClicked += (_, _) =>
         {
             if (_lastNotification is { } plan)
             {
@@ -197,13 +186,7 @@ internal sealed class NotifyIconTrayHost : ITrayHost
         }
 
         _lastNotification = plan;
-        WinForms.ToolTipIcon icon = plan.Icon switch
-        {
-            NoticeIcon.Error => WinForms.ToolTipIcon.Error,
-            NoticeIcon.Warning => WinForms.ToolTipIcon.Warning,
-            _ => WinForms.ToolTipIcon.Info,
-        };
-        _icon.ShowBalloonTip(NotificationTimeoutMilliseconds, Truncate(plan.Title, 63), Truncate(plan.Text, 255), icon);
+        _icon.ShowBalloonTip(Truncate(plan.Title, 63), Truncate(plan.Text, 255));
         _logger.LogInformation("Notification shown: {Key}", plan.Notice.MessageKey);
     }
 

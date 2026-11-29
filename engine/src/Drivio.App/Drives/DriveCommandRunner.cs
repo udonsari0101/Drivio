@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Drivio.App.Shell.Dialogs;
 using Drivio.Core.Drives;
 using Drivio.Core.Engine;
+using Drivio.Core.Settings;
 using Drivio.Localization;
 
 namespace Drivio.App.Drives;
@@ -281,7 +282,13 @@ internal sealed class DriveCommandRunner
                 await _services.Navigation.OpenEditDriveAsync(driveId).ConfigureAwait(true);
                 break;
             case ConnectionErrorChoice.OpenApplications:
-                await _services.Navigation.OpenSettingsAsync(Drivio.Core.Settings.SettingsSections.Applications).ConfigureAwait(true);
+                string? applicationKey = _services.Session.Drives
+                    .FirstOrDefault(drive => drive.Definition.Id == driveId)?
+                    .Definition.FindDescriptor()?.Application;
+                if (applicationKey is not null && _services.ApplicationRegistration is { } registration)
+                    await registration.OpenAsync(applicationKey).ConfigureAwait(true);
+                else
+                    await _services.Navigation.OpenSettingsAsync(SettingsSections.Applications).ConfigureAwait(true);
                 break;
         }
     }
@@ -330,7 +337,7 @@ internal sealed class DriveCommandRunner
         ArgumentNullException.ThrowIfNull(text);
         return choice switch
         {
-            ConnectionErrorChoice.OpenApplications => text[UiStringKeys.TitleBar.Settings],
+            ConnectionErrorChoice.OpenApplications => text[SettingsStringKeys.Sections.Applications],
             ConnectionErrorChoice.Retry => text[UiStringKeys.Common.Retry],
             ConnectionErrorChoice.SignIn => text[DriveStringKeys.Commands.SignIn],
             ConnectionErrorChoice.Edit => text[DriveStringKeys.Commands.Edit],

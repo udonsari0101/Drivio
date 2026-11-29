@@ -391,6 +391,10 @@ $shellDll = Join-Path $shellOut 'Drivio.ShellExtension.dll'
 if (-not (Test-Path -LiteralPath $shellDll)) { throw "The native-AOT publish did not produce $shellDll." }
 Copy-Item -LiteralPath $shellDll -Destination $stagingShell
 
+Write-Step 'Building the WireGuard component'
+& (Join-Path $RepositoryRoot 'packaging/windows/Build-WireGuard.ps1') -Architecture $Architecture -OutputPath (Join-Path $stagingMain 'Drivio.WireGuard.exe')
+Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'network/Drivio.WireGuard/THIRD-PARTY-LICENSES.txt') -Destination (Join-Path $stagingMain 'WireGuard-LICENSES.txt')
+
 $sparsePackage = $null
 if ($sparseCertificate) {
     Write-Step 'Building the signed Windows 11 sparse package'

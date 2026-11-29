@@ -1,8 +1,11 @@
 using System.Collections.Concurrent;
+using System.Text;
 using Drivio.Core.Drives;
 using Drivio.Core.Engine;
 using Drivio.Core.Providers;
 using Drivio.Core.Security;
+using Drivio.Core.Settings;
+using Drivio.Core.Storage;
 
 namespace Drivio.Engine.Runtime;
 
@@ -99,11 +102,35 @@ internal static class ProviderContexts
         EffectiveDriveOptions? effective,
         IUserPrompt? prompt,
         IProviderSettingsSink? learned,
-        ProviderTimeouts? timeouts = null)
+        ProviderTimeouts? timeouts = null,
+        WireGuardRoutes.Lease? tunnel = null,
+        bool metadataOnly = false)
     {
-        Drivio.Core.Settings.AppSettings settings = engine.CurrentSettings;
-        ProviderProxy? proxy = DriveRuntimeMapper.ResolveProxy(
-            definition, settings, engine.ApplicationSecrets, secrets, effective, GetTargetHost(definition));
+        AppSettings settings = engine.CurrentSettings;
+        bool gateway = definition.Network.ProxyMode == DriveProxyMode.VpnGateway
+            || effective?.ProxyMode == DriveProxyMode.VpnGateway;
+        ProviderProxy? proxy;
+        if (WireGuardRoutes.Required(definition, effective))
+        {
+            proxy = tunnel?.Proxy;
+            if (proxy is null && !metadataOnly)
+            {
+                throw StorageException.Offline("The drive's WireGuard route is unavailable.");
+            }
+        }
+        else if (gateway && metadataOnly)
+        {
+            proxy = null;
+        }
+        else
+        {
+            proxy = DriveRuntimeMapper.ResolveProxy(
+                definition, settings, engine.ApplicationSecrets, secrets, effective, GetTargetHost(definition));
+            if (gateway)
+            {
+                ValidateGateway(descriptor, effective, proxy);
+            }
+        }
         ProviderApplicationSettings? application = DriveRuntimeMapper.ResolveApplication(descriptor, settings, engine.Secrets);
 
         return new ProviderContext
@@ -123,6 +150,25 @@ internal static class ProviderContexts
             Clock = engine.Time,
             AddressOrder = DriveRuntimeMapper.GetAddressOrder(definition),
         };
+    }
+
+    private static void ValidateGateway(ProviderDescriptor descriptor, EffectiveDriveOptions? effective, ProviderProxy? proxy)
+    {
+        if (!DriveNetworkRoutes.SupportsIsolatedSocks(descriptor.Family))
+        {
+            throw StorageException.NotSupported("An isolated VPN gateway for this storage kind");
+        }
+
+        if ((effective is not null && effective.ProxyMode != DriveProxyMode.VpnGateway)
+            || proxy is not { Kind: ProxyKind.Socks5 }
+            || Uri.CheckHostName(proxy.Host) == UriHostNameType.Unknown
+            || proxy.Port is < ProxyEndpoint.MinPort or > ProxyEndpoint.MaxPort
+            || string.IsNullOrWhiteSpace(proxy.UserName) || string.IsNullOrEmpty(proxy.Password)
+            || Encoding.UTF8.GetByteCount(proxy.UserName) > byte.MaxValue
+            || Encoding.UTF8.GetByteCount(proxy.Password) > byte.MaxValue)
+        {
+            throw StorageException.InvalidConfiguration(DriveOptionKeys.UseProxy, "a VPN gateway requires a valid SOCKS5 address, user name and password");
+        }
     }
 
     /// <summary>The host a drive connects to, for the bypass rules of the application's proxy.</summary>

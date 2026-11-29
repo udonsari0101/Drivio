@@ -1,4 +1,7 @@
+using System.IO;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using ControlzEx.Theming;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,11 +56,20 @@ internal partial class App : Application
     {
         base.OnStartup(e);
         _context.Crash.Attach(Dispatcher);
+        if (WpfRendering.UseSoftwareAtStartup(
+            _context.Environment.Paths.DataRoot,
+            Environment.GetEnvironmentVariable(WpfRendering.EnvironmentVariable),
+            SystemParameters.IsRemoteSession || SystemParameters.IsRemotelyControlled))
+        {
+            EnableSoftwareRendering("startup");
+        }
         ApplyTheme(AppTheme.System);
         SystemEvents.UserPreferenceChanged += OnWindowsPreferenceChanged;
+        SystemEvents.SessionSwitch += OnWindowsSessionSwitch;
 
         var presentationLanguage = _context.Plan.Culture;
         var window = new MainWindow();
+        window.PreviewKeyDown += OnRenderingRecoveryKeyDown;
         MainWindow = window;
         _services = AppComposition.Build(this, _context, window);
 
@@ -129,6 +141,7 @@ internal partial class App : Application
     {
         _stopping.Cancel();
         SystemEvents.UserPreferenceChanged -= OnWindowsPreferenceChanged;
+        SystemEvents.SessionSwitch -= OnWindowsSessionSwitch;
         _context.SingleInstance.Activated -= OnActivated;
         if (_services?.GetService<EngineSession>() is { } session)
             session.SettingsChanged -= OnAppSettingsChanged;
@@ -191,6 +204,58 @@ internal partial class App : Application
     {
         if (_selectedTheme == AppTheme.System && Dispatcher is { HasShutdownStarted: false })
             _ = Dispatcher.BeginInvoke(() => ApplyTheme(AppTheme.System));
+    }
+
+    private void OnWindowsSessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason is not (SessionSwitchReason.RemoteConnect or SessionSwitchReason.SessionRemoteControl)
+            || Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (e.Reason == SessionSwitchReason.RemoteConnect || SystemParameters.IsRemotelyControlled)
+            {
+                EnableSoftwareRendering("Windows remote session");
+            }
+        });
+    }
+
+    private void OnRenderingRecoveryKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!WpfRendering.IsRecoveryShortcut(e.Key, Keyboard.Modifiers))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (e.IsRepeat)
+        {
+            return;
+        }
+
+        EnableSoftwareRendering("recovery shortcut");
+        try
+        {
+            WpfRendering.SaveSoftwarePreference(_context.Environment.Paths.DataRoot);
+            _logger.LogInformation("Saved WPF software rendering for this Drivio profile.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("Could not save the WPF rendering preference ({ErrorType}).", exception.GetType().Name);
+        }
+    }
+
+    private void EnableSoftwareRendering(string reason)
+    {
+        if (RenderOptions.ProcessRenderMode != RenderMode.SoftwareOnly)
+        {
+            RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+        }
+
+        _logger.LogInformation("WPF rendering preference is {RenderMode} ({Reason}).", RenderOptions.ProcessRenderMode, reason);
     }
 
     /// <summary>The theme the user chose; <see cref="AppTheme.System"/> follows the Windows app theme.</summary>

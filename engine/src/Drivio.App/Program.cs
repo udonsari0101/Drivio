@@ -63,6 +63,7 @@ internal static class Program
         Serilog.Log.Logger = logger;
         using var loggerFactory = new SerilogLoggerFactory(logger, dispose: false);
         Microsoft.Extensions.Logging.ILogger log = loggerFactory.CreateLogger("Drivio.App");
+        WindowsAppIdentity.Initialize(log);
         log.LogInformation(
             "Drivio {Version} starts: engine {Engine}, window {Window}, instance {Instance}, self-test {SelfTest}.",
             environment.ProductVersion, plan.Engine, plan.ShowWindow ? "shown" : "hidden", plan.Instance ?? "(default)", plan.IsSelfTest);

@@ -7,6 +7,7 @@ using Drivio.App.Shell;
 using Drivio.App.Shell.Dialogs;
 using Drivio.App.Shell.Interactions;
 using Drivio.App.Shell.Navigation;
+using Drivio.App.Settings;
 using Drivio.Localization;
 using Drivio.Providers.WebDav.Discovery;
 
@@ -37,7 +38,8 @@ internal static class DrivesModule
             provider.GetRequiredService<IDriveShell>(),
             provider.GetService<TimeProvider>() ?? TimeProvider.System,
             provider.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance,
-            provider.GetRequiredService<ISynologyLanDiscovery>()));
+            provider.GetRequiredService<ISynologyLanDiscovery>(),
+            provider.GetService<IApplicationRegistrationFlow>()));
         services.AddSingleton<DriveCommandRunner>();
         services.AddSingleton<DriveListViewModel>();
         services.AddSingleton<IDriveListContent>(provider => provider.GetRequiredService<DriveListViewModel>());
@@ -64,6 +66,7 @@ internal sealed class DriveScreenServices
     /// <param name="time">The clock.</param>
     /// <param name="loggerFactory">Logging.</param>
     /// <param name="synologyDiscovery">Optional local NAS discovery; the default is used by direct form tests.</param>
+    /// <param name="applicationRegistration">Opens one registration over the current form.</param>
     public DriveScreenServices(
         IEngineSession session,
         INavigationService navigation,
@@ -72,7 +75,8 @@ internal sealed class DriveScreenServices
         IDriveShell shell,
         TimeProvider time,
         ILoggerFactory loggerFactory,
-        ISynologyLanDiscovery? synologyDiscovery = null)
+        ISynologyLanDiscovery? synologyDiscovery = null,
+        IApplicationRegistrationFlow? applicationRegistration = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(navigation);
@@ -89,6 +93,7 @@ internal sealed class DriveScreenServices
         Time = time;
         LoggerFactory = loggerFactory;
         SynologyDiscovery = synologyDiscovery ?? new SynologyLanDiscovery();
+        ApplicationRegistration = applicationRegistration;
     }
 
     /// <summary>The engine as the screens see it (snapshots and events on the user-interface thread).</summary>
@@ -114,6 +119,9 @@ internal sealed class DriveScreenServices
 
     /// <summary>One-shot local discovery, called only when the user presses Find.</summary>
     public ISynologyLanDiscovery SynologyDiscovery { get; }
+
+    /// <summary>Application registration dialog, when the screen host provides it.</summary>
+    public IApplicationRegistrationFlow? ApplicationRegistration { get; }
 
     /// <summary>The storage tile last selected in this application session, for the next add-drive form.</summary>
     public string? LastSelectedStorageKey { get; set; }

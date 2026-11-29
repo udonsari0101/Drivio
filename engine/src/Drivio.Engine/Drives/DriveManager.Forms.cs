@@ -52,7 +52,7 @@ internal sealed partial class DriveManager
         EndpointSummary? endpoint = null;
         if (_engine.Providers.FindFactoryFor(definition.StorageKey) is { } factory)
         {
-            ProviderContext context = CreateDraftContext(definition, descriptor, draft, prompt: null, ProviderTimeouts.Interactive);
+            ProviderContext context = CreateDraftMetadataContext(definition, descriptor, draft);
             authorization = factory.GetAuthorizationState(context);
             endpoint = factory.DescribeEndpoint(context);
         }
@@ -102,9 +102,13 @@ internal sealed partial class DriveManager
         }
 
         var subject = new InteractionSubject(definition.Id, definition.Name, definition.StorageKey);
-        ProviderContext context = CreateDraftContext(definition, descriptor!, draft, new BrokerUserPrompt(_engine.Broker, subject), null);
         try
         {
+            DraftSecretAccessor secrets = GetDraftSecrets(definition, draft);
+            await using WireGuardRoutes.Lease? tunnel = await _engine.WireGuard.AcquireAsync(
+                definition, descriptor!, secrets, null, cancellationToken).ConfigureAwait(false);
+            ProviderContext context = ProviderContexts.Create(_engine, definition, descriptor!, secrets, null,
+                new BrokerUserPrompt(_engine.Broker, subject), null, tunnel: tunnel);
             ProviderTestResult result = await factory!.TestAsync(context, cancellationToken).ConfigureAwait(false);
             TimeSpan elapsed = _engine.Time.GetElapsedTime(started);
             if (!result.Success)
@@ -188,8 +192,11 @@ internal sealed partial class DriveManager
         {
             var subject = new InteractionSubject(definition.Id, definition.Name, definition.StorageKey);
             var authorizer = new BrokerAuthorizer(_engine.Broker, subject, () => _engine.CurrentSettings, _logger, _engine.Texts.Find);
-            var secrets = new DraftSecretAccessor(draft.Secrets, _engine.Secrets.GetDriveSecrets(definition.Id));
-            ProviderContext context = ProviderContexts.Create(_engine, definition, descriptor!, secrets, null, authorizer.Prompt, null);
+            DraftSecretAccessor secrets = GetDraftSecrets(definition, draft);
+            await using WireGuardRoutes.Lease? tunnel = await _engine.WireGuard.AcquireAsync(
+                definition, descriptor!, secrets, null, authorizeCancellation.Token).ConfigureAwait(false);
+            ProviderContext context = ProviderContexts.Create(_engine, definition, descriptor!, secrets, null, authorizer.Prompt, null,
+                tunnel: tunnel);
 
             AuthorizationResult result = await factory!.AuthorizeAsync(context, authorizer, authorizeCancellation.Token).ConfigureAwait(false);
             authorizeCancellation.Token.ThrowIfCancellationRequested();
@@ -213,7 +220,8 @@ internal sealed partial class DriveManager
             }
 
             AuthorizationState state = factory.GetAuthorizationState(
-                ProviderContexts.Create(_engine, updated, descriptor!, _engine.Secrets.GetDriveSecrets(definition.Id), null, null, null));
+                ProviderContexts.Create(_engine, updated, descriptor!, _engine.Secrets.GetDriveSecrets(definition.Id),
+                    null, null, null, metadataOnly: true));
             _logger.LogInformation("The sign-in for drive {DriveId} completed.", definition.Id);
             return new DriveAuthorizationResult
             {
@@ -272,7 +280,7 @@ internal sealed partial class DriveManager
 
         AuthorizationState state = factory is null
             ? (descriptor.UsesBrowserSignIn ? AuthorizationState.Required : AuthorizationState.NotRequired)
-            : factory.GetAuthorizationState(CreateDraftContext(definition, descriptor, draft, prompt: null, ProviderTimeouts.Interactive));
+            : factory.GetAuthorizationState(CreateDraftMetadataContext(definition, descriptor, draft));
 
         return new DriveAuthorizationInfo
         {
@@ -428,9 +436,13 @@ internal sealed partial class DriveManager
         }
 
         var subject = new InteractionSubject(definition.Id, definition.Name, definition.StorageKey);
-        ProviderContext context = CreateDraftContext(definition, descriptor!, draft, new BrokerUserPrompt(_engine.Broker, subject), ProviderTimeouts.Interactive);
         try
         {
+            DraftSecretAccessor secrets = GetDraftSecrets(definition, draft);
+            await using WireGuardRoutes.Lease? tunnel = await _engine.WireGuard.AcquireAsync(
+                definition, descriptor!, secrets, null, cancellationToken).ConfigureAwait(false);
+            ProviderContext context = ProviderContexts.Create(_engine, definition, descriptor!, secrets, null,
+                new BrokerUserPrompt(_engine.Broker, subject), null, ProviderTimeouts.Interactive, tunnel);
             return EngineResult<T>.Success(await request(factory!, context).ConfigureAwait(false));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -443,11 +455,14 @@ internal sealed partial class DriveManager
         }
     }
 
-    private ProviderContext CreateDraftContext(DriveDefinition definition, ProviderDescriptor descriptor, DriveDraft draft, IUserPrompt? prompt, ProviderTimeouts? timeouts)
+    private ProviderContext CreateDraftMetadataContext(DriveDefinition definition, ProviderDescriptor descriptor, DriveDraft draft) =>
+        ProviderContexts.Create(_engine, definition, descriptor, GetDraftSecrets(definition, draft),
+            null, null, null, ProviderTimeouts.Interactive, metadataOnly: true);
+
+    private DraftSecretAccessor GetDraftSecrets(DriveDefinition definition, DriveDraft draft)
     {
         ISecretAccessor? stored = definition.Id == Guid.Empty ? null : _engine.Secrets.GetDriveSecrets(definition.Id);
-        var secrets = new DraftSecretAccessor(draft.Secrets, stored);
-        return ProviderContexts.Create(_engine, definition, descriptor, secrets, null, prompt, null, timeouts);
+        return new DraftSecretAccessor(draft.Secrets, stored);
     }
 
     private (ProviderDescriptor? Descriptor, IProviderFactory? Factory, EngineError? Error) ResolveFactory(DriveDefinition definition)

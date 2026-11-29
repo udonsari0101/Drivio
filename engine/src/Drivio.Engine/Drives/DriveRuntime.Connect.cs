@@ -350,6 +350,7 @@ internal sealed partial class DriveRuntime
         var subject = new InteractionSubject(Id, definition.Name, definition.StorageKey);
 
         SetStage(attempt, DriveConnectStage.Authenticating);
+        attempt.Tunnel = await _engine.WireGuard.AcquireAsync(definition, descriptor, secrets, effective, token).ConfigureAwait(false);
         if (attempt.ForceSignIn)
         {
             attempt.SignedIn = true;
@@ -392,10 +393,14 @@ internal sealed partial class DriveRuntime
             }
 
             IStorageProvider old = existing.Provider;
+            WireGuardRoutes.Lease? oldTunnel = existing.Tunnel;
             existing.Provider = provider;
+            existing.Tunnel = attempt.Tunnel;
             existing.Effective = effective;
             attempt.Provider = null;
+            attempt.Tunnel = null;
             await DisposeQuietlyAsync(old, _logger, "previous provider").ConfigureAwait(false);
+            await DisposeQuietlyAsync(oldTunnel, _logger, "previous WireGuard route").ConfigureAwait(false);
             connection = existing;
         }
         else
@@ -415,7 +420,8 @@ internal sealed partial class DriveRuntime
         ConnectAttempt attempt, InteractionSubject subject)
     {
         IUserPrompt? prompt = attempt.Interactive ? new BrokerUserPrompt(_engine.Broker, subject) : null;
-        return ProviderContexts.Create(_engine, definition, descriptor, secrets, effective, prompt, new LearnedSettingsSink(this));
+        return ProviderContexts.Create(_engine, definition, descriptor, secrets, effective, prompt, new LearnedSettingsSink(this),
+            tunnel: attempt.Tunnel);
     }
 
     private async Task<IStorageProvider> ConnectProviderAsync(
@@ -470,7 +476,8 @@ internal sealed partial class DriveRuntime
 
         DriveDefinition definition = Definition;
         var authorizer = new BrokerAuthorizer(_engine.Broker, subject, () => _engine.CurrentSettings, _logger, _engine.Texts.Find);
-        ProviderContext context = ProviderContexts.Create(_engine, definition, descriptor, secrets, null, authorizer.Prompt, new LearnedSettingsSink(this));
+        ProviderContext context = ProviderContexts.Create(_engine, definition, descriptor, secrets, null, authorizer.Prompt,
+            new LearnedSettingsSink(this), tunnel: attempt.Tunnel);
         AuthorizationResult result = await factory.AuthorizeAsync(context, authorizer, token).ConfigureAwait(false);
         foreach (KeyValuePair<string, string> setting in result.Settings)
         {
@@ -729,6 +736,11 @@ internal sealed partial class DriveRuntime
             _connection = connection;
             connection.Account = account;
             connection.MountedDefinition = definition;
+            if (mountedNow)
+            {
+                connection.Tunnel = attempt.Tunnel;
+                attempt.Tunnel = null;
+            }
             attempt.Provider = null;
             attempt.Session = null;
             attempt.Mounted = null;
@@ -1013,6 +1025,8 @@ internal sealed partial class DriveRuntime
         attempt.Session = null;
         await DisposeQuietlyAsync(attempt.Provider, _logger, "provider").ConfigureAwait(false);
         attempt.Provider = null;
+        await DisposeQuietlyAsync(attempt.Tunnel, _logger, "WireGuard route").ConfigureAwait(false);
+        attempt.Tunnel = null;
     }
 
     private EngineError FromCapability(CapabilityAnswer answer, EngineErrorKind fallback)

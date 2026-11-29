@@ -110,7 +110,9 @@
     <Component Id="AppExecutable" Directory="INSTALLFOLDER">
       <File Id="DrivioAppExe" Source="$(var.StagingMain)\Drivio.App.exe" KeyPath="yes">
         <Shortcut Id="DrivioStartMenuShortcut" Directory="ProgramMenuFolder" Name="!(loc.ShortcutName)"
-                  Description="!(loc.ShortcutDescription)" WorkingDirectory="INSTALLFOLDER" />
+                  Description="!(loc.ShortcutDescription)" WorkingDirectory="INSTALLFOLDER">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="Drivio.Desktop" />
+        </Shortcut>
       </File>
     </Component>
 

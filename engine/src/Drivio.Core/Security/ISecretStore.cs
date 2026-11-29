@@ -345,6 +345,9 @@ public static class DriveSecretKeys
 
     /// <summary>The passphrase of <see cref="ProxyPrivateKey"/>.</summary>
     public const string ProxyKeyPassphrase = ProxyEndpoint.KeyPassphraseSecretKey;
+
+    /// <summary>The imported WireGuard client configuration, including its private key.</summary>
+    public const string WireGuardConfiguration = "vpn.wireguard";
 }
 
 /// <summary>The keys of the application's secret map.</summary>

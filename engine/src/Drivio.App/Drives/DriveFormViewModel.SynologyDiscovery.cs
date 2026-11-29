@@ -53,7 +53,7 @@ internal sealed partial class DriveFormViewModel
         DiscoverSynologyCommand.NotifyCanExecuteChanged();
     }
 
-    private bool CanDiscoverSynology() => IsSynologyPreset && CanEditInputs && !IsDiscoveringSynology;
+    private bool CanDiscoverSynology() => IsSynologyPreset && CanEditInputs && !IsDiscoveringSynology && !UseWireGuard;
 
     /// <summary>Starts a one-shot local device search when the user requests it.</summary>
     [RelayCommand(CanExecute = nameof(CanDiscoverSynology))]

@@ -87,6 +87,8 @@ internal sealed class EngineContext
 
     public required IProviderRegistry Providers { get; init; }
 
+    public WireGuardRoutes WireGuard { get; } = new();
+
     /// <summary>The source of the administrator machine policy; a null-returning source (permissive) by default.</summary>
     public IMachinePolicySource PolicySource { get; init; } = NullMachinePolicySource.Instance;
 

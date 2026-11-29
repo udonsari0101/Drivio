@@ -527,6 +527,7 @@ internal sealed partial class DriveEditorPage
                 _connectionFields,
                 _noFields,
                 BuildAddressPreview(),
+                BuildWireGuardControls(),
                 _sharedItemsWarning,
                 new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 0), Children = { _test, _testStatus } },
             },
@@ -1395,6 +1396,14 @@ internal sealed partial class DriveEditorPage
 
         DriveDefinition baseline = _existing ?? DriveDefinition.CreateNew(
             descriptor, _name.Text.Trim(), DateTimeOffset.UtcNow, _draftId, _engine?.Settings.Current);
+        if (UsesWireGuard && (!HasWireGuardProfile || baseline.Behavior.SignInOnEachConnection))
+        {
+            error = baseline.Behavior.SignInOnEachConnection
+                ? _owner.T(UiStringKeys.DriveForm.WireGuardRemember, "Turn off sign-in on every connection to use WireGuard.")
+                : _owner.T(UiStringKeys.DriveForm.WireGuardMissing, "Select a WireGuard .conf file.");
+            errorStep = EditorStep.Connection;
+            return null;
+        }
         DriveAdvancedOptions advanced = baseline.Advanced;
         if (!connectionOnly && _steps.Contains(EditorStep.Options) && !_advanced.TryApply(baseline.Advanced, out advanced, out error))
         {
@@ -1425,6 +1434,7 @@ internal sealed partial class DriveEditorPage
             Name = _name.Text.Trim(),
             Settings = settings.AsReadOnly(),
             Advanced = advanced,
+            Network = WireGuardRoute(baseline.Network, secrets),
             Mount = baseline.Mount with
             {
                 Target = folder ? MountTargetKind.Folder : MountTargetKind.DriveLetter,

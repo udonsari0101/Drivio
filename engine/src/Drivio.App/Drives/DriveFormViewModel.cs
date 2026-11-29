@@ -176,7 +176,7 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
 
     /// <summary>The chosen storage kind.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDescriptor), nameof(StorageNoteKey))]
+    [NotifyPropertyChangedFor(nameof(HasDescriptor), nameof(StorageNoteKey), nameof(CanUseVpnGateway))]
     public partial ProviderDescriptor? Descriptor { get; private set; }
 
     /// <summary>True once a storage kind is chosen.</summary>
@@ -542,6 +542,9 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
                 IReadOnlyList<string> stored = await engine.Drives.GetStoredSecretKeysAsync(DriveId, _lifetime.Token).ConfigureAwait(true);
                 _storedSecretKeys.Clear();
                 _storedSecretKeys.UnionWith(stored);
+                HasVpnGatewayPassword = _storedSecretKeys.Contains(Drivio.Core.Security.DriveSecretKeys.ProxyPassword);
+                OnPropertyChanged(nameof(HasWireGuardProfile));
+                OnPropertyChanged(nameof(WireGuardProfileStatus));
                 foreach (SecretFieldViewModel secret in _fields.OfType<SecretFieldViewModel>())
                 {
                     secret.HasStoredValue = _storedSecretKeys.Contains(secret.Key);
@@ -626,7 +629,9 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
         _loading = true;
         try
         {
+            UseWireGuard = false;
             UseProxy = fresh.Network.ProxyMode != DriveProxyMode.None;
+            LoadVpnGateway(fresh);
             Advanced.Load(fresh.Advanced);
         }
         finally
@@ -740,7 +745,9 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
         SignInEachTime = definition.Behavior.SignInOnEachConnection;
         ReadOnly = definition.Behavior.ReadOnly;
         FileLock = definition.Behavior.FileLock;
-        UseProxy = definition.Network.ProxyMode != DriveProxyMode.None;
+        UseWireGuard = definition.Network.ProxyMode == DriveProxyMode.WireGuard;
+        UseProxy = definition.Network.ProxyMode is DriveProxyMode.Application or DriveProxyMode.Custom;
+        LoadVpnGateway(definition);
         Advanced.Load(definition.Advanced);
     }
 
@@ -1040,6 +1047,14 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
         FolderError = UseLetter ? null : Message(common.GetIssue(DriveOptionKeys.MountFolder));
         LetterError = UseLetter && SelectedLetter is { IsSelectable: false } ? Localizer[EngineError.GetMessageKey(EngineErrorKind.MountPointInUse)] : null;
         Advanced.ApplyValidation(common);
+        VpnGatewayError = UseVpnGateway
+            ? SignInEachTime ? Localizer[UiStringKeys.DriveForm.WireGuardRemember]
+                : Message(common.GetIssue(DriveOptionKeys.UseProxy))
+                ?? Message(common.GetIssue(DriveOptionKeys.ProxyType))
+                ?? Message(common.GetIssue(DriveOptionKeys.ProxyHost))
+                ?? Message(common.GetIssue(DriveOptionKeys.ProxyPort))
+                ?? Message(common.GetIssue(DriveOptionKeys.ProxyUser))
+            : null;
         CommonWarning = common.Warnings.FirstOrDefault() is { } warning ? Localizer.Format(warning.MessageKey, warning.Arguments) : null;
         SharedItemsWarning = GraphSharedItemsWarning.IsSharedRoot(
             descriptor, _fields.FirstOrDefault(field => field.Key == FieldKeys.Location)?.Value)
@@ -1047,7 +1062,7 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
             : null;
 
         bool commonErrors = common.Errors.Any(issue => issue.Key != DriveOptionKeys.Storage && issue.Key != DriveOptionKeys.SubKind)
-            || Advanced.HasErrors;
+            || Advanced.HasErrors || (UseWireGuard && !HasWireGuardProfile);
         IsValid = descriptor is not null && !fieldErrors && !commonErrors && IsStorageUsable(descriptor);
         ValidationSummary = descriptor is not null && !IsValid ? Localizer[UiStringKeys.DriveForm.ValidationSummary] : null;
         IsDirty = IsNew ? _userChanged : _userChanged && !IsSameAsStored();
@@ -1062,7 +1077,8 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
     private bool IsSameAsStored()
     {
         // A typed secret is a change even though it is not part of the definition.
-        if (_fields.Any(field => field.Field.IsSecret && field.Value.Length > 0))
+        if ((UseWireGuard && _wireGuardProfile is not null) || (UseVpnGateway && VpnGatewayPassword.Length > 0)
+            || _clearVpnGatewayPassword || _fields.Any(field => field.Field.IsSecret && field.Value.Length > 0))
         {
             return false;
         }
@@ -1178,11 +1194,17 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
 
     partial void OnUseProxyChanged(bool value)
     {
+        if (value)
+            UseVpnGateway = false;
         OpenProxySettingsCommand.NotifyCanExecuteChanged();
         OnCommonEdited();
     }
 
-    partial void OnSignInEachTimeChanged(bool value) => OnCommonEdited();
+    partial void OnSignInEachTimeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(WireGuardProfileStatus));
+        OnCommonEdited();
+    }
 
     partial void OnReadOnlyChanged(bool value) => OnCommonEdited();
 
@@ -1326,7 +1348,11 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
             },
             Network = source.Network with
             {
-                ProxyMode = UseProxy ? (source.Network.ProxyMode == DriveProxyMode.Custom ? DriveProxyMode.Custom : DriveProxyMode.Application) : DriveProxyMode.None,
+                ProxyMode = UseWireGuard ? DriveProxyMode.WireGuard
+                    : UseVpnGateway ? DriveProxyMode.VpnGateway
+                    : UseProxy ? (source.Network.ProxyMode == DriveProxyMode.Custom ? DriveProxyMode.Custom : DriveProxyMode.Application)
+                    : DriveProxyMode.None,
+                CustomProxy = BuildVpnGateway(source.Network.CustomProxy),
             },
             Advanced = Advanced.Apply(source.Advanced),
         };
@@ -1392,18 +1418,24 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
             secrets.Clear();
         }
 
+        AddWireGuardSecret(secrets);
+        AddVpnGatewaySecret(secrets);
         return (new DriveSecrets { Values = secrets }, new DriveSecrets { Values = session });
     }
 
-    private DriveDraft CreateDraft(DriveSecrets? secrets = null) => new()
+    private DriveDraft CreateDraft(DriveSecrets? secrets = null)
     {
-        Definition = BuildDefinition(),
-        Secrets = secrets ?? new DriveSecrets
+        if (secrets is null)
         {
-            Values = _fields.Where(field => field.Field.IsSecret && field.Value.Length > 0).ToDictionary(field => field.Key, field => (string?)field.Value, StringComparer.Ordinal),
-        },
-        IsNew = IsNew,
-    };
+            var typed = _fields.Where(field => field.Field.IsSecret && field.Value.Length > 0)
+                .ToDictionary(field => field.Key, field => (string?)field.Value, StringComparer.Ordinal);
+            AddWireGuardSecret(typed);
+            AddVpnGatewaySecret(typed);
+            secrets = new DriveSecrets { Values = typed };
+        }
+
+        return new DriveDraft { Definition = BuildDefinition(), Secrets = secrets, IsNew = IsNew };
+    }
 
     /// <summary>The other drives (all drives except this one), for the uniqueness rules.</summary>
     /// <returns>The definitions.</returns>

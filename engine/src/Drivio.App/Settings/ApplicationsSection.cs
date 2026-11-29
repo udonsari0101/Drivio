@@ -1,4 +1,8 @@
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Security;
+using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -8,6 +12,7 @@ using Drivio.Core.Engine;
 using Drivio.Core.Providers;
 using Drivio.Core.Security;
 using Drivio.Core.Settings;
+using Drivio.App.Shell.Dialogs;
 using Drivio.Localization;
 
 namespace Drivio.App.Settings;
@@ -47,37 +52,87 @@ internal interface IApplicationDialogs
     Task<bool> ShowAsync(ApplicationDialogRequest request);
 }
 
+/// <summary>Opens the editor for one registration without replacing the drive form that requested it.</summary>
+internal interface IApplicationRegistrationFlow
+{
+    Task<bool> OpenAsync(string applicationKey);
+}
+
+/// <summary>Uses the same settings validation and secret store path as the Applications settings section.</summary>
+internal sealed class ApplicationRegistrationFlow(SettingsServices services) : IApplicationRegistrationFlow
+{
+    public async Task<bool> OpenAsync(string applicationKey)
+    {
+        if (services.Session.Engine is null || StorageCatalog.FindApplication(applicationKey) is null)
+            return false;
+
+        var editor = new SettingsEditor(services.Session, services.Localizer,
+            services.LoggerFactory.CreateLogger<ApplicationRegistrationFlow>());
+        await editor.LoadAsync(CancellationToken.None).ConfigureAwait(true);
+        var section = new ApplicationsSection(services, editor);
+        await section.InitializeAsync(CancellationToken.None).ConfigureAwait(true);
+        return await section.EditRegistrationAsync(applicationKey).ConfigureAwait(true);
+    }
+}
+
 /// <summary>The dialog over the main window.</summary>
 /// <param name="host">Shows in-window dialogs.</param>
 /// <param name="localizer">The texts.</param>
-internal sealed class MetroApplicationDialogs(IScreenDialogHost host, ILocalizer localizer) : IApplicationDialogs
+internal sealed class MetroApplicationDialogs(IScreenDialogHost host, ILocalizer localizer,
+    IDialogService dialogs, ISystemLauncher launcher) : IApplicationDialogs
 {
     /// <inheritdoc />
     public Task<bool> ShowAsync(ApplicationDialogRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return host.ShowAsync(settings => new ApplicationRegistrationDialog(settings, localizer, request));
+        return host.ShowAsync(settings => new ApplicationRegistrationDialog(settings, localizer, request, dialogs, launcher));
     }
 }
 
 /// <summary>The form of one application registration: the service's instructions, then each field of its descriptor; secret fields are masked and say when a value is stored.</summary>
 internal sealed class ApplicationRegistrationDialog : ScreenDialog<bool>
 {
+    private static readonly Uri GoogleDesktopGuide = new("https://developers.google.com/identity/protocols/oauth2/native-app");
+    private static readonly Uri GoogleCloudClients = new("https://console.cloud.google.com/auth/clients");
     private readonly ApplicationDialogRequest _request;
+    private readonly IDialogService _dialogs;
+    private readonly ISystemLauncher _launcher;
     private readonly Dictionary<string, TextBox> _texts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PasswordBox> _secrets = new(StringComparer.Ordinal);
+    private Button? _importButton;
+    private bool _importing;
 
     /// <summary>Creates the dialog.</summary>
     /// <param name="settings">The dialog settings.</param>
     /// <param name="localizer">The texts.</param>
     /// <param name="request">The registration.</param>
-    public ApplicationRegistrationDialog(MetroDialogSettings settings, ILocalizer localizer, ApplicationDialogRequest request)
+    /// <param name="dialogs">The file picker.</param>
+    /// <param name="launcher">Opens official setup pages.</param>
+    public ApplicationRegistrationDialog(MetroDialogSettings settings, ILocalizer localizer, ApplicationDialogRequest request,
+        IDialogService dialogs, ISystemLauncher launcher)
         : base(settings, localizer, localizer.Format(UiStringKeys.Settings.ApplicationsDialogTitle, request.Descriptor.DisplayName), "Dialog_Application")
     {
         _request = request;
+        _dialogs = dialogs;
+        _launcher = launcher;
         if (request.Descriptor.HelpKey is { } help)
         {
             AddText(localizer[help], dim: true, automationId: "Dialog_Application_Help");
+        }
+
+        if (request.Descriptor.Key == ApplicationKeys.Google)
+        {
+            AddText(localizer[UiStringKeys.Settings.GoogleDesktopJsonHint], dim: true,
+                automationId: "Dialog_Application_GoogleJsonHint");
+            var links = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+            links.Children.Add(CreateGoogleButton(localizer[UiStringKeys.Settings.GoogleOpenClients],
+                "Dialog_Application_GoogleClients", () => OpenGooglePage(GoogleCloudClients)));
+            links.Children.Add(CreateGoogleButton(localizer[UiStringKeys.Settings.GoogleOpenGuide],
+                "Dialog_Application_GoogleGuide", () => OpenGooglePage(GoogleDesktopGuide)));
+            _importButton = CreateGoogleButton(localizer[UiStringKeys.Settings.GoogleImportJson],
+                "Dialog_Application_GoogleImport", ImportGoogleClientFileAsync);
+            links.Children.Add(_importButton);
+            Body.Children.Add(links);
         }
 
         foreach (ProviderField field in request.Descriptor.Fields)
@@ -98,6 +153,73 @@ internal sealed class ApplicationRegistrationDialog : ScreenDialog<bool>
             {
                 _texts[field.Key] = AddTextBox(caption, request.Values.GetValueOrDefault(field.Key) ?? string.Empty, id);
             }
+        }
+    }
+
+    private Button CreateGoogleButton(string caption, string automationId, Func<Task> action)
+    {
+        var button = new Button
+        {
+            Content = caption,
+            MinWidth = 90,
+            Margin = new Thickness(0, 0, 8, 4),
+            Style = FindStyle("Drivio.Button"),
+        };
+        AutomationProperties.SetAutomationId(button, automationId);
+        AutomationProperties.SetName(button, caption);
+        button.Click += async (_, _) => await action().ConfigureAwait(true);
+        return button;
+    }
+
+    private Task OpenGooglePage(Uri address)
+    {
+        if (!_launcher.OpenWebPage(address))
+            ShowProblem(Localizer[UiStringKeys.Settings.GoogleOpenFailed]);
+        return Task.CompletedTask;
+    }
+
+    private async Task ImportGoogleClientFileAsync()
+    {
+        if (_importing)
+            return;
+
+        _importing = true;
+        if (_importButton is not null)
+            _importButton.IsEnabled = false;
+        try
+        {
+            string? path = _dialogs.PickOpenFile(new FileDialogRequest
+            {
+                Title = Localizer[UiStringKeys.Settings.GoogleImportJson],
+                Filters = [new FileFilter(Localizer[UiStringKeys.Settings.GoogleJsonFiles], ["*.json"])],
+            });
+            if (path is null)
+                return;
+
+            GoogleDesktopOAuthClientFile? file = await GoogleDesktopOAuthClientFile.TryReadAsync(path).ConfigureAwait(true);
+            if (file is null)
+            {
+                ShowProblem(Localizer[UiStringKeys.Settings.GoogleJsonInvalid]);
+                return;
+            }
+
+            if (!Result.IsCompleted)
+            {
+                Fill(new ApplicationEntry(
+                    new Dictionary<string, string> { [ApplicationFieldKeys.ClientId] = file.ClientId },
+                    new Dictionary<string, string> { [ApplicationFieldKeys.ClientSecret] = file.ClientSecret }));
+                ShowProblem(null);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            ShowProblem(Localizer[UiStringKeys.Settings.GoogleJsonUnreadable]);
+        }
+        finally
+        {
+            _importing = false;
+            if (_importButton is not null)
+                _importButton.IsEnabled = true;
         }
     }
 
@@ -128,6 +250,9 @@ internal sealed class ApplicationRegistrationDialog : ScreenDialog<bool>
     /// <inheritdoc />
     protected override async Task<(bool Done, bool Value, string? Problem)> AcceptAsync()
     {
+        if (_importing)
+            return (false, false, Localizer[UiStringKeys.Settings.GoogleImportInProgress]);
+
         var entry = new ApplicationEntry(
             _texts.ToDictionary(pair => pair.Key, pair => pair.Value.Text ?? string.Empty, StringComparer.Ordinal),
             _secrets.Where(pair => pair.Value.Password.Length > 0).ToDictionary(pair => pair.Key, pair => pair.Value.Password, StringComparer.Ordinal));
@@ -245,8 +370,18 @@ internal sealed partial class ApplicationsSection : SettingsSection
             return;
         }
 
+        await EditRegistrationAsync(row.Key).ConfigureAwait(true);
+    }
+
+    /// <summary>Opens one exact registration and returns whether it was stored.</summary>
+    internal async Task<bool> EditRegistrationAsync(string applicationKey)
+    {
+        ApplicationRow? row = Rows.FirstOrDefault(candidate => candidate.Key == applicationKey);
+        if (row is null)
+            return false;
+
         ApplicationDescriptorState state = GetState(row);
-        await Services.Applications.ShowAsync(new ApplicationDialogRequest
+        bool stored = await Services.Applications.ShowAsync(new ApplicationDialogRequest
         {
             Descriptor = row.Descriptor,
             Values = state.Values,
@@ -254,6 +389,7 @@ internal sealed partial class ApplicationsSection : SettingsSection
             Submit = entry => StoreAsync(row, entry),
         }).ConfigureAwait(true);
         await RefreshSecretsAsync(CancellationToken.None).ConfigureAwait(true);
+        return stored;
     }
 
     /// <summary>Removes a registration and its secrets after a confirmation.</summary>

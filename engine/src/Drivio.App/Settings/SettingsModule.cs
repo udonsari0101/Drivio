@@ -25,7 +25,9 @@ internal static class SettingsModule
         services.AddSharedScreenServices();
         services.TryAddSingleton<IFontCatalog, SystemFontCatalog>();
         services.TryAddSingleton<IApplicationDialogs>(provider => new MetroApplicationDialogs(
-            provider.GetRequiredService<IScreenDialogHost>(), provider.GetRequiredService<ILocalizer>()));
+            provider.GetRequiredService<IScreenDialogHost>(), provider.GetRequiredService<ILocalizer>(),
+            ScreenServiceDefaults.Dialogs(provider), provider.GetRequiredService<ISystemLauncher>()));
+        services.TryAddSingleton<IApplicationRegistrationFlow, ApplicationRegistrationFlow>();
         services.TryAddSingleton(provider => new SettingsServices(
             provider.GetRequiredService<IEngineSession>(),
             provider.GetRequiredService<ILocalizer>(),

@@ -49,7 +49,7 @@ internal sealed partial class DriveEditorPage
             _owner.U("Open this address in the browser", "브라우저에서 이 주소 열기")));
         _openAddress.Click += async (_, _) =>
         {
-            if (_addressUri is not { } address) return;
+            if (UsesWireGuard || _addressUri is not { } address) return;
             if (!await LaunchWebAsync(_owner, address))
                 ShowStatus(_owner.U("The browser could not open the address.", "브라우저에서 주소를 열지 못했습니다."), StatusTone.Danger);
         };

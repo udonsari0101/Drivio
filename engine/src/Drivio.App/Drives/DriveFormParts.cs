@@ -111,6 +111,25 @@ internal sealed partial class GalleryTabViewModel : ObservableObject
     public partial bool IsSelected { get; set; }
 }
 
+/// <summary>One optional category filter of the storage list; a null category shows every policy-visible kind.</summary>
+internal sealed class GalleryCategoryFilter
+{
+    public GalleryCategoryFilter(ProviderCategory? category, string textKey)
+    {
+        Category = category;
+        TextKey = textKey;
+    }
+
+    /// <summary>The catalogue category, or null for All.</summary>
+    public ProviderCategory? Category { get; }
+
+    /// <summary>The localized caption's key.</summary>
+    public string TextKey { get; }
+
+    /// <summary>The category name in the current interface language.</summary>
+    public override string ToString() => Drivio.App.Localization.LocalizationSource.Current.Localizer[TextKey];
+}
+
 /// <summary>
 /// The storage list of the add form's Storage step (STO-001, UIS-031): one searchable list grouped by what the user
 /// needs to have ready (<see cref="StorageGroups"/>), in catalogue order within a group. Kinds the gallery does not
@@ -165,14 +184,19 @@ internal sealed partial class GalleryViewModel : ObservableObject
                 tile.DetailKey = ProviderStringKeys.Category(tile.Descriptor.Category);
             }
         }
-        foreach (StorageTileViewModel tile in _ordered)
-        {
-            Tiles.Add(tile);
-        }
+        CategoryFilters = [new(null, UiStringKeys.Drives.FilterAll), .. Tabs.Select(tab => new GalleryCategoryFilter(tab.Category, tab.TextKey))];
+        SelectedCategoryFilter = CategoryFilters[0];
     }
 
     /// <summary>The catalogue categories the administrator policy shows: Personal, Business, Enterprise, NAS, in that order; empty when the policy hides the whole gallery.</summary>
     public IReadOnlyList<GalleryTabViewModel> Tabs { get; }
+
+    /// <summary>All followed by the catalogue categories allowed by machine policy.</summary>
+    public IReadOnlyList<GalleryCategoryFilter> CategoryFilters { get; }
+
+    /// <summary>The category shown in the list; All is selected initially and does not alter the chosen storage.</summary>
+    [ObservableProperty]
+    public partial GalleryCategoryFilter? SelectedCategoryFilter { get; set; }
 
     /// <summary>
     /// The entries of the storage list as shown: every tile that matches <see cref="SearchText"/>, ordered by group
@@ -287,10 +311,16 @@ internal sealed partial class GalleryViewModel : ObservableObject
         _selected(newValue);
     }
 
-    partial void OnSearchTextChanged(string value)
+    partial void OnSearchTextChanged(string value) => ApplyFilter();
+
+    partial void OnSelectedCategoryFilterChanged(GalleryCategoryFilter? value) => ApplyFilter();
+
+    private void ApplyFilter()
     {
-        string[] words = (value ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        StorageTileViewModel[] shown = [.. _ordered.Where(tile => words.All(word => Matches(tile, word)))];
+        string[] words = (SearchText ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        ProviderCategory? category = SelectedCategoryFilter?.Category;
+        StorageTileViewModel[] shown = [.. _ordered.Where(tile =>
+            (category is null || tile.Descriptor.Category == category) && words.All(word => Matches(tile, word)))];
         if (!shown.SequenceEqual(Tiles))
         {
             // Rebuilt in order so that the view creates its groups in list order again.

@@ -791,15 +791,30 @@
                         <ColumnDefinition Width="*" MaxWidth="480" />
                     </Grid.ColumnDefinitions>
                 <DockPanel>
-                    <TextBox DockPanel.Dock="Top"
-                             Width="320"
-                             HorizontalAlignment="Left"
-                             Style="{StaticResource Drivio.SearchBox}"
-                             Text="{Binding Gallery.SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             mah:TextBoxHelper.Watermark="{loc:Text ui.driveform.gallery.search}"
-                             Visibility="{Binding Gallery.EmptyText, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}, ConverterParameter=invert}"
-                             AutomationProperties.AutomationId="DriveForm_GallerySearch"
-                             AutomationProperties.Name="{loc:Text ui.driveform.gallery.search}" />
+                    <DockPanel DockPanel.Dock="Top"
+                               Visibility="{Binding Gallery.EmptyText, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}, ConverterParameter=invert}">
+                        <ComboBox DockPanel.Dock="Right"
+                                  Width="144"
+                                  Margin="8,0,0,0"
+                                  Style="{StaticResource Drives.ComboBox}"
+                                  ItemsSource="{Binding Gallery.CategoryFilters}"
+                                  SelectedItem="{Binding Gallery.SelectedCategoryFilter}"
+                                  AutomationProperties.AutomationId="DriveForm_GalleryCategory"
+                                  AutomationProperties.Name="{loc:Text ui.drives.filter.label}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{loc:Key {Binding TextKey}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBox Width="320"
+                                 HorizontalAlignment="Left"
+                                 Style="{StaticResource Drivio.SearchBox}"
+                                 Text="{Binding Gallery.SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 mah:TextBoxHelper.Watermark="{loc:Text ui.driveform.gallery.search}"
+                                 AutomationProperties.AutomationId="DriveForm_GallerySearch"
+                                 AutomationProperties.Name="{loc:Text ui.driveform.gallery.search}" />
+                    </DockPanel>
                     <TextBlock DockPanel.Dock="Top"
                                Margin="0,8,0,0"
                                Style="{StaticResource Drivio.Text.Secondary}"
@@ -819,6 +834,12 @@
                                Visibility="{Binding StorageNoteKey, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}}" />
                     <ListBox Margin="0,4,0,0"
                              Style="{StaticResource Drivio.PlainList}"
+                             ScrollViewer.CanContentScroll="True"
+                             ScrollViewer.PanningMode="VerticalOnly"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling"
+                             VirtualizingPanel.ScrollUnit="Pixel"
                              ItemsSource="{Binding Source={StaticResource GalleryView}}"
                              SelectedItem="{Binding Gallery.ListSelection}"
                              ItemContainerStyle="{StaticResource Drives.TileItem}"
@@ -865,6 +886,33 @@
                             <TextBlock Style="{StaticResource Drivio.Text.Secondary}" FontSize="13" Text="{Binding StorageDisplayName}" />
                         </StackPanel>
 
+                        <StackPanel Margin="0,0,0,12"
+                                    IsEnabled="{Binding CanEditInputs}"
+                                    Visibility="{Binding ShowProxySettings, Converter={StaticResource Drivio.BoolToVisibility}}">
+                            <CheckBox Style="{StaticResource Drives.WrappingCheckBox}"
+                                      IsChecked="{Binding UseWireGuard}"
+                                      Content="WireGuard VPN"
+                                      AutomationProperties.AutomationId="DriveForm_WireGuard" />
+                            <StackPanel Margin="0,6,0,0"
+                                        Visibility="{Binding UseWireGuard, Converter={StaticResource Drivio.BoolToVisibility}}">
+                                <WrapPanel>
+                                    <Button Margin="0,0,8,0"
+                                            Style="{StaticResource Drives.Button}"
+                                            Command="{Binding ImportWireGuardCommand}"
+                                            Content="{loc:Text ui.driveform.vpn.file}"
+                                            AutomationProperties.AutomationId="DriveForm_WireGuardImport" />
+                                    <TextBlock VerticalAlignment="Center"
+                                               Style="{StaticResource Drivio.Text.Secondary}"
+                                               Text="{Binding WireGuardProfileStatus}"
+                                               AutomationProperties.AutomationId="DriveForm_WireGuardStatus" />
+                                </WrapPanel>
+                                <TextBlock Margin="0,4,0,0"
+                                           Style="{StaticResource Drives.Warning}"
+                                           Text="{Binding WireGuardImportError}"
+                                           Visibility="{Binding WireGuardImportError, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}}" />
+                            </StackPanel>
+                        </StackPanel>
+
                         <!-- Browser sign-in: sign in now (or with another account), the account, the missing registration. -->
                         <StackPanel Margin="0,0,0,12" IsEnabled="{Binding CanEditInputs}" Visibility="{Binding UsesBrowserSignIn, Converter={StaticResource Drivio.BoolToVisibility}}">
                             <TextBlock Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text group.signin}" />
@@ -885,9 +933,9 @@
                                 <Button Margin="0,4,0,0"
                                         Style="{StaticResource Drives.LinkButton}"
                                         Command="{Binding OpenApplicationSettingsCommand}"
-                                        Content="{loc:Text ui.titlebar.settings}"
+                                        Content="{loc:Text ui.driveform.application.register.signin}"
                                         AutomationProperties.AutomationId="DriveForm_OpenApplications"
-                                        AutomationProperties.Name="{loc:Text ui.titlebar.settings}" />
+                                        AutomationProperties.Name="{loc:Text ui.driveform.application.register.signin}" />
                             </StackPanel>
                         </StackPanel>
 
@@ -1112,7 +1160,7 @@
                         <TextBlock Style="{StaticResource Drives.Question}" Text="{loc:Text ui.driveform.mount.access}" />
                         <CheckBox Style="{StaticResource Drives.WrappingCheckBox}" IsChecked="{Binding ReadOnly}" IsEnabled="{Binding CanReadOnly}" ToolTip="{Binding ReadOnlyReason}" Content="{loc:Text field.option.read.only}" AutomationProperties.AutomationId="DriveForm_ReadOnly" />
                         <CheckBox Style="{StaticResource Drives.WrappingCheckBox}" IsChecked="{Binding FileLock}" IsEnabled="{Binding CanFileLock}" ToolTip="{Binding FileLockReason}" Content="{loc:Text field.option.file.lock}" AutomationProperties.AutomationId="DriveForm_FileLock" />
-                        <WrapPanel Visibility="{Binding ShowProxySettings, Converter={StaticResource Drivio.BoolToVisibility}}">
+                        <WrapPanel IsEnabled="{Binding CanChooseProxy}" Visibility="{Binding ShowProxySettings, Converter={StaticResource Drivio.BoolToVisibility}}">
                             <CheckBox Margin="0,0,16,0" Style="{StaticResource Drives.WrappingCheckBox}" IsChecked="{Binding UseProxy}" Content="{loc:Text field.network.use.proxy}" AutomationProperties.AutomationId="DriveForm_UseProxy" />
                             <Button Style="{StaticResource Drives.LinkButton}"
                                     Command="{Binding OpenProxySettingsCommand}"
@@ -1121,6 +1169,70 @@
                                     AutomationProperties.AutomationId="DriveForm_ProxySettings"
                                     AutomationProperties.Name="{loc:Text field.network.proxy.settings}" />
                         </WrapPanel>
+                        <StackPanel IsEnabled="{Binding CanChooseProxy}"
+                                    Visibility="{Binding ShowProxySettings, Converter={StaticResource Drivio.BoolToVisibility}}">
+                            <CheckBox Style="{StaticResource Drives.WrappingCheckBox}"
+                                      IsChecked="{Binding UseVpnGateway}"
+                                      IsEnabled="{Binding CanUseVpnGateway}"
+                                      Content="{loc:Text ui.driveform.vpn.gateway}"
+                                      AutomationProperties.AutomationId="DriveForm_VpnGateway" />
+                            <StackPanel Margin="20,4,0,8"
+                                        Visibility="{Binding UseVpnGateway, Converter={StaticResource Drivio.BoolToVisibility}}">
+                                <TextBlock Style="{StaticResource Drivio.Text.Secondary}"
+                                           Text="{loc:Text ui.driveform.vpn.gateway.hint}"
+                                           TextWrapping="Wrap" />
+                                <Grid Width="400" Margin="0,8,0,0" HorizontalAlignment="Left">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="88" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Column="0" Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text settings.proxy.host}" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text settings.proxy.port}" />
+                                    <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource Drives.TextBox}"
+                                             Text="{Binding VpnGatewayHost, UpdateSourceTrigger=PropertyChanged}"
+                                             MaxLength="253" AutomationProperties.AutomationId="DriveForm_VpnGatewayHost" />
+                                    <TextBox Grid.Row="1" Grid.Column="2" Style="{StaticResource Drives.TextBox}"
+                                             Text="{Binding VpnGatewayPort, UpdateSourceTrigger=PropertyChanged}"
+                                             drives:NumericInput.Mode="Integer" MaxLength="5"
+                                             AutomationProperties.AutomationId="DriveForm_VpnGatewayPort" />
+                                </Grid>
+                                <Grid Width="400" Margin="0,8,0,0" HorizontalAlignment="Left">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Column="0" Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text settings.proxy.username}" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text settings.proxy.password}" />
+                                    <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource Drives.TextBox}"
+                                             Text="{Binding VpnGatewayUserName, UpdateSourceTrigger=PropertyChanged}"
+                                             MaxLength="256" AutomationProperties.AutomationId="DriveForm_VpnGatewayUser" />
+                                    <PasswordBox Grid.Row="1" Grid.Column="2" Style="{StaticResource Drives.PasswordBox}"
+                                                 shell:PasswordBoxAssist.Password="{Binding VpnGatewayPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.AutomationId="DriveForm_VpnGatewayPassword" />
+                                </Grid>
+                                <WrapPanel Margin="0,4,0,0" Visibility="{Binding HasVpnGatewayPassword, Converter={StaticResource Drivio.BoolToVisibility}}">
+                                    <TextBlock Margin="0,0,8,0" Style="{StaticResource Drivio.Text.Secondary}"
+                                               Text="{loc:Text ui.settings.applications.secret.stored}" />
+                                    <Button Style="{StaticResource Drives.LinkButton}"
+                                            Command="{Binding ClearVpnGatewayPasswordCommand}"
+                                            Content="{loc:Text ui.common.clear.text.tooltip}"
+                                            AutomationProperties.AutomationId="DriveForm_VpnGatewayClearPassword" />
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Drives.Error}"
+                                           Text="{Binding VpnGatewayError}"
+                                           Visibility="{Binding VpnGatewayError, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}}" />
+                            </StackPanel>
+                        </StackPanel>
 
                         <!-- The optional fourth step. -->
                         <Button Margin="0,20,0,0"

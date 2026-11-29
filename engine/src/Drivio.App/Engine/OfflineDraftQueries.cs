@@ -100,6 +100,12 @@ internal sealed class OfflineDraftQueries : IOfflineDraftQueries
     {
         cancellationToken.ThrowIfCancellationRequested();
         DriveDefinition definition = DriveDefinitionNormalizer.Normalize(draft.Definition);
+        if (definition.Network.ProxyMode is DriveProxyMode.WireGuard or DriveProxyMode.VpnGateway)
+        {
+            return EngineResult<T>.Failure(EngineError.FromStorage(
+                StorageException.Offline("the Drivio engine is required for this VPN route").ToError(), definition.Id));
+        }
+
         IProviderRegistry registry = _registry.Value;
         ProviderDescriptor? descriptor = StorageCatalog.Find(definition.StorageKey) ?? registry.FindDescriptor(definition.StorageKey);
         if (descriptor is null)
