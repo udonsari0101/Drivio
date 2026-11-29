@@ -25,6 +25,8 @@ Choose **Add drive**, select a storage provider, and enter its connection detail
 
 ## Features
 
+Menu paths below use the Windows desktop client. The available options depend on the platform, mount type, and storage provider.
+
 ### Drive mounts
 
 | Windows mode | When to choose it |
@@ -36,9 +38,20 @@ Both modes read and write the same remote storage through Drivio. They use the s
 
 A **private** drive belongs to the current Windows session. A **public** drive is available to other users on the same computer through the optional service. The service can connect before sign-in. A public local disk can also be shared over the LAN when LAN sharing is enabled.
 
+| Mount option | How to use it |
+| --- | --- |
+| **Automatic connection** | Enable **Connect automatically when Drivio starts** for a drive. In **Settings → General**, enable **Start Drivio with Windows** to launch Drivio at sign-in. An eligible public drive can connect at boot through the Windows service. |
+| **Ask for sign-in on every connection** | Ask for storage sign-in again when connecting. The option is available with compatible storage and network routes. |
+| **Read-only** | Turn this on under **Mount → Access** to browse and copy files out of the drive while preventing writes through the mount. Useful for archives or reference files. |
+| **File lock** | Enable **File lock** under **Mount → Access** to request a lock while a file is open when the provider supports locking. Useful when several people edit files in the same storage. |
+
 ### Storage and sign-in
 
 Drivio connects to cloud storage, WebDAV, SFTP, FTP, NAS presets, and object stores such as Amazon S3, Backblaze B2, Azure Blob Storage, and Google Cloud Storage. Server-based providers use the address and credentials you enter. OAuth providers sign in through your browser.
+
+- **Mount a folder from your storage.** Use the folder picker when available to expose only the folder you need, such as a project folder in a shared drive.
+- **Alternate server addresses.** Add backup addresses for supported server-based connections. Drivio can try them when the primary address cannot connect. The addresses share the drive's credentials and folder path.
+- **Reconnect.** Drivio retries connections lost to temporary network errors. Open the drive's details to see the current state, the error, and available actions such as retrying or signing in again.
 
 For **Google Drive** on Windows, choose **Register and sign in** in the connection form. Enable the Drive API in your Google Cloud project, create a **Desktop app** OAuth client, and import its downloaded JSON. Drivio fills the client ID and secret and keeps the registration in your profile for future drives. [Google Drive setup](https://developers.google.com/workspace/drive/api/quickstart/python)
 
@@ -52,14 +65,49 @@ The WireGuard route supports TCP storage protocols including WebDAV and SFTP, pl
 
 When a system VPN is active, the operating system first chooses the route to the WireGuard peer or proxy. Split tunnel rules can alter that hop based on the process and destination. With a localhost gateway, the gateway process opens the outbound connection. SOCKS5 forwards traffic and relies on the VPN or storage protocol for encryption.
 
-### Files, cache, and transfers
+### Transfers and cache
+
+| Feature | Where to find it and what it does |
+| --- | --- |
+| **Background upload** | **Drive options → Transfers**. Keep working after closing a file while Drivio uploads the staged changes. Check **Activity → Pending uploads** for confirmation that they reached the storage. |
+| **Pending uploads and conflicts** | **Activity → Pending uploads**. Retry a failed transfer, save the local changes to another location, or resolve a conflict by uploading your version or keeping both files. |
+| **Transfer limits** | **Drive options → Transfers**. Set separate download and upload limits for mounted file transfers on a drive. |
+| **Read and write cache** | **Settings → Cache**. Choose the cache folder and separate retention times. The Windows client also lets you set a size limit per drive, inspect cached files, and clear the cache. Resolve pending uploads before moving the profile. |
+| **Cache encryption** | **Settings → Cache** in the Windows client. On a cache disk that supports Windows file encryption (EFS), this encrypts newly cached files. |
+| **Previews and refresh** | **Drive options → Files**. Control file previews, preservation of supported metadata, and background refresh of remote listings. |
+
+### File operations
+
+Select a connected drive and open **Files, versions and trash** from its details panel or row menu. Available actions depend on the storage provider and the drive's access settings.
+
+| Feature | What you can do |
+| --- | --- |
+| **Version history** | Select a file to see the versions available from the provider. Download or restore an earlier version where supported. |
+| **Trash** | Browse items in the provider's trash and restore them where supported. Some providers also offer permanent deletion or restoration to another folder. |
+| **Share links** | Create, copy, or open a share link for the selected item. Link settings and revocation appear when the provider offers them. |
+| **Lock and check out** | For compatible providers, apply or release a lock manually or use the provider's check-out and check-in commands. |
+| **Quick copy, move, and delete** | Enable the feature under **Settings → Quick copy, move and delete**. The Windows Explorer extension offers applicable actions for supported mounts. When the provider can perform an operation on the storage side, Drivio can use that path. |
+
+### Activity and access controls
 
 | Feature | How it works |
 | --- | --- |
-| **Activity and pending uploads** | Check progress and retry or cancel jobs from the activity view. For deferred uploads, let the queue finish before closing Drivio or moving its profile. |
-| **Cache and bandwidth** | Adjust read and write retention, cache size, and bandwidth limits to match your storage and connection. |
-| **File operations** | Use file locking, versions, trash, and share links when the storage provider supports them. |
-| **Remote display** | In the Windows app, press `Ctrl+Shift+R` if a remote viewer shows a blank window. Drivio saves the software-rendering preference for that profile. |
+| **Live transfers and notices** | **Activity** shows progress and speed for each running transfer and lets you cancel individual transfers. **Notices** shows recent connection and transfer warnings. |
+| **Monitor programs** | Turn on monitoring under **Drive options → Programs**. In **Activity → Programs**, filter file operations by drive or program, see which files are open, and export the activity log. |
+| **Restrict programs** | Where supported, configure **Drive options → Programs** to allow or deny drive access by executable name or path. Deny rules take priority. |
+
+### Backup and app settings
+
+| Feature | Where to find it and what it does |
+| --- | --- |
+| **Configuration export and import** | **Tools** exports drives and selected settings to a backup file. Set a password when including sign-in data. Review the contents and choose how to apply them before importing. |
+| **Application lock** | Set a PIN and an optional idle timer under **Settings → Application lock**. Use **Tools → Lock now** to lock the app on demand. You can also configure it to disconnect drives when locking. |
+| **Sign-in browser** | **Settings → Browser** lets you choose a browser and request a private window in supported browsers. |
+| **Language and appearance** | **Settings → Language and appearance** offers a language file, interface font, and color scheme. |
+| **Diagnostics** | **Settings → Diagnostics** controls log detail and masking of sensitive log fields. **Tools → Open log folder** takes you to the logs. |
+| **Machine policy** | An administrator can use a local policy file to control which storage types and server addresses are allowed, enforce read-only access for specific storage types, or restrict configuration import and export. |
+| **Command-line control** | Use the Windows CLI to list, connect, or disconnect drives from a script. Run `Drivio-Cli-Portable.cmd --help` in a portable install for the command list. |
+| **Remote display** | Press `Ctrl+Shift+R` in the Windows app if a remote viewer shows a blank window. Drivio saves the software-rendering preference in that profile. |
 
 ## Build from source
 
