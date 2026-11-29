@@ -543,22 +543,29 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
     /// Runs one storage call: checks the pause, applies the request time-out, refreshes an expired session once,
     /// repeats retryable metadata failures a few times, and reports connectivity problems.
     /// </summary>
-    internal async Task<T> CallAsync<T>(
+    internal Task<T> CallAsync<T>(
         Func<IStorageProvider, CancellationToken, Task<T>> operation,
         StorageContext context,
         CancellationToken cancellationToken,
-        int retries = 2)
+        int retries = 2) =>
+        CallWithDeadlineAsync((provider, deadline, _) => operation(provider, deadline.Token), cancellationToken, retries);
+
+    private async Task<T> CallWithDeadlineAsync<T>(
+        Func<IStorageProvider, CancellationTokenSource, TimeSpan, Task<T>> operation,
+        CancellationToken cancellationToken,
+        int retries)
     {
         bool sessionRefreshed = false;
         for (int attempt = 0; ; attempt++)
         {
             ThrowIfUnavailable();
-            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Lifetime);
-            timeout.CancelAfter(Options.RemoteRequestTimeout);
+            TimeSpan timeout = Options.RemoteRequestTimeout;
+            using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Lifetime);
+            deadline.CancelAfter(timeout);
             ProviderHolder.Lease lease = _provider.Acquire();
             try
             {
-                T result = await operation(lease.Provider, timeout.Token).ConfigureAwait(false);
+                T result = await operation(lease.Provider, deadline, timeout).ConfigureAwait(false);
                 OnStorageSuccess();
                 return result;
             }

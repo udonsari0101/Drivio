@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Drivio.Core.Storage;
 
 namespace Drivio.Providers.WebDav;
 
@@ -70,4 +71,8 @@ internal static partial class WebDavLog
 
     [LoggerMessage(EventId = 16, Level = LogLevel.Warning, Message = "Releasing a retired WebDAV connection failed.")]
     public static partial void TransportDisposeFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 17, Level = LogLevel.Debug,
+        Message = "The WebDAV upload committed, but its metadata could not be read ({Kind}).")]
+    public static partial void CommittedUploadMetadataUnavailable(ILogger logger, StorageErrorKind kind);
 }

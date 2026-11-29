@@ -1055,14 +1055,14 @@ internal sealed partial class VfsVolume
             foreach ((long start, long end) in ranges)
             {
                 long length = end - start;
-                result = await CallAsync(async (p, ct) =>
+                result = await CallWithDeadlineAsync(async (p, deadline, timeout) =>
                 {
-                    await using Stream window = new ThrottledReadStream(staged.OpenWindow(start, length), _uploadBucket, progress);
+                    await using Stream window = new ThrottledReadStream(staged.OpenWindow(start, length), _uploadBucket, progress, deadline, timeout);
                     IRandomWriteOperations writer = RandomWriter(p);
                     return mode == InPlaceMode.AppendOnly
-                        ? await writer.AppendAsync(file, window, length, null, ct).ConfigureAwait(false)
-                        : await writer.WriteAtAsync(file, start, window, length, null, ct).ConfigureAwait(false);
-                }, StorageContext.Upload, cancellationToken, retries: 0).ConfigureAwait(false);
+                        ? await writer.AppendAsync(file, window, length, null, deadline.Token).ConfigureAwait(false)
+                        : await writer.WriteAtAsync(file, start, window, length, null, deadline.Token).ConfigureAwait(false);
+                }, cancellationToken, retries: 0).ConfigureAwait(false);
             }
         }
         catch (StorageException ex) when (ex.Kind == StorageErrorKind.NotSupported)
@@ -1161,11 +1161,11 @@ internal sealed partial class VfsVolume
             throw StorageException.TooLarge(size, info.Limits.MaxSimpleUploadSize);
 
         var progress = new UploadProgress(this, record, transfer, 0);
-        return await CallAsync(async (p, ct) =>
+        return await CallWithDeadlineAsync(async (p, deadline, timeout) =>
         {
-            await using Stream window = new ThrottledReadStream(staged.OpenWindow(0, size), _uploadBucket, progress);
-            return await p.UploadAsync(target, window, size, options, null, ct).ConfigureAwait(false);
-        }, StorageContext.Upload, cancellationToken, retries: 0).ConfigureAwait(false);
+            await using Stream window = new ThrottledReadStream(staged.OpenWindow(0, size), _uploadBucket, progress, deadline, timeout);
+            return await p.UploadAsync(target, window, size, options, null, deadline.Token).ConfigureAwait(false);
+        }, cancellationToken, retries: 0).ConfigureAwait(false);
     }
 
     private async Task<StorageItem> SendWithSessionAsync(UploadRecord record, StagedContent staged, UploadTarget target, long size, UploadOptions options, TransferTracker.Transfer transfer, CancellationToken cancellationToken)
@@ -1297,12 +1297,12 @@ internal sealed partial class VfsVolume
             {
                 long sendOffset = offset;
                 long sendLength = end - offset;
-                await CallAsync(async (_, ct) =>
+                await CallWithDeadlineAsync(async (_, deadline, timeout) =>
                 {
-                    await using Stream window = new ThrottledReadStream(staged.OpenWindow(sendOffset, sendLength), _uploadBucket, progress);
-                    await session.WritePartAsync(sendOffset, window, sendLength, part.IsLast, null, ct).ConfigureAwait(false);
+                    await using Stream window = new ThrottledReadStream(staged.OpenWindow(sendOffset, sendLength), _uploadBucket, progress, deadline, timeout);
+                    await session.WritePartAsync(sendOffset, window, sendLength, part.IsLast, null, deadline.Token).ConfigureAwait(false);
                     return true;
-                }, StorageContext.Upload, cancellationToken, retries: 0).ConfigureAwait(false);
+                }, cancellationToken, retries: 0).ConfigureAwait(false);
                 return;
             }
             catch (StorageException ex) when (attempt < 3 && ex.RetryHint is StorageRetryHint.Backoff or StorageRetryHint.AfterDelay or StorageRetryHint.Once
@@ -1783,8 +1783,13 @@ internal sealed partial class VfsVolume
         }
     }
 
-    /// <summary>A read-only stream that waits for the upload token bucket and reports progress.</summary>
-    private sealed class ThrottledReadStream(Stream inner, TokenBucket bucket, UploadProgress progress) : Stream
+    /// <summary>Throttles and reports upload progress, restarting the request deadline as the provider reads.</summary>
+    private sealed class ThrottledReadStream(
+        Stream inner,
+        TokenBucket bucket,
+        UploadProgress progress,
+        CancellationTokenSource deadline,
+        TimeSpan timeout) : Stream
     {
         public override bool CanRead => true;
 
@@ -1805,11 +1810,17 @@ internal sealed partial class VfsVolume
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
+            if (!cancellationToken.CanBeCanceled)
+                cancellationToken = deadline.Token;
+
             int count = Math.Min(buffer.Length, TransferChunkBytes);
             await bucket.AcquireAsync(count, cancellationToken).ConfigureAwait(false);
             int read = await inner.ReadAsync(buffer[..count], cancellationToken).ConfigureAwait(false);
             if (read > 0)
+            {
+                deadline.CancelAfter(timeout);
                 progress.Add(read);
+            }
             return read;
         }
 

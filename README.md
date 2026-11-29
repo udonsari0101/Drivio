@@ -4,7 +4,9 @@
 
 <p align="center">Mount cloud storage, NAS, and object storage in your file manager.</p>
 
-<p align="center"><a href="#features">Features</a> · <a href="#build-from-source">Build from source</a> · <a href="#run">Run</a> · <a href="README.ko.md">한국어</a></p>
+<p align="center"><a href="#features">Features</a> · <a href="#getting-started">Getting started</a> · <a href="#build-from-source">Build from source</a> · <a href="#transfer-validation">Transfer validation</a> · <a href="README.ko.md">한국어</a></p>
+
+![Drivio's Windows desktop showing sample drives](assets/screenshots/drivio-desktop.png)
 
 ## Features
 
@@ -14,6 +16,20 @@
 - Use the Windows desktop client and CLI with WinFsp. The optional Windows service supports shared mounts and connections before sign-in.
 
 Drivio keeps its configuration in a local profile and connects directly to the storage and sign-in services you configure.
+
+<details>
+<summary>See the Add drive screen</summary>
+
+![Storage choices in Drivio's Add drive screen](assets/screenshots/drivio-add-drive.png)
+
+</details>
+
+## Getting started
+
+- **Windows installer**. Run `Drivio-Setup-*.exe`, then open Drivio from the Start menu.
+- **Windows portable**. Extract the ZIP and open `Drivio-Portable.cmd`. The portable launcher stores its profile next to the app. With WinFsp available, use **Add drive** to choose your storage provider and mount location.
+- **Linux and macOS portable**. Extract the archive to a writable folder and run `./drivio-portable`. Mounting uses the platform's system driver. An installed copy uses the operating system's per-user profile directory.
+- **Desktop preview**. Run `dotnet run --project ui/Drivio.Desktop.csproj -- --demo` to open the Avalonia interface with sample drives.
 
 ## Build from source
 
@@ -44,11 +60,23 @@ sh packaging/unix/build.sh 0.1.0 artifacts/release
 
 Windows x64 and Linux x64 have been exercised with local WebDAV mounts. macOS has an ARM64 managed build check, with native mounting and installation still to be verified.
 
-## Run
+## Transfer validation
 
-- **Windows portable**. Extract the ZIP and open `Drivio-Portable.cmd`. The portable launcher stores its profile next to the app. With WinFsp available, use **Add drive** to choose storage and a mount location.
-- **Linux and macOS portable**. Extract the package to a writable folder and run `./drivio-portable`. Mounting uses the platform's system driver. An installed copy uses your OS's per-user profile directory.
-- **Desktop preview**. Run `dotnet run --project ui/Drivio.Desktop.csproj -- --demo` to open the Avalonia interface with sample drives.
+### Windows WebDAV comparison
+
+A Windows x64 client with WinFsp mounted the same HTTPS WebDAV server in **Local Disk** and **Network Drive** modes. Uploads used synchronous mode. Upload time includes generating the file through the mount and confirming the remote file size after the upload queue emptied. Each sequential download started on a fresh mount with an empty Drivio cache and computed SHA-256 while reading. Windows and server caches could still affect these measurements.
+
+Each mode transferred a **1 GiB** file in both directions. Both SHA-256 checks matched. The measured rates are for this client and server pair.
+
+| Windows mount mode | Upload | Download |
+| --- | ---: | ---: |
+| Local Disk | 39.267 s · 26.1 MiB/s | 93.518 s · 10.9 MiB/s |
+| Network Drive | 30.827 s · 33.2 MiB/s | 82.168 s · 12.5 MiB/s |
+
+### Transfer recovery
+
+- **38 WebDAV and Nextcloud provider tests passed** against a loopback server, covering request errors, timeouts, upload-session recovery, and temporary metadata failures after the server committed a file.
+- **19 virtual filesystem resilience tests and 2 WinFsp adapter tests passed**, covering the transfer engine and Windows mount boundary.
 
 ## License
 

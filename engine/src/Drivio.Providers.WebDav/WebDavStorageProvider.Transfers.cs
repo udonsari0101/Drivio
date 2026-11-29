@@ -328,7 +328,7 @@ internal sealed partial class WebDavStorageProvider
 
                         string? etag = response.Headers.ETag?.ToString()
                             ?? (response.Headers.TryGetValues("OC-ETag", out IEnumerable<string>? ocTags) ? ocTags.FirstOrDefault() : null);
-                        return await StatItemAsync(session, handle, cancellationToken).ConfigureAwait(false)
+                        return await TryGetCommittedUploadItemAsync(session, handle, cancellationToken).ConfigureAwait(false)
                             ?? new StorageItem
                             {
                                 Id = id,
@@ -413,6 +413,22 @@ internal sealed partial class WebDavStorageProvider
             {
                 await spool.DisposeAsync().ConfigureAwait(false);
             }
+        }
+    }
+
+    private async Task<StorageItem?> TryGetCommittedUploadItemAsync(WebDavSession session, string handle, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await StatItemAsync(session, handle, cancellationToken).ConfigureAwait(false);
+        }
+        catch (StorageException exception) when (exception.Kind is StorageErrorKind.Transient or StorageErrorKind.Offline
+            or StorageErrorKind.Timeout or StorageErrorKind.Throttled)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // The server acknowledged the upload. A temporary metadata failure must not trigger another upload.
+            WebDavLog.CommittedUploadMetadataUnavailable(_logger, exception.Kind);
+            return null;
         }
     }
 
@@ -763,7 +779,7 @@ internal sealed partial class WebDavStorageProvider
             using HttpResponseMessage response = await ExchangeAsync(session.Transport, request, cancellationToken).ConfigureAwait(false);
             if (response.IsSuccessStatusCode)
             {
-                return await StatItemAsync(session, handle, cancellationToken).ConfigureAwait(false)
+                return await TryGetCommittedUploadItemAsync(session, handle, cancellationToken).ConfigureAwait(false)
                     ?? StorageItem.File(new ItemId(handle), DavPath.Name(handle), totalLength, new ItemId(DavPath.Parent(handle)), state.ModifiedUtc);
             }
 
