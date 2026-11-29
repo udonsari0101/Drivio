@@ -893,7 +893,7 @@ internal sealed partial class DriveRuntime
             {
                 if (connection.Tunnel is { IsRunning: false })
                 {
-                    throw StorageException.Offline("The drive's WireGuard route has stopped.");
+                    throw StorageException.Offline("The drive's tunnel has stopped.");
                 }
                 await RefreshSessionWithRetriesAsync(provider, forceRefresh, limit.Token).ConfigureAwait(false);
                 StorageItem root = await provider.GetRootAsync(limit.Token).ConfigureAwait(false);
@@ -1139,7 +1139,7 @@ internal sealed partial class DriveRuntime
         await DisposeQuietlyAsync(connection.Mounted, _logger, "mount").ConfigureAwait(false);
         await DisposeQuietlyAsync(connection.Session, _logger, "volume").ConfigureAwait(false);
         await DisposeQuietlyAsync(connection.Provider, _logger, "provider").ConfigureAwait(false);
-        await DisposeQuietlyAsync(connection.Tunnel, _logger, "WireGuard route").ConfigureAwait(false);
+        await DisposeQuietlyAsync(connection.Tunnel, _logger, "drive tunnel").ConfigureAwait(false);
         connection.Tunnel = null;
         connection.Lifetime.Dispose();
 

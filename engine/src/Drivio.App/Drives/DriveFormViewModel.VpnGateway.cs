@@ -14,7 +14,7 @@ internal sealed partial class DriveFormViewModel
 
     /// <summary>Route this drive through a SOCKS5 endpoint supplied by an external VPN application.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanUseVpnGateway))]
+    [NotifyPropertyChangedFor(nameof(CanUseVpnGateway), nameof(ShowTailscaleSuggestion))]
     public partial bool UseVpnGateway { get; set; }
 
     /// <summary>Only audited SOCKS-aware provider transports may offer the isolated gateway.</summary>
@@ -117,6 +117,8 @@ internal sealed partial class DriveFormViewModel
         {
             UseProxy = false;
             UseWireGuard = false;
+            UseCloudflareAccess = false;
+            UseTailscale = false;
         }
 
         OnCommonEdited();

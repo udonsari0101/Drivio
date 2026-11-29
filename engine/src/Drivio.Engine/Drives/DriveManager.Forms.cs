@@ -105,8 +105,8 @@ internal sealed partial class DriveManager
         try
         {
             DraftSecretAccessor secrets = GetDraftSecrets(definition, draft);
-            await using WireGuardRoutes.Lease? tunnel = await _engine.WireGuard.AcquireAsync(
-                definition, descriptor!, secrets, null, cancellationToken).ConfigureAwait(false);
+            await using IDriveTunnelLease? tunnel = await _engine.AcquireDriveTunnelAsync(
+                definition, descriptor!, secrets, null, subject, interactive: true, cancellationToken).ConfigureAwait(false);
             ProviderContext context = ProviderContexts.Create(_engine, definition, descriptor!, secrets, null,
                 new BrokerUserPrompt(_engine.Broker, subject), null, tunnel: tunnel);
             ProviderTestResult result = await factory!.TestAsync(context, cancellationToken).ConfigureAwait(false);
@@ -193,8 +193,8 @@ internal sealed partial class DriveManager
             var subject = new InteractionSubject(definition.Id, definition.Name, definition.StorageKey);
             var authorizer = new BrokerAuthorizer(_engine.Broker, subject, () => _engine.CurrentSettings, _logger, _engine.Texts.Find);
             DraftSecretAccessor secrets = GetDraftSecrets(definition, draft);
-            await using WireGuardRoutes.Lease? tunnel = await _engine.WireGuard.AcquireAsync(
-                definition, descriptor!, secrets, null, authorizeCancellation.Token).ConfigureAwait(false);
+            await using IDriveTunnelLease? tunnel = await _engine.AcquireDriveTunnelAsync(
+                definition, descriptor!, secrets, null, subject, interactive: true, authorizeCancellation.Token).ConfigureAwait(false);
             ProviderContext context = ProviderContexts.Create(_engine, definition, descriptor!, secrets, null, authorizer.Prompt, null,
                 tunnel: tunnel);
 
@@ -439,8 +439,8 @@ internal sealed partial class DriveManager
         try
         {
             DraftSecretAccessor secrets = GetDraftSecrets(definition, draft);
-            await using WireGuardRoutes.Lease? tunnel = await _engine.WireGuard.AcquireAsync(
-                definition, descriptor!, secrets, null, cancellationToken).ConfigureAwait(false);
+            await using IDriveTunnelLease? tunnel = await _engine.AcquireDriveTunnelAsync(
+                definition, descriptor!, secrets, null, subject, interactive: true, cancellationToken).ConfigureAwait(false);
             ProviderContext context = ProviderContexts.Create(_engine, definition, descriptor!, secrets, null,
                 new BrokerUserPrompt(_engine.Broker, subject), null, ProviderTimeouts.Interactive, tunnel);
             return EngineResult<T>.Success(await request(factory!, context).ConfigureAwait(false));

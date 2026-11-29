@@ -238,7 +238,7 @@ internal sealed class WireGuardRoutes
         public WireGuardTunnel? Tunnel { get; set; }
     }
 
-    internal sealed class Lease(WireGuardRoutes routes, Guid driveId, Slot slot, WireGuardTunnel tunnel) : IAsyncDisposable
+    internal sealed class Lease(WireGuardRoutes routes, Guid driveId, Slot slot, WireGuardTunnel tunnel) : IDriveTunnelLease
     {
         private Slot? _slot = slot;
 

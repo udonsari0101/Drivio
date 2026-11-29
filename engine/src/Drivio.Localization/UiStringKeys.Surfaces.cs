@@ -593,6 +593,27 @@ public static partial class UiStringKeys
         /// <summary>Explains the required SOCKS5 listener for an external VPN gateway.</summary>
         public const string VpnGatewayHint = "ui.driveform.vpn.gateway.hint";
 
+        /// <summary>Enable Cloudflare Access for a published private SFTP endpoint.</summary>
+        public const string CloudflareAccess = "ui.driveform.vpn.cloudflare";
+
+        /// <summary>Explains the published SFTP hostname required for Cloudflare Access.</summary>
+        public const string CloudflareAccessHint = "ui.driveform.vpn.cloudflare.hint";
+
+        /// <summary>Cloudflare Access requires exactly one published SFTP hostname.</summary>
+        public const string CloudflareHostRequired = "ui.driveform.vpn.cloudflare.host.required";
+
+        /// <summary>Enable Tailscale for a private drive.</summary>
+        public const string Tailscale = "ui.driveform.vpn.tailscale";
+
+        /// <summary>Explains browser sign-in for a managed Tailscale session.</summary>
+        public const string TailscaleHint = "ui.driveform.vpn.tailscale.hint";
+
+        /// <summary>Offer Tailscale after recognizing a MagicDNS hostname.</summary>
+        public const string TailscaleSuggestion = "ui.driveform.vpn.tailscale.suggest";
+
+        /// <summary>Authenticated tunnel routes require a private drive.</summary>
+        public const string TunnelPrivateRequired = "ui.driveform.vpn.tunnel.private.required";
+
         /// <summary>The drive has a WireGuard profile ready to use.</summary>
         public const string WireGuardConfigured = "ui.driveform.vpn.configured";
 
@@ -755,7 +776,8 @@ public static partial class UiStringKeys
             StepMount, StepProblem, StepStorageHint, StepConnectionHint, StepMountHint, StepCounter,
             StepOptions, StepOptionsHint, StepOptional, Next, MoreOptions, GallerySearch, GalleryNoMatch,
             WireGuardFile, WireGuardConfigured, WireGuardMissing, WireGuardInvalid, WireGuardRemember,
-            VpnGateway, VpnGatewayHint,
+            VpnGateway, VpnGatewayHint, CloudflareAccess, CloudflareAccessHint, CloudflareHostRequired,
+            Tailscale, TailscaleHint, TailscaleSuggestion, TunnelPrivateRequired,
             GroupBrowser, GroupAccount, GroupServer, GroupKeys, MountWhere, MountLetter, MountFolder,
             MountAppearance, MountNetwork, MountLocal, MountWho, MountOnlyMe, MountEveryone, MountLan,
             PublicServiceEnable, PublicServiceConfirm, PublicServiceSetupRequired, PublicServiceInstalling,

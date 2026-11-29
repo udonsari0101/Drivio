@@ -171,14 +171,31 @@ internal sealed class NativeNotifyIcon : IDisposable
 
         // Match WinForms NotifyIcon's activation order: make the callback window foreground
         // before showing the menu so the popup receives input and dismisses normally.
+        Drawing.Point anchor = WinForms.Cursor.Position;
         _ = NativeMethods.SetForegroundWindow(_window.Handle);
-        _menu.Show(WinForms.Cursor.Position, WinForms.ToolStripDropDownDirection.AboveLeft);
-        if (_menu.Visible && !NativeMethods.SetWindowPos(_menu.Handle, HwndTopMost, 0, 0, 0, 0,
-                NativeMethods.SwpNoSize | NativeMethods.SwpNoMove | NativeMethods.SwpNoActivate))
+        _menu.Show(anchor, WinForms.ToolStripDropDownDirection.BelowRight);
+        if (!_menu.Visible)
         {
-            _logger.LogDebug("Windows could not place the Drivio tray menu above other windows (error {Error}).",
+            return;
+        }
+
+        // Opening may rebuild the items, so use the size of the laid-out menu.
+        Drawing.Point location = GetMenuLocation(anchor, _menu.Size, WinForms.Screen.FromPoint(anchor).WorkingArea);
+        if (!NativeMethods.SetWindowPos(_menu.Handle, HwndTopMost, location.X, location.Y, 0, 0,
+                NativeMethods.SwpNoSize | NativeMethods.SwpNoActivate))
+        {
+            _logger.LogDebug("Windows could not place the Drivio tray menu (error {Error}).",
                 Marshal.GetLastWin32Error());
         }
+    }
+
+    internal static Drawing.Point GetMenuLocation(Drawing.Point anchor, Drawing.Size menu, Drawing.Rectangle workArea)
+    {
+        int right = anchor.X + 1;
+        int lastX = Math.Max(workArea.Left, workArea.Right - menu.Width);
+        int lastY = Math.Max(workArea.Top, workArea.Bottom - menu.Height);
+        int x = right <= lastX ? right : anchor.X - menu.Width - 1;
+        return new Drawing.Point(Math.Clamp(x, workArea.Left, lastX), Math.Clamp(anchor.Y + 1, workArea.Top, lastY));
     }
 
     private sealed class IconWindow : WinForms.NativeWindow

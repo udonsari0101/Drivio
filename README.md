@@ -59,11 +59,15 @@ Drivio connects to cloud storage, WebDAV, SFTP, FTP, NAS presets, and object sto
 
 For **Google Drive** on Windows, choose **Register and sign in**. Enable the Drive API in your Google Cloud project and create a **Desktop app** OAuth client. Drop the downloaded JSON into the registration dialog or choose **Import JSON**. If the OAuth app is in **Testing**, add the account you will sign in with under **Google Auth Platform → Audience → Test users** in the same project. [Google Drive setup](https://developers.google.com/workspace/drive/api/quickstart/python) · [OAuth test users](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview)
 
-### Proxy and VPN
+### Proxy, VPN and authenticated tunnels
 
 - **Application proxy**. Configure an HTTP or SOCKS5 proxy under Settings and enable it for the drives that need it.
 - **WireGuard per drive**. Turn on **WireGuard VPN** in the connection form and import a client `.conf`. Drivio stores the profile with the drive's secrets and uses the tunnel assigned to that drive.
 - **Other VPNs**. Connect OpenVPN, IKEv2, or another VPN in its own client to use the system route. On Windows, choose **External VPN gateway (SOCKS5)** and enter the VPN gateway's address and port to apply it to one drive.
+- **Cloudflare Access**. For SFTP, select **Cloudflare Access** and enter the published SSH hostname. Drivio downloads and verifies the official `cloudflared` executable on first use and opens the Access sign-in if needed. Use the SSH server's account and password or key for the SFTP login. [Publish SSH with Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/use-cases/ssh/ssh-cloudflared-authentication/)
+- **Tailscale**. Select **Tailscale** and enter the tailnet device's name or IP address. Sign in with your browser when Drivio first joins the tailnet. Drives configured for Tailscale share the Drivio node. An address such as `nas.example-tailnet.ts.net` prompts a Tailscale suggestion that you can accept. [Tailscale MagicDNS](https://tailscale.com/docs/features/magicdns)
+
+Cloudflare Access and Tailscale are available for **Only me** drives. Windows setup and portable packages and the Linux and macOS builds include the Tailscale component. The package includes separate WireGuard and Tailscale license files. Tailnets that require Tailscale audit logs are unsupported.
 
 The WireGuard route supports TCP storage protocols including WebDAV and SFTP, plus compatible cloud and object-storage providers. It uses the profile's DNS and AllowedIPs and fails the connection if the tunnel or storage route is unavailable. FTP and FTPS require a different route. An external sign-in browser follows the operating system's route. [WireGuard configuration](https://www.wireguard.com/quickstart/)
 
@@ -123,7 +127,7 @@ Select a connected drive and open **Files, versions and trash** from its details
 
 ### Windows
 
-Use Windows with the .NET 10 SDK and Go 1.23.1 or later.
+Use Windows with the .NET 10 SDK and Go 1.27.4 or later.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\packaging\windows\New-Portable.ps1 -Architecture x64 -OutputPath artifacts\release
@@ -134,7 +138,7 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 
 ### Linux and macOS
 
-Build on the target OS with the .NET 10 SDK, Go 1.23.1 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
+Build on the target OS with the .NET 10 SDK, Go 1.27.4 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
 sh packaging/unix/build.sh 0.1.3 artifacts/release
@@ -142,4 +146,4 @@ sh packaging/unix/build.sh 0.1.3 artifacts/release
 
 ## License
 
-[GPL-3.0-only](LICENSE) · [Third-party notices](engine/THIRD-PARTY-NOTICES.md) · [WireGuard component licenses](network/Drivio.WireGuard/THIRD-PARTY-LICENSES.txt)
+[GPL-3.0-only](LICENSE) · [Third-party notices](engine/THIRD-PARTY-NOTICES.md) · [WireGuard component licenses](network/Drivio.WireGuard/THIRD-PARTY-LICENSES.txt) · [Tailscale component licenses](network/Drivio.Tailscale/THIRD-PARTY-LICENSES.txt)

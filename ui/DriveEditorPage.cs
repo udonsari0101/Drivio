@@ -534,7 +534,7 @@ internal sealed partial class DriveEditorPage
                 _connectionFields,
                 _noFields,
                 BuildAddressPreview(),
-                BuildWireGuardControls(),
+                BuildTunnelControls(),
                 _sharedItemsWarning,
                 new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 0), Children = { _test, _testStatus } },
             },
@@ -655,6 +655,7 @@ internal sealed partial class DriveEditorPage
             {
                 if (_updating) return;
                 UpdateMountOptions();
+                UpdateTunnelSuggestion();
                 MarkChanged();
             };
         }
@@ -1259,6 +1260,8 @@ internal sealed partial class DriveEditorPage
         foreach (FieldLine line in _lines) line.Refresh();
         UpdateSchemes();
         UpdateAddressPreview(effective);
+        UpdateTunnelChoices();
+        UpdateTunnelSuggestion();
         _sharedItemsWarning.IsVisible = descriptor.Family == ProviderFamilies.MicrosoftGraph
             && (effective.GetValueOrDefault(Drivio.Core.Providers.FieldKeys.Location) == SubKindKeys.Shared
                 || descriptor.Preset.GetValue(PresetKeys.FixedSubKind) == SubKindKeys.Shared);
@@ -1443,7 +1446,7 @@ internal sealed partial class DriveEditorPage
             Name = _name.Text.Trim(),
             Settings = settings.AsReadOnly(),
             Advanced = advanced,
-            Network = WireGuardRoute(baseline.Network, secrets),
+            Network = ApplyTunnelRoute(baseline.Network, secrets),
             Mount = baseline.Mount with
             {
                 Target = folder ? MountTargetKind.Folder : MountTargetKind.DriveLetter,

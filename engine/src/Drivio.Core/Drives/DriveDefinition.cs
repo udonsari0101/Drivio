@@ -81,6 +81,12 @@ public enum DriveProxyMode
 
     /// <summary>A SOCKS5 gateway on an external VPN. The drive requires this route for storage requests.</summary>
     VpnGateway = 4,
+
+    /// <summary>Cloudflare Access transport for a published SFTP endpoint.</summary>
+    CloudflareAccess = 5,
+
+    /// <summary>A Drivio-managed Tailscale connection for the drive.</summary>
+    Tailscale = 6,
 }
 
 /// <summary>In which order a drive tries its primary and alternate addresses.</summary>

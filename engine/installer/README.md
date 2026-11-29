@@ -1,6 +1,6 @@
 # Windows installers
 
-Build on Windows with the .NET 10 SDK, Go 1.23.1 or later, and Visual Studio Desktop Development with C++ and the Windows SDK. Add the ARM64 C++ components when building for ARM64.
+Build on Windows with the .NET 10 SDK, Go 1.27.4 or later, and Visual Studio Desktop Development with C++ and the Windows SDK. Add the ARM64 C++ components when building for ARM64.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File engine\installer\build.ps1 -Architecture x64

@@ -350,7 +350,18 @@ internal sealed partial class DriveRuntime
         var subject = new InteractionSubject(Id, definition.Name, definition.StorageKey);
 
         SetStage(attempt, DriveConnectStage.Authenticating);
-        attempt.Tunnel = await _engine.WireGuard.AcquireAsync(definition, descriptor, secrets, effective, token).ConfigureAwait(false);
+        ConnectWatchdog? cloudflareWatchdog = attempt.Interactive && effective.ProxyMode == DriveProxyMode.CloudflareAccess
+            ? attempt.Watchdog : null;
+        cloudflareWatchdog?.Pause();
+        try
+        {
+            attempt.Tunnel = await _engine.AcquireDriveTunnelAsync(definition, descriptor, secrets, effective,
+                subject, attempt.Interactive, token).ConfigureAwait(false);
+        }
+        finally
+        {
+            cloudflareWatchdog?.Resume();
+        }
         if (attempt.ForceSignIn)
         {
             attempt.SignedIn = true;
@@ -393,14 +404,14 @@ internal sealed partial class DriveRuntime
             }
 
             IStorageProvider old = existing.Provider;
-            WireGuardRoutes.Lease? oldTunnel = existing.Tunnel;
+            IDriveTunnelLease? oldTunnel = existing.Tunnel;
             existing.Provider = provider;
             existing.Tunnel = attempt.Tunnel;
             existing.Effective = effective;
             attempt.Provider = null;
             attempt.Tunnel = null;
             await DisposeQuietlyAsync(old, _logger, "previous provider").ConfigureAwait(false);
-            await DisposeQuietlyAsync(oldTunnel, _logger, "previous WireGuard route").ConfigureAwait(false);
+            await DisposeQuietlyAsync(oldTunnel, _logger, "previous drive tunnel").ConfigureAwait(false);
             connection = existing;
         }
         else
@@ -1025,7 +1036,7 @@ internal sealed partial class DriveRuntime
         attempt.Session = null;
         await DisposeQuietlyAsync(attempt.Provider, _logger, "provider").ConfigureAwait(false);
         attempt.Provider = null;
-        await DisposeQuietlyAsync(attempt.Tunnel, _logger, "WireGuard route").ConfigureAwait(false);
+        await DisposeQuietlyAsync(attempt.Tunnel, _logger, "drive tunnel").ConfigureAwait(false);
         attempt.Tunnel = null;
     }
 

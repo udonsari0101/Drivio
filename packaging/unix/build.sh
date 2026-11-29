@@ -61,10 +61,22 @@ publish "$root/ui/Drivio.Desktop.csproj" "$desktop"
 publish "$root/platform/Drivio.Portable.Host/Drivio.Portable.Host.csproj" "$cli"
 cp "$work/native/$native_library" "$desktop/"
 cp "$work/native/$native_library" "$cli/"
-GOOS="$go_os" GOARCH="$deb_arch" CGO_ENABLED=0 go -C "$root/network/Drivio.WireGuard" build \
-    -mod=readonly -trimpath -ldflags '-s -w' -o "$desktop/Drivio.WireGuard" .
-cp "$desktop/Drivio.WireGuard" "$cli/"
-wireguard_licenses="$root/network/Drivio.WireGuard/THIRD-PARTY-LICENSES.txt"
+build_network_helper() {
+    helper=$1
+    shift
+    GOOS="$go_os" GOARCH="$deb_arch" CGO_ENABLED=0 go -C "$root/network/Drivio.$helper" build \
+        -mod=readonly -trimpath "$@" -ldflags '-s -w' -o "$desktop/Drivio.$helper" .
+    cp "$desktop/Drivio.$helper" "$cli/"
+}
+
+build_network_helper WireGuard
+build_network_helper Tailscale -tags ts_omit_logtail
+
+copy_network_licenses() {
+    for helper in WireGuard Tailscale; do
+        cp "$root/network/Drivio.$helper/THIRD-PARTY-LICENSES.txt" "$1/$helper-LICENSES.txt"
+    done
+}
 
 make_launcher() {
     cat > "$2" <<EOF
@@ -80,7 +92,7 @@ EOF
 if [ "$os" = linux ]; then
     cp "$root/LICENSE" "$bundle/LICENSE"
     cp "$root/engine/THIRD-PARTY-NOTICES.md" "$bundle/"
-    cp "$wireguard_licenses" "$bundle/WireGuard-LICENSES.txt"
+    copy_network_licenses "$bundle"
     cp "$root/assets/icons/drivio.png" "$bundle/"
     cp "$root/assets/icons/drivio-drive.png" "$bundle/"
     make_launcher app/Drivio.Desktop "$bundle/drivio-portable"
@@ -95,7 +107,7 @@ if [ "$os" = linux ]; then
         cp -R "$desktop" "$cli" "$package/opt/drivio/"
         cp "$root/LICENSE" "$package/usr/share/doc/drivio/copyright"
         cp "$root/engine/THIRD-PARTY-NOTICES.md" "$package/usr/share/doc/drivio/"
-        cp "$wireguard_licenses" "$package/usr/share/doc/drivio/WireGuard-LICENSES.txt"
+        copy_network_licenses "$package/usr/share/doc/drivio"
         cp "$root/assets/icons/drivio.png" "$package/usr/share/icons/hicolor/256x256/apps/drivio.png"
         cp "$root/packaging/unix/drivio.desktop" "$package/usr/share/applications/"
         ln -s /opt/drivio/app/Drivio.Desktop "$package/usr/bin/drivio"
@@ -119,7 +131,7 @@ else
     cp "$root/assets/icons/drivio-drive.icns" "$resources/"
     cp "$root/LICENSE" "$resources/LICENSE"
     cp "$root/engine/THIRD-PARTY-NOTICES.md" "$resources/"
-    cp "$wireguard_licenses" "$resources/WireGuard-LICENSES.txt"
+    copy_network_licenses "$resources"
     sed "s/@VERSION@/$version/g" "$root/packaging/unix/Info.plist" > "$bundle/Contents/Info.plist"
 
     portable="$work/$product-portable"

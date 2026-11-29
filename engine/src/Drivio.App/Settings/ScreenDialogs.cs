@@ -281,6 +281,8 @@ internal abstract class ScreenDialog<T> : CustomDialog, IScreenDialog
         else
         {
             box.Style = FindStyle("Drivio.Settings.Password") ?? FindStyle("MahApps.Styles.PasswordBox.Button.Revealed");
+            PasswordRevealToggle.SetEnabled(box, true);
+            PasswordBoxAssist.SetNamesRevealedText(box, true);
         }
 
         Body.Children.Add(box);

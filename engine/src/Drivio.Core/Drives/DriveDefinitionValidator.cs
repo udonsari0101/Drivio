@@ -268,6 +268,19 @@ public static class DriveDefinitionValidator
         ValidateMount(definition, context, issues);
         ValidateBehavior(definition, issues);
         ValidateNetwork(definition.Network ?? new DriveNetworkOptions(), issues);
+        if (definition.Network?.ProxyMode is { } route && DriveNetworkRoutes.IsAuthenticatedTunnel(route))
+        {
+            if (definition.Mount?.Scope == MountScope.Public || descriptor is null
+                || !DriveNetworkRoutes.SupportsAuthenticatedTunnel(route, descriptor))
+            {
+                Add(issues, DriveOptionKeys.UseProxy, DriveValidationCode.Conflict, DriveStringKeys.Validation.InvalidValue);
+            }
+            if (route == DriveProxyMode.CloudflareAccess && (!DriveNetworkRoutes.IsCloudflareHost(definition.GetSetting(FieldKeys.Host))
+                    || definition.GetAlternateAddresses().Count != 0))
+            {
+                Add(issues, FieldKeys.Host, DriveValidationCode.InvalidValue, DriveStringKeys.Validation.InvalidValue);
+            }
+        }
         if (definition.Network?.ProxyMode is DriveProxyMode.WireGuard or DriveProxyMode.VpnGateway
             && definition.Behavior?.SignInOnEachConnection == true)
         {

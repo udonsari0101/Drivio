@@ -15,9 +15,6 @@ internal static partial class NativeMethods
     /// <summary>Keeps the current size.</summary>
     public const uint SwpNoSize = 0x0001;
 
-    /// <summary>Keeps the current position.</summary>
-    public const uint SwpNoMove = 0x0002;
-
     /// <summary>Keeps the current Z order.</summary>
     public const uint SwpNoZOrder = 0x0004;
 

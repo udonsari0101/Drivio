@@ -216,7 +216,34 @@ internal sealed class MetroDialogService : IDialogService
             RememberCheckBoxText = request.RememberText ?? string.Empty,
         };
 
-        LoginDialogData? data = await _window.ShowLoginAsync(request.Title, Body(request.Message), settings).ConfigureAwait(true);
+        // MahApps creates and styles the login PasswordBox while the dialog is opening. A later pass
+        // covers the case where DialogOpened precedes the password template's first layout.
+        bool dialogPending = true;
+        EventHandler<DialogStateChangedEventArgs> onOpened = (sender, _) =>
+        {
+            if (ReferenceEquals(sender, _window))
+            {
+                PasswordRevealToggle.EnableExistingRevealButtons(_window);
+                _window.Dispatcher.BeginInvoke(() =>
+                {
+                    if (dialogPending && !cancellationToken.IsCancellationRequested)
+                    {
+                        PasswordRevealToggle.EnableExistingRevealButtons(_window);
+                    }
+                }, DispatcherPriority.ContextIdle);
+            }
+        };
+        DialogManager.DialogOpened += onOpened;
+        LoginDialogData? data;
+        try
+        {
+            data = await _window.ShowLoginAsync(request.Title, Body(request.Message), settings).ConfigureAwait(true);
+        }
+        finally
+        {
+            dialogPending = false;
+            DialogManager.DialogOpened -= onOpened;
+        }
         return data is null || cancellationToken.IsCancellationRequested
             ? null
             : new CredentialsResult(data.Username ?? string.Empty, data.Password ?? string.Empty, data.ShouldRemember);

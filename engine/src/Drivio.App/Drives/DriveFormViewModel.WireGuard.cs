@@ -14,7 +14,7 @@ internal sealed partial class DriveFormViewModel
 
     /// <summary>Whether this drive uses its own WireGuard profile.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanChooseProxy), nameof(CanUseVpnGateway))]
+    [NotifyPropertyChangedFor(nameof(CanChooseProxy), nameof(CanUseVpnGateway), nameof(ShowTailscaleSuggestion))]
     public partial bool UseWireGuard { get; set; }
 
     /// <summary>Whether the ordinary proxy checkbox can be used for the current route.</summary>
@@ -39,6 +39,8 @@ internal sealed partial class DriveFormViewModel
         {
             _synologySearch?.Cancel();
             UseVpnGateway = false;
+            UseCloudflareAccess = false;
+            UseTailscale = false;
         }
         DiscoverSynologyCommand.NotifyCanExecuteChanged();
         OpenAddressCommand.NotifyCanExecuteChanged();

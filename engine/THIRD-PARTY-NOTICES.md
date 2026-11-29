@@ -70,6 +70,9 @@ carries the engine's packages as well.
 
 ### Distributed with the product
 
+The network helpers ship with separate notices. See the [WireGuard licenses](../network/Drivio.WireGuard/THIRD-PARTY-LICENSES.txt) and the [Tailscale licenses](../network/Drivio.Tailscale/THIRD-PARTY-LICENSES.txt).
+On first use of Cloudflare Access, Drivio fetches the pinned official [cloudflared release](https://github.com/cloudflare/cloudflared/releases/tag/2026.11.2) and verifies its SHA-256 hash. See the [cloudflared license](https://github.com/cloudflare/cloudflared/blob/2026.11.2/LICENSE).
+
 | Component | Version | Licence (SPDX) | Distributed in |
 |---|---|---|---|
 | .NET application host (the native launcher each `.exe` is made from) | 10.0.8 | MIT | App, Host, Service |

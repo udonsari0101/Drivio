@@ -88,6 +88,23 @@ internal sealed class EngineContext
     public required IProviderRegistry Providers { get; init; }
 
     public WireGuardRoutes WireGuard { get; } = new();
+    private AuthenticatedDriveRoutes AuthenticatedRoutes { get; } = new();
+
+    public async Task<IDriveTunnelLease?> AcquireDriveTunnelAsync(
+        DriveDefinition definition, ProviderDescriptor descriptor, ISecretAccessor secrets, EffectiveDriveOptions? effective,
+        InteractionSubject subject, bool interactive, CancellationToken cancellationToken)
+    {
+        if (WireGuardRoutes.Required(definition, effective))
+        {
+            return await WireGuard.AcquireAsync(definition, descriptor, secrets, effective, cancellationToken).ConfigureAwait(false);
+        }
+
+        DriveProxyMode mode = DriveNetworkRoutes.IsAuthenticatedTunnel(definition.Network.ProxyMode)
+            ? definition.Network.ProxyMode : effective?.ProxyMode ?? DriveProxyMode.None;
+        return DriveNetworkRoutes.IsAuthenticatedTunnel(mode)
+            ? await AuthenticatedRoutes.AcquireAsync(this, mode, definition, descriptor, effective, subject, interactive, cancellationToken).ConfigureAwait(false)
+            : null;
+    }
 
     /// <summary>The source of the administrator machine policy; a null-returning source (permissive) by default.</summary>
     public IMachinePolicySource PolicySource { get; init; } = NullMachinePolicySource.Instance;

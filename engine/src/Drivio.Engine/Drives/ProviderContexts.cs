@@ -103,19 +103,20 @@ internal static class ProviderContexts
         IUserPrompt? prompt,
         IProviderSettingsSink? learned,
         ProviderTimeouts? timeouts = null,
-        WireGuardRoutes.Lease? tunnel = null,
+        IDriveTunnelLease? tunnel = null,
         bool metadataOnly = false)
     {
         AppSettings settings = engine.CurrentSettings;
         bool gateway = definition.Network.ProxyMode == DriveProxyMode.VpnGateway
             || effective?.ProxyMode == DriveProxyMode.VpnGateway;
         ProviderProxy? proxy;
-        if (WireGuardRoutes.Required(definition, effective))
+        if (WireGuardRoutes.Required(definition, effective) || DriveNetworkRoutes.IsAuthenticatedTunnel(definition.Network.ProxyMode)
+            || effective is { } options && DriveNetworkRoutes.IsAuthenticatedTunnel(options.ProxyMode))
         {
             proxy = tunnel?.Proxy;
             if (proxy is null && !metadataOnly)
             {
-                throw StorageException.Offline("The drive's WireGuard route is unavailable.");
+                throw StorageException.Offline("The drive's tunnel is unavailable.");
             }
         }
         else if (gateway && metadataOnly)

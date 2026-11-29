@@ -7,10 +7,9 @@
     1. Reads the product version from the MSBuild properties of the repository (Version.props).
     2. Publishes Drivio.App, Drivio.Host, Drivio.Cli and Drivio.Service (Release, selected Windows RID,
        framework-dependent) and Drivio.ShellExtension (Release, same RID, native AOT).
-    3. Stages the installed layout: one folder for the executables of App, Host and Cli, the files only the
-       optional service needs, shell\Drivio.ShellExtension.dll, LICENSE.txt, THIRD-PARTY-NOTICES.md and the
-       notice files of the .NET packages. A file that two executables ship in different builds is resolved to
-       the higher file version, and the build stops when that is not possible.
+    3. Stages the App, Host, CLI, Go network helpers, optional service files, shell\Drivio.ShellExtension.dll,
+       LICENSE.txt and third-party notices. A file that two executables ship in different builds resolves
+       to the higher file version. The build stops when it cannot determine which version is higher.
     4. Downloads the WinFsp MSI listed in prerequisites.psd1 into an ignored folder and checks its pinned SHA-256.
        The .NET Desktop Runtime is not downloaded: the setup program fetches it from Microsoft at install time,
        where it is missing, against the pinned size and SHA-512 (with -EmbedDotNetRuntime it is downloaded,
@@ -386,9 +385,8 @@ $shellDll = Join-Path $shellOut 'Drivio.ShellExtension.dll'
 if (-not (Test-Path -LiteralPath $shellDll)) { throw "The native-AOT publish did not produce $shellDll." }
 Copy-Item -LiteralPath $shellDll -Destination $stagingShell
 
-Write-Step 'Building the WireGuard component'
-& (Join-Path $RepositoryRoot 'packaging/windows/Build-WireGuard.ps1') -Architecture $Architecture -OutputPath (Join-Path $stagingMain 'Drivio.WireGuard.exe')
-Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'network/Drivio.WireGuard/THIRD-PARTY-LICENSES.txt') -Destination (Join-Path $stagingMain 'WireGuard-LICENSES.txt')
+Write-Step 'Building the network helpers'
+& (Join-Path $RepositoryRoot 'packaging/windows/Build-NetworkHelpers.ps1') -Architecture $Architecture -OutputDirectory $stagingMain
 
 $sparsePackage = $null
 if ($sparseCertificate) {
@@ -423,7 +421,7 @@ if ($sparseCertificate) {
     if ($LASTEXITCODE -ne 0) { throw "SignTool failed with exit code $LASTEXITCODE." }
 }
 
-foreach ($required in @('Drivio.App.exe', 'Drivio.Host.exe', 'Drivio.Cli.exe')) {
+foreach ($required in @('Drivio.App.exe', 'Drivio.Host.exe', 'Drivio.Cli.exe', 'Drivio.WireGuard.exe', 'Drivio.Tailscale.exe')) {
     if (-not (Test-Path -LiteralPath (Join-Path $stagingMain $required))) { throw "$required is missing from the staged layout." }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $stagingService 'Drivio.Service.exe'))) { throw 'Drivio.Service.exe is missing from the staged layout.' }

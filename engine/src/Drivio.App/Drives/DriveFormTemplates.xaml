@@ -919,6 +919,31 @@
                                            Text="{Binding WireGuardImportError}"
                                            Visibility="{Binding WireGuardImportError, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}}" />
                             </StackPanel>
+                            <CheckBox Margin="0,8,0,0" Style="{StaticResource Drives.WrappingCheckBox}"
+                                      IsChecked="{Binding UseCloudflareAccess}"
+                                      IsEnabled="{Binding CanUseCloudflareAccess}"
+                                      Content="{loc:Text ui.driveform.vpn.cloudflare}"
+                                      AutomationProperties.AutomationId="DriveForm_CloudflareAccess" />
+                            <TextBlock Margin="20,4,0,4" Style="{StaticResource Drivio.Text.Secondary}"
+                                       Text="{loc:Text ui.driveform.vpn.cloudflare.hint}" TextWrapping="Wrap"
+                                       Visibility="{Binding UseCloudflareAccess, Converter={StaticResource Drivio.BoolToVisibility}}" />
+                            <CheckBox Margin="0,8,0,0" Style="{StaticResource Drives.WrappingCheckBox}"
+                                      IsChecked="{Binding UseTailscale}"
+                                      IsEnabled="{Binding CanUseTailscale}"
+                                      Content="{loc:Text ui.driveform.vpn.tailscale}"
+                                      AutomationProperties.AutomationId="DriveForm_Tailscale" />
+                            <TextBlock Margin="20,4,0,4" Style="{StaticResource Drivio.Text.Secondary}"
+                                       Text="{loc:Text ui.driveform.vpn.tailscale.hint}" TextWrapping="Wrap"
+                                       Visibility="{Binding UseTailscale, Converter={StaticResource Drivio.BoolToVisibility}}" />
+                            <Button Margin="20,8,0,0" HorizontalAlignment="Left"
+                                    Style="{StaticResource Drives.LinkButton}"
+                                    Command="{Binding ApplyTailscaleSuggestionCommand}"
+                                    Content="{loc:Text ui.driveform.vpn.tailscale.suggest}"
+                                    Visibility="{Binding ShowTailscaleSuggestion, Converter={StaticResource Drivio.BoolToVisibility}}"
+                                    AutomationProperties.AutomationId="DriveForm_TailscaleSuggestion" />
+                            <TextBlock Margin="20,4,0,0" Style="{StaticResource Drives.Error}"
+                                       Text="{Binding AuthenticatedTunnelError}" TextWrapping="Wrap"
+                                       Visibility="{Binding AuthenticatedTunnelError, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}}" />
                         </StackPanel>
 
                         <!-- Browser sign-in: sign in now (or with another account), the account, the missing registration. -->

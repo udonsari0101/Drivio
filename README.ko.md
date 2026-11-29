@@ -59,11 +59,15 @@
 
 Windows에서 **Google Drive**를 연결할 때 **등록하고 로그인**을 누릅니다. Google Cloud 프로젝트에서 Drive API를 활성화하고 **데스크톱 앱** OAuth 클라이언트를 만드세요. 내려받은 JSON을 등록 창에 끌어다 놓거나 **JSON 가져오기**를 누릅니다. 앱이 **테스트 중**이면 같은 프로젝트의 **Google Auth Platform → 대상 → 테스트 사용자**에서 로그인할 계정을 추가하세요. [Google Drive 설정 안내](https://developers.google.com/workspace/drive/api/quickstart/python) · [OAuth 테스트 사용자 안내](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview)
 
-### 프록시와 VPN
+### 프록시, VPN, 인증 터널
 
 - **앱 프록시**. 설정에서 HTTP 또는 SOCKS5 프록시를 등록하고 필요한 드라이브에서 켭니다.
 - **드라이브별 WireGuard**. 연결 화면에서 **WireGuard VPN**을 켜고 클라이언트 `.conf`를 가져옵니다. 프로필은 드라이브의 비밀 저장소에 보관됩니다. Drivio가 드라이브에 지정한 터널을 사용하며 운영체제의 라우팅 테이블은 그대로 둡니다.
 - **그 밖의 VPN**. OpenVPN이나 IKEv2는 해당 클라이언트에서 연결해 시스템 경로로 사용합니다. Windows의 **외부 VPN 게이트웨이(SOCKS5)**에 VPN 게이트웨이의 주소와 포트를 입력하면 해당 드라이브에만 적용됩니다.
+- **Cloudflare Access**. SFTP에서 **Cloudflare Access**를 고르고 게시한 SSH 호스트를 입력합니다. 처음 연결할 때 Drivio가 공식 `cloudflared` 실행 파일을 내려받아 검증하고, Access 인증이 필요하면 브라우저를 엽니다. SFTP 로그인에는 SSH 서버의 계정과 비밀번호 또는 키를 사용합니다. [Cloudflare Access에 SSH 게시](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/use-cases/ssh/ssh-cloudflared-authentication/)
+- **Tailscale**. **Tailscale**을 고르고 tailnet 장치 이름 또는 IP를 입력합니다. Drivio가 처음 tailnet에 참여할 때 브라우저에서 로그인합니다. Tailscale을 선택한 드라이브는 Drivio 노드를 공유합니다. `nas.example-tailnet.ts.net`처럼 입력하면 Tailscale을 제안하고, 사용자가 적용할 수 있습니다. [Tailscale MagicDNS](https://tailscale.com/docs/features/magicdns)
+
+Cloudflare Access와 Tailscale은 **나만 사용** 드라이브에서 사용할 수 있습니다. Tailscale 구성 요소는 Windows 설치·포터블과 Linux·macOS 패키지에 포함됩니다. 패키지에는 WireGuard와 Tailscale 라이선스가 각각 들어 있습니다. Tailscale 감사 로그를 의무화한 tailnet은 지원하지 않습니다.
 
 WireGuard는 WebDAV, SFTP, 호환되는 클라우드·오브젝트 저장소의 TCP 연결에 사용할 수 있습니다. 프로필의 DNS와 AllowedIPs를 적용하고 터널이나 저장소 경로를 쓸 수 없으면 연결에 실패합니다. FTP와 FTPS는 별도 경로가 필요합니다. 외부 로그인 브라우저는 운영체제의 경로를 사용합니다. [WireGuard 설정 안내](https://www.wireguard.com/quickstart/)
 
@@ -123,7 +127,7 @@ WireGuard는 WebDAV, SFTP, 호환되는 클라우드·오브젝트 저장소의 
 
 ### Windows
 
-Windows에서 .NET 10 SDK와 Go 1.23.1 이상이 필요합니다.
+Windows에서 .NET 10 SDK와 Go 1.27.4 이상이 필요합니다.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\packaging\windows\New-Portable.ps1 -Architecture x64 -OutputPath artifacts\release
@@ -134,7 +138,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\engine\installer\build.ps1
 
 ### Linux와 macOS
 
-대상 OS에서 .NET 10 SDK, Go 1.23.1 이상, C 도구로 빌드합니다. Linux는 FUSE 3 개발 헤더와 `pkg-config`가 필요하며 macOS는 macFUSE SDK가 필요합니다. 포터블만 빌드하려면 `--portable-only`를 추가합니다.
+대상 OS에서 .NET 10 SDK, Go 1.27.4 이상, C 도구로 빌드합니다. Linux는 FUSE 3 개발 헤더와 `pkg-config`가 필요하며 macOS는 macFUSE SDK가 필요합니다. 포터블만 빌드하려면 `--portable-only`를 추가합니다.
 
 ```sh
 sh packaging/unix/build.sh 0.1.3 artifacts/release
@@ -142,4 +146,4 @@ sh packaging/unix/build.sh 0.1.3 artifacts/release
 
 ## 라이선스
 
-[GPL-3.0-only](LICENSE) · [제3자 고지](engine/THIRD-PARTY-NOTICES.md) · [WireGuard 구성 요소 라이선스](network/Drivio.WireGuard/THIRD-PARTY-LICENSES.txt)
+[GPL-3.0-only](LICENSE) · [제3자 고지](engine/THIRD-PARTY-NOTICES.md) · [WireGuard 구성 요소 라이선스](network/Drivio.WireGuard/THIRD-PARTY-LICENSES.txt) · [Tailscale 구성 요소 라이선스](network/Drivio.Tailscale/THIRD-PARTY-LICENSES.txt)

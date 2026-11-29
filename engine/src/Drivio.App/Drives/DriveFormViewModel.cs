@@ -179,7 +179,8 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
 
     /// <summary>The chosen storage kind.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDescriptor), nameof(StorageNoteKey), nameof(CanUseVpnGateway))]
+    [NotifyPropertyChangedFor(nameof(HasDescriptor), nameof(StorageNoteKey), nameof(CanUseVpnGateway),
+        nameof(CanUseCloudflareAccess), nameof(CanUseTailscale), nameof(ShowTailscaleSuggestion))]
     public partial ProviderDescriptor? Descriptor { get; private set; }
 
     /// <summary>True once a storage kind is chosen.</summary>
@@ -270,7 +271,8 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
 
     /// <summary>Public (true) or private scope.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsPrivate), nameof(ShowsLanShare))]
+    [NotifyPropertyChangedFor(nameof(IsPrivate), nameof(ShowsLanShare), nameof(CanUseCloudflareAccess),
+        nameof(CanUseTailscale), nameof(ShowTailscaleSuggestion))]
     public partial bool IsPublic { get; set; }
 
     /// <summary>Private scope.</summary>
@@ -640,6 +642,7 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
             UseWireGuard = false;
             UseProxy = fresh.Network.ProxyMode != DriveProxyMode.None;
             LoadVpnGateway(fresh);
+            LoadAuthenticatedTunnel(fresh);
             Advanced.Load(fresh.Advanced);
         }
         finally
@@ -756,6 +759,7 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
         UseWireGuard = definition.Network.ProxyMode == DriveProxyMode.WireGuard;
         UseProxy = definition.Network.ProxyMode is DriveProxyMode.Application or DriveProxyMode.Custom;
         LoadVpnGateway(definition);
+        LoadAuthenticatedTunnel(definition);
         Advanced.Load(definition.Advanced);
     }
 
@@ -1065,6 +1069,13 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
                 ?? Message(common.GetIssue(DriveOptionKeys.ProxyPort))
                 ?? Message(common.GetIssue(DriveOptionKeys.ProxyUser))
             : null;
+        AuthenticatedTunnelError = UseCloudflareAccess || UseTailscale
+            ? IsPublic ? Localizer[UiStringKeys.DriveForm.TunnelPrivateRequired]
+                : UseCloudflareAccess && (!DriveNetworkRoutes.IsCloudflareHost(GetValues().GetValueOrDefault(FieldKeys.Host))
+                    || BuildDefinition().GetAlternateAddresses().Count != 0)
+                    ? Localizer[UiStringKeys.DriveForm.CloudflareHostRequired]
+                    : Message(common.GetIssue(DriveOptionKeys.UseProxy))
+            : null;
         CommonWarning = common.Warnings.FirstOrDefault() is { } warning ? Localizer.Format(warning.MessageKey, warning.Arguments) : null;
         SharedItemsWarning = GraphSharedItemsWarning.IsSharedRoot(
             descriptor, _fields.FirstOrDefault(field => field.Key == FieldKeys.Location)?.Value)
@@ -1076,6 +1087,8 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
         IsValid = descriptor is not null && !fieldErrors && !commonErrors && IsStorageUsable(descriptor);
         ValidationSummary = descriptor is not null && !IsValid ? Localizer[UiStringKeys.DriveForm.ValidationSummary] : null;
         IsDirty = IsNew ? _userChanged : _userChanged && !IsSameAsStored();
+        OnPropertyChanged(nameof(ShowTailscaleSuggestion));
+        ApplyTailscaleSuggestionCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanSubmit));
         NotifyCommands();
         UpdateSteps();
@@ -1205,7 +1218,11 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
     partial void OnUseProxyChanged(bool value)
     {
         if (value)
+        {
             UseVpnGateway = false;
+            UseCloudflareAccess = false;
+            UseTailscale = false;
+        }
         OpenProxySettingsCommand.NotifyCanExecuteChanged();
         OnCommonEdited();
     }
@@ -1360,6 +1377,8 @@ internal sealed partial class DriveFormViewModel : FlyoutPageBase, IFormFieldHos
             {
                 ProxyMode = UseWireGuard ? DriveProxyMode.WireGuard
                     : UseVpnGateway ? DriveProxyMode.VpnGateway
+                    : UseCloudflareAccess ? DriveProxyMode.CloudflareAccess
+                    : UseTailscale ? DriveProxyMode.Tailscale
                     : UseProxy ? (source.Network.ProxyMode == DriveProxyMode.Custom ? DriveProxyMode.Custom : DriveProxyMode.Application)
                     : DriveProxyMode.None,
                 CustomProxy = BuildVpnGateway(source.Network.CustomProxy),

@@ -1392,6 +1392,7 @@
     -->
     <Style x:Key="Drivio.PasswordBox.Reveal" TargetType="PasswordBox" BasedOn="{StaticResource MahApps.Styles.PasswordBox.Button.Revealed}">
         <Setter Property="shell:PasswordBoxAssist.NamesRevealedText" Value="True" />
+        <Setter Property="shell:PasswordRevealToggle.Enabled" Value="True" />
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Padding" Value="4,0" />
