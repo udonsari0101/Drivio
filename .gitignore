@@ -1,0 +1,25 @@
+/.artifacts/
+/artifacts/
+/engine/artifacts/
+/engine/installer/prerequisites/
+**/[Bb]in/
+**/[Oo]bj/
+**/.vs/
+**/TestResults/
+**/__pycache__/
+*.user
+*.suo
+.DS_Store
+.env
+
+# Local development and verification materials.
+/docs/
+/TODO.md
+/engine/docs/
+/engine/tests/
+/engine/Drivio.slnx
+/platform/Drivio.Mount.Posix.Smoke/
+/platform/verify_webdav.py
+/platform/README.md
+/assets/icons/*.svg
+/assets/icons/render.py

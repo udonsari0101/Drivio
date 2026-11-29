@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Drivio.Providers.Dropbox</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.OAuth\Drivio.Providers.OAuth.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Referenced directly for the source-generated log messages (the generator ships with this package). -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+</Project>

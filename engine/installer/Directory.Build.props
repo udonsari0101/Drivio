@@ -1,0 +1,55 @@
+<Project>
+
+  <!--
+    The installer projects (WiX Toolset 5, msi/ and bundle/). This file ends the search for Directory.Build.props:
+    the settings of drivio/Directory.Build.props (C# language and analyzers, central package management, the
+    artifacts layout of the .NET SDK) are for the product code and must not reach the WiX projects. The installer
+    is not part of Drivio.slnx; build.ps1 builds it.
+
+    Inputs (build.ps1 passes them; each has a default):
+      DrivioVersion            the product's version, read from drivio/Directory.Build.props
+      DrivioArchitecture       x86, x64 (default), or arm64; selects WiX native architecture and output name
+      DrivioNativeMachine      matching IMAGE_FILE_MACHINE value for launch conditions
+      DrivioArtifactsPath      the artifacts folder (default drivio/artifacts)
+      DrivioStagingPath        the staged layout build.ps1 prepares (default <artifacts>/installer/staging)
+      DrivioPrerequisitesPath  the downloaded prerequisite installers (default installer/prerequisites)
+      DrivioAppIcon            the product icon (default assets/icons/drivio.ico); see Directory.Build.targets
+      DrivioAllowMissingIcon   true: build without the icon instead of failing (build.ps1 -AllowMissingIcon)
+    The folders may come with or without a trailing backslash; the projects use the *Dir forms below, which have one
+    (a property given on the command line cannot be rewritten in place).
+  -->
+
+  <PropertyGroup>
+    <DrivioVersion Condition="'$(DrivioVersion)' == ''">0.0.0</DrivioVersion>
+    <DrivioArchitecture Condition="'$(DrivioArchitecture)' == ''">x64</DrivioArchitecture>
+    <DrivioNativeMachine Condition="'$(DrivioNativeMachine)' == '' and '$(DrivioArchitecture)' == 'x86'">332</DrivioNativeMachine>
+    <DrivioNativeMachine Condition="'$(DrivioNativeMachine)' == '' and '$(DrivioArchitecture)' == 'x64'">34404</DrivioNativeMachine>
+    <DrivioNativeMachine Condition="'$(DrivioNativeMachine)' == '' and '$(DrivioArchitecture)' == 'arm64'">43620</DrivioNativeMachine>
+
+    <DrivioArtifactsPath Condition="'$(DrivioArtifactsPath)' == ''">$(MSBuildThisFileDirectory)..\artifacts</DrivioArtifactsPath>
+    <DrivioArtifactsDir>$([MSBuild]::NormalizeDirectory('$(DrivioArtifactsPath)'))</DrivioArtifactsDir>
+    <DrivioInstallerArtifactsDir>$(DrivioArtifactsDir)installer\</DrivioInstallerArtifactsDir>
+
+    <DrivioStagingPath Condition="'$(DrivioStagingPath)' == ''">$(DrivioInstallerArtifactsDir)staging</DrivioStagingPath>
+    <DrivioStagingDir>$([MSBuild]::NormalizeDirectory('$(DrivioStagingPath)'))</DrivioStagingDir>
+    <DrivioPrerequisitesPath Condition="'$(DrivioPrerequisitesPath)' == ''">$(MSBuildThisFileDirectory)prerequisites</DrivioPrerequisitesPath>
+    <DrivioPrerequisitesDir>$([MSBuild]::NormalizeDirectory('$(DrivioPrerequisitesPath)'))</DrivioPrerequisitesDir>
+    <DrivioAppIcon Condition="'$(DrivioAppIcon)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'assets', 'icons', 'drivio.ico'))</DrivioAppIcon>
+
+    <!-- Build output, below the same artifacts folder as the product (never inside the project folders):
+         installer\obj|bin\<msi|bundle>\<configuration>\. The folder names are short on purpose: the native helper
+         of the WiX build does not accept paths longer than 260 characters, and the bundle's intermediate files
+         already add about 120 to the artifacts folder. -->
+    <DrivioProjectFolder>$(MSBuildProjectName.Replace('Drivio.', '').ToLowerInvariant())</DrivioProjectFolder>
+    <DrivioConfigurationFolder>$(Configuration)</DrivioConfigurationFolder>
+    <DrivioConfigurationFolder Condition="'$(DrivioConfigurationFolder)' == ''">Debug</DrivioConfigurationFolder>
+    <BaseIntermediateOutputPath>$(DrivioInstallerArtifactsDir)obj\$(DrivioProjectFolder)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(DrivioInstallerArtifactsDir)bin\$(DrivioProjectFolder)\</BaseOutputPath>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(DrivioConfigurationFolder)\</IntermediateOutputPath>
+    <OutputPath>$(BaseOutputPath)$(DrivioConfigurationFolder)\</OutputPath>
+
+    <!-- Every warning of the WiX build, ICE validation included, is an error: the installer builds clean. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>

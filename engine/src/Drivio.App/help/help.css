@@ -1,0 +1,88 @@
+/* Drivio's offline help: the tokens of docs/UI.md ("Tokens"); lines, not boxes; text carries the hierarchy. */
+:root {
+  color-scheme: light dark;
+  --chrome: #F3F3F5;
+  --canvas: #FFFFFF;
+  --line: #E1E1E6;
+  --text: #1B1A1F;
+  --secondary: #5F5E66;
+  --accent: #4E3FA8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --chrome: #202023;
+    --canvas: #1B1B1E;
+    --line: #36363C;
+    --text: #EDEDF0;
+    --secondary: #A6A5AD;
+    --accent: #A898F0;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font: 14px/1.55 "Segoe UI", system-ui, sans-serif;
+}
+
+header {
+  background: var(--chrome);
+  border-bottom: 1px solid var(--line);
+  padding: 14px 24px 0;
+}
+
+header h1 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+nav a {
+  padding: 6px 0;
+  border-bottom: 2px solid transparent;
+  color: var(--secondary);
+  text-decoration: none;
+}
+
+nav a:hover { color: var(--text); }
+
+nav a[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+main {
+  max-width: 44rem;
+  padding: 8px 24px 40px;
+}
+
+h2 {
+  margin: 24px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+p, ul, ol, table { margin: 0 0 10px; }
+ul, ol { padding-left: 20px; }
+li { margin-bottom: 4px; }
+
+a { color: var(--accent); }
+
+table { border-collapse: collapse; }
+th, td { padding: 4px 16px 4px 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+th { color: var(--secondary); font-size: 12px; font-weight: 400; }
+
+kbd, code { font: 12px "Cascadia Mono", Consolas, monospace; }
+
+.note { color: var(--secondary); font-size: 13px; }

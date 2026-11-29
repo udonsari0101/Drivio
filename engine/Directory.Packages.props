@@ -1,0 +1,81 @@
+<Project>
+
+  <!--
+    Every package of the solution is pinned here, once. Projects reference a package without a version:
+
+        <PackageReference Include="FluentFTP" />
+
+    This file is shared by all work: a project never carries a version of its own. A package that is
+    missing from the list is added here, by the owner of this file, after a restore and a build proved it.
+  -->
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <!-- Microsoft.Extensions: one version for the whole line. Stay on 10.0.x - the product runs on .NET 10. -->
+  <PropertyGroup>
+    <MicrosoftExtensionsVersion>10.0.15</MicrosoftExtensionsVersion>
+  </PropertyGroup>
+
+  <!-- The abstractions packages are not pinned on their own: they come with the packages below. -->
+  <ItemGroup Label="Hosting, logging, configuration">
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="$(MicrosoftExtensionsVersion)" />
+    <!-- The Windows-service lifetime of Drivio.Service. -->
+    <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Serilog" Version="4.4.0" />
+    <PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+  </ItemGroup>
+
+  <!-- The optional metadata database (decision D-05) is not built; its package is not pinned until it is. -->
+  <ItemGroup Label="Engine: driver binding, secrets">
+    <!-- The binding's version is the version of the WinFsp driver it was built for. -->
+    <PackageVersion Include="winfsp.net" Version="2.2.26323" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup Label="Providers">
+    <PackageVersion Include="SSH.NET" Version="2026.0.1" />
+    <PackageVersion Include="FluentFTP" Version="55.1.0" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.2.1" />
+    <!-- Argon2id, MD2 and MD4 of the Filen provider. -->
+    <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
+  </ItemGroup>
+
+  <ItemGroup Label="User interface">
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageVersion Include="MahApps.Metro" Version="2.4.11" />
+    <PackageVersion Include="MahApps.Metro.IconPacks.Material" Version="6.2.1" />
+    <PackageVersion Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />
+    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.assert" Version="2.9.3" />
+    <PackageVersion Include="xunit.extensibility.core" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />
+  </ItemGroup>
+
+  <ItemGroup Label="Test servers (in-process, loopback only)">
+    <PackageVersion Include="FubarDev.FtpServer" Version="3.1.2" />
+    <PackageVersion Include="FubarDev.FtpServer.FileSystem.DotNet" Version="3.1.2" />
+    <!-- Lifts the release FubarDev.FtpServer asks for, which has a known advisory. Test-only. -->
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageVersion Include="FxSsh" Version="1.4.0" />
+    <PackageVersion Include="JustSFTP.Server" Version="5.1.1" />
+    <!-- An SSH server with keyboard-interactive sign-in for the SFTP tests (MIT). Test-only. -->
+    <PackageVersion Include="Microsoft.DevTunnels.Ssh" Version="3.12.42" />
+  </ItemGroup>
+
+</Project>

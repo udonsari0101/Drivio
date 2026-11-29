@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The engine: implements the engine surface of Drivio.Core. Stores, secret store, drive state machine,
+       lifecycle, settings, application lock, export and import, interaction broker; composes provider,
+       virtual file system and mount per drive. Hosted by Drivio.Host, or by Drivio.App in-process. -->
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>
+    <RootNamespace>Drivio.Engine</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <ProjectReference Include="..\Drivio.Vfs\Drivio.Vfs.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.All\Drivio.Providers.All.csproj" />
+    <!-- The service channel's wire contract, for the engine's client of the optional machine-wide service (ServiceBridge). -->
+    <!-- The engine's own texts (the sign-in landing page, the session-end reason) and the reader of custom
+         language files, so that the engine judges a file as the user interface does. No user-interface dependency. -->
+    <ProjectReference Include="..\Drivio.Localization\Drivio.Localization.csproj" />
+    <!-- The landing page of a browser sign-in (SignInLandingPage). -->
+    <ProjectReference Include="..\Drivio.Providers.OAuth\Drivio.Providers.OAuth.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <ProjectReference Include="..\Drivio.Mount.WinFsp\Drivio.Mount.WinFsp.csproj" />
+    <ProjectReference Include="..\Drivio.Ipc\Drivio.Ipc.csproj" />
+    <Compile Remove="Platform\Posix*.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <Compile Remove="ServiceBridge\**\*.cs" />
+    <Compile Include="ServiceBridge\IPublicDriveHost.cs;ServiceBridge\ServiceRouting.cs" />
+    <Compile Remove="Platform\Registry*.cs;Platform\ShellExtensionRegistration.cs;Platform\Win32IdleTimeSource.cs" />
+    <Compile Remove="SystemIntegration\FileManagerLauncher.cs;SystemIntegration\ProcessEnvironment.cs;SystemIntegration\ProcessResolver.cs;SystemIntegration\PowerEventSource.cs;SystemIntegration\SessionEndWatcher.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <!-- Secrets are protected for the Windows user. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
+
+</Project>

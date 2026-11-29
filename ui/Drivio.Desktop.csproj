@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <EnableWindowsEngineClient Condition="'$(EnableWindowsEngineClient)' == '' And ($([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win-')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows'))))">true</EnableWindowsEngineClient>
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="'$(EnableWindowsEngineClient)' == 'true'">net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting Condition="'$(EnableWindowsEngineClient)' == 'true'">true</EnableWindowsTargeting>
+    <DefineConstants Condition="'$(EnableWindowsEngineClient)' == 'true'">$(DefineConstants);WINDOWS_ENGINE</DefineConstants>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Drivio.Desktop</AssemblyName>
+    <RootNamespace>Drivio.Desktop</RootNamespace>
+    <ApplicationIcon Condition="Exists('../assets/icons/drivio.ico')">../assets/icons/drivio.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <ProjectReference Include="../engine/src/Drivio.Core/Drivio.Core.csproj" />
+    <ProjectReference Include="../engine/src/Drivio.Localization/Drivio.Localization.csproj" />
+    <ProjectReference Condition="'$(EnableWindowsEngineClient)' == 'true'" Include="../engine/src/Drivio.Ipc/Drivio.Ipc.csproj" />
+    <ProjectReference Condition="'$(EnableWindowsEngineClient)' != 'true'" Include="../engine/src/Drivio.Engine/Drivio.Engine.csproj" />
+    <ProjectReference Condition="'$(EnableWindowsEngineClient)' != 'true'" Include="../platform/Drivio.Mount.Posix/Drivio.Mount.Posix.csproj" />
+    <AvaloniaResource Condition="Exists('../assets/icons/drivio.png')" Include="../assets/icons/drivio.png" Link="Assets/drivio.png" />
+    <AvaloniaResource Condition="Exists('../assets/icons/drivio-drive.png')" Include="../assets/icons/drivio-drive.png" Link="Assets/drivio-drive.png" />
+    <Content Include="help/**/*.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

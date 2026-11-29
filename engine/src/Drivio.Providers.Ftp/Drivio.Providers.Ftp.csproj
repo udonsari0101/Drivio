@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Drivio.Providers.Ftp</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The client library of the provider. -->
+    <PackageReference Include="FluentFTP" />
+    <!-- Referenced directly (it also comes through Drivio.Core) for its logging source generator. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,964 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+                    xmlns:settings="clr-namespace:Drivio.App.Settings"
+                    xmlns:drives="clr-namespace:Drivio.App.Drives"
+                    xmlns:lock="clr-namespace:Drivio.App.Lock"
+                    xmlns:shell="clr-namespace:Drivio.App.Shell"
+                    xmlns:loc="clr-namespace:Drivio.App.Localization">
+
+    <!--
+        The Settings tab (docs/UI.md, "Settings"): a 200 DIP category list on the leading side (Pane, a line on its
+        trailing edge) and one scrolling form on the right. Every section starts with a semibold heading and a
+        line; its rows are check boxes or labels above inputs no wider than 360 DIP; Default buttons sit at the end
+        of their row. Choosing a category scrolls the form to it (SettingsIndex); scrolling selects the category at
+        the top. Every change applies at once; the proxy applies with its own button. Validation messages appear
+        under the control they concern; the engine's refusals in the status line over the form.
+    -->
+
+    <!-- A section of the form: its heading, its rows, then 32 DIP to the next heading. -->
+    <Style x:Key="Drivio.Settings.Section" TargetType="StackPanel">
+        <Setter Property="Margin" Value="0,0,0,32" />
+    </Style>
+
+    <!-- The heading of a section: 14 semibold with a line under it. -->
+    <Style x:Key="Drivio.Settings.Heading" TargetType="ContentControl" BasedOn="{StaticResource Drivio.Heading}">
+        <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+
+    <!-- A label above an input. -->
+    <Style x:Key="Drivio.Settings.Label" TargetType="TextBlock" BasedOn="{StaticResource Drivio.FieldLabel}">
+        <Setter Property="Margin" Value="0,12,0,4" />
+        <Setter Property="MaxWidth" Value="560" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <!-- A secondary line under a control (what it does, what it found). -->
+    <Style x:Key="Drivio.Settings.Hint" TargetType="TextBlock" BasedOn="{StaticResource Drivio.Text.Secondary}">
+        <Setter Property="Margin" Value="0,4,0,0" />
+        <Setter Property="MaxWidth" Value="560" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <!-- A validation message: Danger, collapsed while empty. -->
+    <Style x:Key="Drivio.Settings.Error" TargetType="TextBlock" BasedOn="{StaticResource Drivio.Text.Secondary}">
+        <Setter Property="Margin" Value="0,4,0,0" />
+        <Setter Property="MaxWidth" Value="560" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Foreground" Value="{DynamicResource Drivio.Brushes.Danger}" />
+        <Setter Property="Visibility" Value="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static settings:TextVisibilityConverter.Instance}}" />
+    </Style>
+
+    <!-- A check box row; long labels wrap (disabled ones fade like every check box, Themes/Shell.xaml). -->
+    <Style x:Key="Drivio.Settings.Check" TargetType="CheckBox" BasedOn="{StaticResource Drivio.CheckBox}">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="MaxWidth" Value="560" />
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A command of a section (Clear cache, Check for updates, Open log folder...). -->
+    <Style x:Key="Drivio.Settings.Button" TargetType="Button" BasedOn="{StaticResource Drivio.Button}">
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- A button at the end of an input's row (Browse..., Default, Refresh). -->
+    <Style x:Key="Drivio.Settings.Default" TargetType="Button" BasedOn="{StaticResource Drivio.Button}">
+        <Setter Property="Margin" Value="8,0,0,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- A choice list: 360 DIP; the entries are Choice<T> (Text shown, Value selected). Disabled, it fades (Themes/Shell.xaml). -->
+    <Style x:Key="Drivio.Settings.Combo" TargetType="ComboBox" BasedOn="{StaticResource Drivio.ComboBox}">
+        <Setter Property="DisplayMemberPath" Value="Text" />
+        <Setter Property="SelectedValuePath" Value="Value" />
+        <Setter Property="Width" Value="360" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <!-- A text input of the form (its width set where it is used). Disabled, it fades (Themes/Shell.xaml). -->
+    <Style x:Key="Drivio.Settings.Field" TargetType="TextBox" BasedOn="{StaticResource Drivio.TextBox}" />
+
+    <!-- A text input: 360 DIP. -->
+    <Style x:Key="Drivio.Settings.Input" TargetType="TextBox" BasedOn="{StaticResource Drivio.Settings.Field}">
+        <Setter Property="Width" Value="360" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <!-- The proxy password: the product's input look with the kit's reveal button (disabled, it fades like every input). -->
+    <Style x:Key="Drivio.Settings.Password" TargetType="PasswordBox" BasedOn="{StaticResource Drivio.PasswordBox.Reveal}" />
+
+    <!-- An entry of the category list: the section's title; a section this machine does not offer is left out. -->
+    <Style x:Key="Drivio.Settings.IndexItem" TargetType="ListBoxItem" BasedOn="{StaticResource Drivio.PlainList.Item}">
+        <Setter Property="AutomationProperties.AutomationId" Value="{Binding Name, StringFormat=Settings_Index_{0}}" />
+        <Setter Property="Margin" Value="0,0,0,1" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsShown}" Value="False">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ============================================================ the page: category list | status line over the form -->
+    <DataTemplate DataType="{x:Type settings:SettingsViewModel}">
+        <Grid Background="{DynamicResource Drivio.Brushes.Canvas}" AutomationProperties.AutomationId="Settings_Page">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0"
+                    Background="{DynamicResource Drivio.Brushes.Pane}"
+                    BorderBrush="{DynamicResource Drivio.Brushes.Line}"
+                    BorderThickness="0,0,1,0"
+                    SnapsToDevicePixels="True">
+                <ListBox x:Name="Index"
+                         Padding="8,12,8,12"
+                         Style="{StaticResource Drivio.PlainList}"
+                         ItemContainerStyle="{StaticResource Drivio.Settings.IndexItem}"
+                         ItemsSource="{Binding Sections}"
+                         SelectionMode="Single"
+                         settings:SettingsIndex.Viewer="{Binding ElementName=Scroll}"
+                         shell:PageFocus.IsInitial="True"
+                         AutomationProperties.AutomationId="Settings_Index"
+                         AutomationProperties.Name="{loc:Text ui.settings.index}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{loc:Key {Binding TitleKey}}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="Status"
+                           Grid.Row="0"
+                           Margin="24,12,24,0"
+                           Style="{StaticResource Drivio.Settings.Hint}"
+                           Text="{Binding Editor.StatusText}"
+                           Visibility="{Binding Editor.StatusText, Converter={x:Static settings:TextVisibilityConverter.Instance}}"
+                           AutomationProperties.AutomationId="Settings_Status"
+                           shell:LiveRegion.Mode="Polite" />
+                <ScrollViewer x:Name="Scroll"
+                              Grid.Row="1"
+                              Padding="24,16,24,24"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Focusable="False"
+                              settings:SectionScroll.Target="{Binding ScrollTarget}"
+                              AutomationProperties.AutomationId="Settings_Scroll">
+                    <!-- The form is as wide as the window allows, up to 640 DIP, on the leading side. -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MaxWidth="640" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ItemsControl ItemsSource="{Binding Sections}"
+                                      Focusable="False"
+                                      IsTabStop="False"
+                                      AutomationProperties.AutomationId="Settings_Sections" />
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Editor.IsStatusError}" Value="True">
+                <Setter TargetName="Status" Property="Foreground" Value="{DynamicResource Drivio.Brushes.Danger}" />
+                <Setter TargetName="Status" Property="shell:LiveRegion.Mode" Value="Assertive" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- ============================================================ General -->
+    <DataTemplate DataType="{x:Type settings:GeneralSection}">
+        <StackPanel Style="{StaticResource Drivio.Settings.Section}" settings:SectionScroll.Name="General">
+            <ContentControl Style="{StaticResource Drivio.Settings.Heading}">
+                <TextBlock Text="{loc:Key {Binding TitleKey}}" TextWrapping="Wrap" />
+            </ContentControl>
+            <WrapPanel>
+                <CheckBox Margin="0,0,16,0"
+                          Style="{StaticResource Drivio.Settings.Check}"
+                          IsChecked="{Binding StartWithWindows}"
+                          Content="{loc:Text settings.general.start.with.windows}"
+                          AutomationProperties.AutomationId="Settings_General_StartWithWindows" />
+                <Button Style="{StaticResource Drivio.LinkButton}"
+                        Command="{Binding OpenStartupAppsCommand}"
+                        Content="{loc:Text settings.general.open.startup.apps}"
+                        AutomationProperties.AutomationId="Settings_General_OpenStartupApps"
+                        AutomationProperties.Name="{loc:Text settings.general.open.startup.apps}" />
+            </WrapPanel>
+            <TextBlock Margin="0,0,0,4"
+                       Style="{StaticResource Drivio.Settings.Hint}"
+                       Foreground="{DynamicResource Drivio.Brushes.Warning}"
+                       Text="{loc:Text settings.general.startup.disabled.in.windows}"
+                       Visibility="{Binding IsStartupDisabledInWindows, Converter={StaticResource Drivio.BoolToVisibility}}"
+                       AutomationProperties.AutomationId="Settings_General_StartupDisabled" />
+            <CheckBox Style="{StaticResource Drivio.Settings.Check}"
+                      IsChecked="{Binding OpenFileManagerOnConnect}"
+                      Content="{loc:Text settings.general.open.file.manager}"
+                      AutomationProperties.AutomationId="Settings_General_OpenFileManager" />
+            <!-- Depends on the box above: indented under it, disabled while it is cleared. -->
+            <CheckBox Margin="24,0,0,0"
+                      Style="{StaticResource Drivio.Settings.Check}"
+                      IsChecked="{Binding OpenFileManagerOnAutomaticConnect}"
+                      IsEnabled="{Binding OpenFileManagerOnConnect}"
+                      Content="{loc:Text settings.general.open.file.manager.automatic}"
+                      AutomationProperties.AutomationId="Settings_General_OpenFileManagerAutomatic" />
+            <CheckBox Style="{StaticResource Drivio.Settings.Check}"
+                      IsChecked="{Binding UseStorageDriveIcons}"
+                      Content="{loc:Text settings.general.drive.icons}"
+                      AutomationProperties.AutomationId="Settings_General_DriveIcons" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ============================================================ Browser -->
+    <DataTemplate DataType="{x:Type settings:BrowserSection}">
+        <StackPanel Style="{StaticResource Drivio.Settings.Section}" settings:SectionScroll.Name="Browser">
+            <ContentControl Style="{StaticResource Drivio.Settings.Heading}">
+                <TextBlock Text="{loc:Key {Binding TitleKey}}" TextWrapping="Wrap" />
+            </ContentControl>
+            <CheckBox Style="{StaticResource Drivio.Settings.Check}"
+                      IsChecked="{Binding UsePrivateWindow}"
+                      Content="{loc:Text settings.browser.private}"
+                      AutomationProperties.AutomationId="Settings_Browser_Private" />
+            <TextBlock Margin="0,0,0,4"
+                       Style="{StaticResource Drivio.Settings.Hint}"
+                       Text="{loc:Text settings.browser.private.not.supported}"
+                       Visibility="{Binding IsPrivateNotSupported, Converter={StaticResource Drivio.BoolToVisibility}}"
+                       AutomationProperties.AutomationId="Settings_Browser_PrivateNotSupported" />
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text settings.browser.select}" />
+            <ComboBox Style="{StaticResource Drivio.Settings.Combo}"
+                      ItemsSource="{Binding Browsers}"
+                      SelectedValue="{Binding BrowserId}"
+                      AutomationProperties.AutomationId="Settings_Browser_Select"
+                      AutomationProperties.Name="{loc:Text settings.browser.select}" />
+            <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[browser.id]}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ============================================================ Language and appearance -->
+    <DataTemplate DataType="{x:Type settings:LanguageSection}">
+        <StackPanel Style="{StaticResource Drivio.Settings.Section}" settings:SectionScroll.Name="Language">
+            <ContentControl Style="{StaticResource Drivio.Settings.Heading}">
+                <TextBlock Text="{loc:Key {Binding TitleKey}}" TextWrapping="Wrap" />
+            </ContentControl>
+
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Margin="0,4,0,4" Text="{loc:Text settings.language.select}" />
+            <ComboBox Style="{StaticResource Drivio.Settings.Combo}"
+                      ItemsSource="{Binding Languages}"
+                      SelectedValue="{Binding Language}"
+                      AutomationProperties.AutomationId="Settings_Language_Select"
+                      AutomationProperties.Name="{loc:Text settings.language.select}" />
+            <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[language]}" />
+
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text ui.settings.language.custom.label}" />
+            <WrapPanel>
+                <Button Margin="0,0,8,4"
+                        Style="{StaticResource Drivio.Settings.Button}"
+                        Command="{Binding LoadLanguageFileCommand}"
+                        Content="{loc:Text settings.language.file.load}"
+                        AutomationProperties.AutomationId="Settings_Language_LoadFile" />
+                <Button Margin="0,0,8,4"
+                        Style="{StaticResource Drivio.Settings.Button}"
+                        Command="{Binding ReloadLanguageFileCommand}"
+                        Content="{loc:Text settings.language.file.reload}"
+                        AutomationProperties.AutomationId="Settings_Language_ReloadFile" />
+                <Button Margin="0,0,8,4"
+                        Style="{StaticResource Drivio.Settings.Button}"
+                        Command="{Binding RemoveLanguageFileCommand}"
+                        Content="{loc:Text settings.language.file.remove}"
+                        AutomationProperties.AutomationId="Settings_Language_RemoveFile" />
+            </WrapPanel>
+            <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Text="{Binding LanguageFileText}" AutomationProperties.AutomationId="Settings_Language_FileState" />
+            <TextBlock Style="{StaticResource Drivio.Settings.Hint}"
+                       Text="{Binding LanguageFileIgnoredText}"
+                       Visibility="{Binding LanguageFileIgnoredText, Converter={x:Static settings:TextVisibilityConverter.Instance}}" />
+            <Button Margin="0,4,0,0"
+                    Style="{StaticResource Drivio.LinkButton}"
+                    Command="{Binding ShowLanguageFileProblemsCommand}"
+                    Content="{loc:Text ui.settings.language.custom.problems}"
+                    Visibility="{Binding HasLanguageFileProblems, Converter={StaticResource Drivio.BoolToVisibility}}"
+                    AutomationProperties.AutomationId="Settings_Language_FileProblems" />
+            <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[languageFile]}" />
+
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text settings.appearance.font}" />
+            <WrapPanel>
+                <ComboBox Style="{StaticResource Drivio.Settings.Combo}"
+                          ItemsSource="{Binding Fonts}"
+                          SelectedValue="{Binding Font}"
+                          AutomationProperties.AutomationId="Settings_Language_Font"
+                          AutomationProperties.Name="{loc:Text settings.appearance.font}">
+                    <ComboBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ComboBox.ItemsPanel>
+                </ComboBox>
+                <Button Style="{StaticResource Drivio.Settings.Default}"
+                        Command="{Binding DefaultFontCommand}"
+                        Content="{loc:Text settings.restore.default}"
+                        AutomationProperties.AutomationId="Settings_Language_FontDefault" />
+            </WrapPanel>
+            <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[font]}" />
+
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text settings.appearance.theme}" />
+            <ComboBox Style="{StaticResource Drivio.Settings.Combo}"
+                      ItemsSource="{Binding Themes}"
+                      SelectedValue="{Binding Theme}"
+                      AutomationProperties.AutomationId="Settings_Language_Theme"
+                      AutomationProperties.Name="{loc:Text settings.appearance.theme}" />
+            <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[theme]}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ============================================================ Cache -->
+    <DataTemplate DataType="{x:Type settings:CacheSection}">
+        <StackPanel Style="{StaticResource Drivio.Settings.Section}" settings:SectionScroll.Name="Cache">
+            <ContentControl Style="{StaticResource Drivio.Settings.Heading}">
+                <TextBlock Text="{loc:Key {Binding TitleKey}}" TextWrapping="Wrap" />
+            </ContentControl>
+
+            <!-- Folder -->
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Margin="0,4,0,4" Text="{loc:Text settings.cache.folder}" />
+            <WrapPanel>
+                <TextBox Style="{StaticResource Drivio.Settings.Input}"
+                         IsReadOnly="True"
+                         Text="{Binding Folder, Mode=OneWay}"
+                         ToolTip="{Binding Folder}"
+                         AutomationProperties.AutomationId="Settings_Cache_Folder"
+                         AutomationProperties.Name="{loc:Text settings.cache.folder}" />
+                <Button Style="{StaticResource Drivio.Settings.Default}"
+                        Command="{Binding BrowseFolderCommand}"
+                        Content="{loc:Text settings.cache.folder.browse}"
+                        AutomationProperties.AutomationId="Settings_Cache_Browse" />
+                <Button Style="{StaticResource Drivio.Settings.Default}"
+                        Command="{Binding DefaultFolderCommand}"
+                        Content="{loc:Text settings.restore.default}"
+                        AutomationProperties.AutomationId="Settings_Cache_FolderDefault" />
+            </WrapPanel>
+            <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Text="{loc:Text settings.cache.folder.description}" />
+            <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[cache.folder]}" AutomationProperties.AutomationId="Settings_Cache_FolderError" />
+
+            <!-- Lifetimes: two related lists on one row, one Default at its end. -->
+            <Grid Margin="0,12,0,0" HorizontalAlignment="Left">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="176" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="176" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Column="0" Style="{StaticResource Drivio.FieldLabel}" VerticalAlignment="Bottom" Text="{loc:Text settings.cache.read.lifetime}" />
+                <TextBlock Grid.Column="2" Style="{StaticResource Drivio.FieldLabel}" VerticalAlignment="Bottom" Text="{loc:Text settings.cache.write.lifetime}" />
+                <ComboBox Grid.Row="1"
+                          Grid.Column="0"
+                          Width="176"
+                          Style="{StaticResource Drivio.Settings.Combo}"
+                          ItemsSource="{Binding ReadLifetimes}"
+                          SelectedValue="{Binding ReadLifetimeSeconds}"
+                          AutomationProperties.AutomationId="Settings_Cache_ReadLifetime"
+                          AutomationProperties.Name="{loc:Text settings.cache.read.lifetime}" />
+                <ComboBox Grid.Row="1"
+                          Grid.Column="2"
+                          Width="176"
+                          Style="{StaticResource Drivio.Settings.Combo}"
+                          ItemsSource="{Binding WriteLifetimes}"
+                          SelectedValue="{Binding WriteLifetimeSeconds}"
+                          AutomationProperties.AutomationId="Settings_Cache_WriteLifetime"
+                          AutomationProperties.Name="{loc:Text settings.cache.write.lifetime}" />
+                <Button Grid.Row="1"
+                        Grid.Column="3"
+                        Style="{StaticResource Drivio.Settings.Default}"
+                        Command="{Binding DefaultLifetimesCommand}"
+                        Content="{loc:Text settings.restore.default}"
+                        AutomationProperties.AutomationId="Settings_Cache_LifetimesDefault" />
+            </Grid>
+            <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[cache.readLifetimeSec]}" />
+            <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[cache.writeLifetimeSec]}" />
+
+            <!-- Size limit, encryption, retention -->
+            <CheckBox Margin="0,12,0,0"
+                      Style="{StaticResource Drivio.Settings.Check}"
+                      IsChecked="{Binding LimitSize}"
+                      Content="{loc:Text settings.cache.limit.size}"
+                      AutomationProperties.AutomationId="Settings_Cache_LimitSize" />
+            <StackPanel Margin="24,0,0,4" IsEnabled="{Binding LimitSize}">
+                <TextBlock Style="{StaticResource Drivio.Settings.Label}" Margin="0,4,0,4" Text="{loc:Text settings.cache.size.limit}" />
+                <TextBox Style="{StaticResource Drivio.Settings.Field}"
+                         Width="96"
+                         HorizontalAlignment="Left"
+                         Text="{Binding SizeLimitText, UpdateSourceTrigger=PropertyChanged, Delay=600}"
+                         drives:NumericInput.Mode="Integer"
+                         AutomationProperties.AutomationId="Settings_Cache_SizeLimit"
+                         AutomationProperties.Name="{loc:Text settings.cache.size.limit}" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[cache.sizeLimitGb]}" AutomationProperties.AutomationId="Settings_Cache_SizeLimitError" />
+            </StackPanel>
+            <CheckBox Style="{StaticResource Drivio.Settings.Check}"
+                      IsChecked="{Binding EncryptContent}"
+                      Content="{loc:Text settings.cache.encrypt}"
+                      Visibility="{Binding IsEncryptionAvailable, Converter={StaticResource Drivio.BoolToVisibility}}"
+                      AutomationProperties.AutomationId="Settings_Cache_Encrypt" />
+            <CheckBox Style="{StaticResource Drivio.Settings.Check}"
+                      IsChecked="{Binding RetainAcrossSessions}"
+                      Content="{loc:Text settings.cache.retain}"
+                      AutomationProperties.AutomationId="Settings_Cache_Retain" />
+
+            <!-- Usage: the total, then one line per drive; clear and open the folder. -->
+            <TextBlock Margin="0,12,0,0"
+                       MaxWidth="560"
+                       HorizontalAlignment="Left"
+                       Style="{StaticResource Drivio.Text.Body}"
+                       Text="{Binding UsageText}"
+                       Visibility="{Binding UsageText, Converter={x:Static settings:TextVisibilityConverter.Instance}}"
+                       AutomationProperties.AutomationId="Settings_Cache_Usage" />
+            <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding DriveUsage}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Margin="0,2,0,0" Text="{Binding Text}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel Margin="0,8,0,0">
+                <Button Style="{StaticResource Drivio.Settings.Button}"
+                        Command="{Binding ClearCacheCommand}"
+                        Content="{loc:Text settings.cache.clear}"
+                        AutomationProperties.AutomationId="Settings_Cache_Clear" />
+                <Button Style="{StaticResource Drivio.Settings.Button}"
+                        Command="{Binding OpenFolderCommand}"
+                        Content="{loc:Text ui.settings.cache.open.folder}"
+                        AutomationProperties.AutomationId="Settings_Cache_OpenFolder" />
+            </WrapPanel>
+
+            <!-- Delete what was not used for a number of days. -->
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text ui.settings.cache.older.days}" />
+            <StackPanel Orientation="Horizontal">
+                <TextBox Style="{StaticResource Drivio.Settings.Field}"
+                         Width="96"
+                         Text="{Binding AgeDaysText, UpdateSourceTrigger=PropertyChanged}"
+                         drives:NumericInput.Mode="Integer"
+                         AutomationProperties.AutomationId="Settings_Cache_OlderDays"
+                         AutomationProperties.Name="{loc:Text ui.settings.cache.older.days}" />
+                <Button Style="{StaticResource Drivio.Settings.Default}"
+                        Command="{Binding DeleteOlderCommand}"
+                        Content="{loc:Text ui.settings.cache.delete.older}"
+                        AutomationProperties.AutomationId="Settings_Cache_DeleteOlder" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding AgeDaysError}" AutomationProperties.AutomationId="Settings_Cache_OlderDaysError" />
+
+            <!-- The cached files of one drive. -->
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text ui.settings.cache.files}" />
+            <WrapPanel>
+                <ComboBox Style="{StaticResource Drivio.Settings.Combo}"
+                          ItemsSource="{Binding Drives}"
+                          SelectedValue="{Binding SelectedDriveId}"
+                          AutomationProperties.AutomationId="Settings_Cache_FilesDrive"
+                          AutomationProperties.Name="{loc:Text ui.settings.cache.files}" />
+                <Button Style="{StaticResource Drivio.Settings.Default}"
+                        Command="{Binding RefreshFilesCommand}"
+                        Content="{loc:Text ui.common.refresh}"
+                        AutomationProperties.AutomationId="Settings_Cache_FilesRefresh" />
+            </WrapPanel>
+            <ListBox MaxHeight="200"
+                     Margin="0,8,0,0"
+                     BorderBrush="{DynamicResource Drivio.Brushes.Line}"
+                     BorderThickness="1"
+                     Padding="2"
+                     Style="{StaticResource Drivio.PlainList}"
+                     ItemsSource="{Binding Files}"
+                     Visibility="{Binding Files.Count, Converter={x:Static settings:CountVisibilityConverter.Instance}}"
+                     AutomationProperties.AutomationId="Settings_Cache_Files"
+                     AutomationProperties.Name="{loc:Text ui.settings.cache.files}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid MinHeight="32" ToolTip="{Binding Path}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox MinHeight="0"
+                                      VerticalAlignment="Center"
+                                      IsChecked="{Binding IsSelected}"
+                                      IsEnabled="{Binding CanDelete}"
+                                      AutomationProperties.AutomationId="{Binding File.CacheKey, StringFormat=Settings_Cache_File_{0}}"
+                                      AutomationProperties.Name="{Binding Name}" />
+                            <StackPanel Grid.Column="1" Margin="4,2,0,2" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource Drivio.Text.Secondary}" Text="{Binding SizeText}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="12,2,4,2" VerticalAlignment="Center">
+                                <TextBlock HorizontalAlignment="Right" Style="{StaticResource Drivio.Text.Secondary}" Text="{Binding LastUsedText}" />
+                                <TextBlock HorizontalAlignment="Right" Style="{StaticResource Drivio.Text.Secondary}" Foreground="{DynamicResource Drivio.Brushes.Warning}" Text="{Binding StateText}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="{loc:Text ui.settings.cache.files.empty}" AutomationProperties.AutomationId="Settings_Cache_FilesEmpty">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource Drivio.Settings.Hint}">
+                        <Setter Property="Margin" Value="0,8,0,0" />
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Files.Count}" Value="0">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <Button Margin="0,8,0,0"
+                    Style="{StaticResource Drivio.Settings.Button}"
+                    Command="{Binding DeleteSelectedCommand}"
+                    Content="{loc:Text ui.settings.cache.delete.selected}"
+                    AutomationProperties.AutomationId="Settings_Cache_DeleteSelected" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ============================================================ Update -->
+    <DataTemplate DataType="{x:Type settings:UpdateSection}">
+        <StackPanel Style="{StaticResource Drivio.Settings.Section}" settings:SectionScroll.Name="Update">
+            <ContentControl Style="{StaticResource Drivio.Settings.Heading}">
+                <TextBlock Text="{loc:Key {Binding TitleKey}}" TextWrapping="Wrap" />
+            </ContentControl>
+            <DockPanel Margin="0,4,0,0" MaxWidth="560" HorizontalAlignment="Left">
+                <Button DockPanel.Dock="Left"
+                        Style="{StaticResource Drivio.Settings.Button}"
+                        Command="{Binding CheckCommand}"
+                        Content="{loc:Text settings.update.check}"
+                        AutomationProperties.AutomationId="Settings_Update_Check" />
+                <TextBlock Margin="4,0,0,0"
+                           VerticalAlignment="Center"
+                           Style="{StaticResource Drivio.Text.Body}"
+                           Text="{Binding ResultText}"
+                           AutomationProperties.AutomationId="Settings_Update_Result" />
+            </DockPanel>
+            <Button Margin="0,6,0,0"
+                    Style="{StaticResource Drivio.LinkButton}"
+                    Command="{Binding OpenDownloadPageCommand}"
+                    Content="{loc:Text settings.update.open.download.page}"
+                    Visibility="{Binding CanOpenDownloadPage, Converter={StaticResource Drivio.BoolToVisibility}}"
+                    AutomationProperties.AutomationId="Settings_Update_OpenDownloadPage" />
+            <Button Margin="0,6,0,0"
+                    Style="{StaticResource Drivio.LinkButton}"
+                    Command="{Binding SkipVersionCommand}"
+                    Content="{loc:Text ui.settings.update.skip.version}"
+                    Visibility="{Binding CanSkipVersion, Converter={StaticResource Drivio.BoolToVisibility}}"
+                    AutomationProperties.AutomationId="Settings_Update_SkipVersion" />
+            <TextBlock Style="{StaticResource Drivio.Settings.Hint}"
+                       Text="{Binding LastCheckedText}"
+                       Visibility="{Binding LastCheckedText, Converter={x:Static settings:TextVisibilityConverter.Instance}}" />
+
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text settings.update.feed.address}" />
+            <TextBox Style="{StaticResource Drivio.Settings.Input}"
+                     Text="{Binding FeedAddress, UpdateSourceTrigger=LostFocus}"
+                     AutomationProperties.AutomationId="Settings_Update_FeedAddress"
+                     AutomationProperties.Name="{loc:Text settings.update.feed.address}" />
+            <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[update.feedAddress]}" />
+
+            <CheckBox Margin="0,12,0,0"
+                      Style="{StaticResource Drivio.Settings.Check}"
+                      IsChecked="{Binding CheckAutomatically}"
+                      Content="{loc:Text settings.update.automatic}"
+                      AutomationProperties.AutomationId="Settings_Update_Automatic" />
+            <StackPanel Margin="24,0,0,4" IsEnabled="{Binding CheckAutomatically}">
+                <TextBlock Style="{StaticResource Drivio.Settings.Label}" Margin="0,4,0,4" Text="{loc:Text ui.settings.update.interval}" />
+                <ComboBox Width="176"
+                          Style="{StaticResource Drivio.Settings.Combo}"
+                          ItemsSource="{Binding Intervals}"
+                          SelectedValue="{Binding IntervalHours}"
+                          AutomationProperties.AutomationId="Settings_Update_Interval"
+                          AutomationProperties.Name="{loc:Text ui.settings.update.interval}" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[update.intervalHours]}" />
+            </StackPanel>
+            <CheckBox Style="{StaticResource Drivio.Settings.Check}"
+                      IsChecked="{Binding IncludePrereleases}"
+                      Content="{loc:Text settings.update.prereleases}"
+                      AutomationProperties.AutomationId="Settings_Update_Prereleases" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ============================================================ Proxy (applies with its own button) -->
+    <DataTemplate DataType="{x:Type settings:ProxySection}">
+        <StackPanel Style="{StaticResource Drivio.Settings.Section}" settings:SectionScroll.Name="Proxy">
+            <ContentControl Style="{StaticResource Drivio.Settings.Heading}">
+                <TextBlock Text="{loc:Key {Binding TitleKey}}" TextWrapping="Wrap" />
+            </ContentControl>
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Margin="0,4,0,4" Text="{loc:Text settings.proxy.kind}" />
+            <ComboBox Style="{StaticResource Drivio.Settings.Combo}"
+                      ItemsSource="{Binding Kinds}"
+                      SelectedValue="{Binding Kind}"
+                      AutomationProperties.AutomationId="Settings_Proxy_Kind"
+                      AutomationProperties.Name="{loc:Text settings.proxy.kind}" />
+            <StackPanel IsEnabled="{Binding IsServerEnabled}">
+                <!-- Server and port on one row. -->
+                <Grid Width="360" Margin="0,12,0,0" HorizontalAlignment="Left">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="88" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Column="0" VerticalAlignment="Bottom" Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text settings.proxy.host}" />
+                    <TextBlock Grid.Column="2" VerticalAlignment="Bottom" Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text settings.proxy.port}" />
+                    <TextBox Style="{StaticResource Drivio.Settings.Field}"
+                             Grid.Row="1"
+                             Grid.Column="0"
+                             Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="Settings_Proxy_Host"
+                             AutomationProperties.Name="{loc:Text settings.proxy.host}" />
+                    <TextBox Style="{StaticResource Drivio.Settings.Field}"
+                             Grid.Row="1"
+                             Grid.Column="2"
+                             Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}"
+                             drives:NumericInput.Mode="Integer"
+                             AutomationProperties.AutomationId="Settings_Proxy_Port"
+                             AutomationProperties.Name="{loc:Text settings.proxy.port}" />
+                </Grid>
+                <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[proxy.host]}" AutomationProperties.AutomationId="Settings_Proxy_HostError" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[proxy.port]}" AutomationProperties.AutomationId="Settings_Proxy_PortError" />
+
+                <!-- User name and password on one row. -->
+                <Grid Width="360" Margin="0,12,0,0" HorizontalAlignment="Left">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Column="0" VerticalAlignment="Bottom" Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text settings.proxy.username}" />
+                    <TextBlock Grid.Column="2" VerticalAlignment="Bottom" Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text settings.proxy.password}" />
+                    <TextBox Style="{StaticResource Drivio.Settings.Field}"
+                             Grid.Row="1"
+                             Grid.Column="0"
+                             mah:TextBoxHelper.ClearTextButton="True"
+                             Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="Settings_Proxy_User"
+                             AutomationProperties.Name="{loc:Text settings.proxy.username}" />
+                    <PasswordBox x:Name="ProxyPassword"
+                                 Grid.Row="1"
+                                 Grid.Column="2"
+                                 Style="{StaticResource Drivio.Settings.Password}"
+                                 lock:PinInput.Pin="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.AutomationId="Settings_Proxy_Password"
+                                 AutomationProperties.Name="{loc:Text settings.proxy.password}" />
+                </Grid>
+                <!-- A password is stored: say so, and offer to forget it at once. -->
+                <WrapPanel Margin="0,4,0,0" Visibility="{Binding HasStoredPassword, Converter={StaticResource Drivio.BoolToVisibility}}">
+                    <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource Drivio.Text.Secondary}" Text="{loc:Text ui.settings.applications.secret.stored}" />
+                    <Button Style="{StaticResource Drivio.LinkButton}"
+                            FontSize="12"
+                            Command="{Binding ClearPasswordCommand}"
+                            Content="{loc:Text ui.common.clear.text.tooltip}"
+                            AutomationProperties.AutomationId="Settings_Proxy_ClearPassword"
+                            AutomationProperties.Name="{loc:Text ui.common.clear.text.tooltip}" />
+                </WrapPanel>
+                <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[proxy.user]}" />
+
+                <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text settings.proxy.bypass}" />
+                <TextBox Style="{StaticResource Drivio.Settings.Input}"
+                         Text="{Binding BypassText, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.AutomationId="Settings_Proxy_Bypass"
+                         AutomationProperties.Name="{loc:Text settings.proxy.bypass}" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Text="{loc:Text settings.proxy.bypass.description}" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[proxy.bypass]}" AutomationProperties.AutomationId="Settings_Proxy_BypassError" />
+                <CheckBox Margin="0,8,0,0"
+                          Style="{StaticResource Drivio.Settings.Check}"
+                          IsChecked="{Binding BypassLocal}"
+                          Content="{loc:Text settings.proxy.bypass.local}"
+                          AutomationProperties.AutomationId="Settings_Proxy_BypassLocal" />
+            </StackPanel>
+            <WrapPanel Margin="0,12,0,0">
+                <Button Style="{StaticResource Drivio.Settings.Button}"
+                        Command="{Binding ApplyCommand}"
+                        Content="{loc:Text settings.proxy.apply}"
+                        AutomationProperties.AutomationId="Settings_Proxy_Apply" />
+                <Button Style="{StaticResource Drivio.Settings.Button}"
+                        Command="{Binding UseSystemProxyCommand}"
+                        Content="{loc:Text settings.proxy.use.system}"
+                        AutomationProperties.AutomationId="Settings_Proxy_UseSystem" />
+            </WrapPanel>
+            <TextBlock x:Name="Result"
+                       Style="{StaticResource Drivio.Settings.Hint}"
+                       Text="{Binding ResultText}"
+                       Visibility="{Binding ResultText, Converter={x:Static settings:TextVisibilityConverter.Instance}}"
+                       AutomationProperties.AutomationId="Settings_Proxy_Result" />
+        </StackPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsResultError}" Value="True">
+                <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource Drivio.Brushes.Danger}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding HasStoredPassword}" Value="True">
+                <Setter TargetName="ProxyPassword" Property="mah:TextBoxHelper.Watermark" Value="{loc:Text ui.settings.applications.secret.stored}" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- ============================================================ Application lock -->
+    <DataTemplate DataType="{x:Type settings:LockSection}">
+        <StackPanel Style="{StaticResource Drivio.Settings.Section}" settings:SectionScroll.Name="Lock">
+            <ContentControl Style="{StaticResource Drivio.Settings.Heading}">
+                <TextBlock Text="{loc:Key {Binding TitleKey}}" TextWrapping="Wrap" />
+            </ContentControl>
+            <WrapPanel>
+                <CheckBox Margin="0,0,16,0"
+                          Style="{StaticResource Drivio.Settings.Check}"
+                          IsChecked="{Binding IsEnabled}"
+                          IsEnabled="{Binding IsBusy, Converter={x:Static settings:NotConverter.Instance}}"
+                          Content="{loc:Text settings.lock.enabled}"
+                          AutomationProperties.AutomationId="Settings_Lock_Enabled" />
+                <Button Margin="0"
+                        Style="{StaticResource Drivio.Settings.Button}"
+                        Command="{Binding ChangePinCommand}"
+                        Content="{loc:Text settings.lock.change.pin}"
+                        AutomationProperties.AutomationId="Settings_Lock_ChangePin" />
+            </WrapPanel>
+            <!-- The options apply only while a PIN is set. -->
+            <StackPanel IsEnabled="{Binding IsEnabled}">
+                <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text settings.lock.idle.time}" />
+                <ComboBox Width="176"
+                          Style="{StaticResource Drivio.Settings.Combo}"
+                          ItemsSource="{Binding IdleTimes}"
+                          SelectedValue="{Binding IdleTimeSeconds}"
+                          AutomationProperties.AutomationId="Settings_Lock_IdleTime"
+                          AutomationProperties.Name="{loc:Text settings.lock.idle.time}" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[lock.idleTimeSec]}" />
+                <CheckBox Margin="0,8,0,0"
+                          Style="{StaticResource Drivio.Settings.Check}"
+                          IsChecked="{Binding DisconnectOnIdle}"
+                          Content="{loc:Text settings.lock.disconnect.on.idle}"
+                          AutomationProperties.AutomationId="Settings_Lock_DisconnectOnIdle" />
+                <CheckBox Style="{StaticResource Drivio.Settings.Check}"
+                          IsChecked="{Binding DisconnectOnManualLock}"
+                          Content="{loc:Text settings.lock.disconnect.on.manual.lock}"
+                          AutomationProperties.AutomationId="Settings_Lock_DisconnectOnManualLock" />
+                <CheckBox Style="{StaticResource Drivio.Settings.Check}"
+                          IsChecked="{Binding ConnectAfterUnlock}"
+                          Content="{loc:Text settings.lock.connect.after.unlock}"
+                          AutomationProperties.AutomationId="Settings_Lock_ConnectAfterUnlock" />
+                <CheckBox Style="{StaticResource Drivio.Settings.Check}"
+                          IsChecked="{Binding LockAtStart}"
+                          Content="{loc:Text settings.lock.at.start}"
+                          AutomationProperties.AutomationId="Settings_Lock_AtStart" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ============================================================ Quick copy, move and delete (only when the integration exists) -->
+    <DataTemplate DataType="{x:Type settings:QuickOperationsSection}">
+        <StackPanel Style="{StaticResource Drivio.Settings.Section}"
+                    settings:SectionScroll.Name="QuickOps"
+                    Visibility="{Binding IsAvailable, Converter={StaticResource Drivio.BoolToVisibility}}">
+            <ContentControl Style="{StaticResource Drivio.Settings.Heading}">
+                <TextBlock Text="{loc:Key {Binding TitleKey}}" TextWrapping="Wrap" />
+            </ContentControl>
+            <CheckBox Style="{StaticResource Drivio.Settings.Check}"
+                      IsChecked="{Binding Enabled}"
+                      Content="{loc:Text settings.quickops.enabled}"
+                      AutomationProperties.AutomationId="Settings_QuickOps_Enabled" />
+            <StackPanel IsEnabled="{Binding Enabled}">
+                <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text settings.quickops.parallelism}" />
+                <ComboBox Width="96"
+                          Style="{StaticResource Drivio.Settings.Combo}"
+                          ItemsSource="{Binding Parallelisms}"
+                          SelectedValue="{Binding Parallelism}"
+                          AutomationProperties.AutomationId="Settings_QuickOps_Parallelism"
+                          AutomationProperties.Name="{loc:Text settings.quickops.parallelism}" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text settings.quickops.default.action}" />
+                <ComboBox Style="{StaticResource Drivio.Settings.Combo}"
+                          ItemsSource="{Binding Actions}"
+                          SelectedValue="{Binding DefaultAction}"
+                          AutomationProperties.AutomationId="Settings_QuickOps_DefaultAction"
+                          AutomationProperties.Name="{loc:Text settings.quickops.default.action}" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text settings.quickops.conflict}" />
+                <ComboBox Style="{StaticResource Drivio.Settings.Combo}"
+                          ItemsSource="{Binding Conflicts}"
+                          SelectedValue="{Binding ConflictPolicy}"
+                          AutomationProperties.AutomationId="Settings_QuickOps_Conflict"
+                          AutomationProperties.Name="{loc:Text settings.quickops.conflict}" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ============================================================ Application registrations: one row per registration, lines between -->
+    <DataTemplate DataType="{x:Type settings:ApplicationsSection}">
+        <StackPanel Style="{StaticResource Drivio.Settings.Section}" settings:SectionScroll.Name="Applications">
+            <ContentControl Style="{StaticResource Drivio.Settings.Heading}">
+                <TextBlock Text="{loc:Key {Binding TitleKey}}" TextWrapping="Wrap" />
+            </ContentControl>
+            <TextBlock Margin="0,4,0,8" Style="{StaticResource Drivio.Settings.Hint}" Text="{loc:Text settings.applications.description}" />
+            <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border MinHeight="36"
+                                BorderBrush="{DynamicResource Drivio.Brushes.Line}"
+                                BorderThickness="0,0,0,1"
+                                SnapsToDevicePixels="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Style="{StaticResource Drivio.Text.Secondary}" Text="{loc:Key {Binding StateKey}}" />
+                                <Button Grid.Column="2"
+                                        Margin="0,4,8,4"
+                                        Style="{StaticResource Drivio.Settings.Button}"
+                                        Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}"
+                                        Content="{loc:Text settings.applications.edit}"
+                                        AutomationProperties.AutomationId="{Binding Key, StringFormat=Settings_Applications_{0}_Edit}" />
+                                <Button Grid.Column="3"
+                                        Margin="0,4,0,4"
+                                        Style="{StaticResource Drivio.Settings.Button}"
+                                        Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}"
+                                        IsEnabled="{Binding IsConfigured}"
+                                        Content="{loc:Text settings.applications.remove}"
+                                        AutomationProperties.AutomationId="{Binding Key, StringFormat=Settings_Applications_{0}_Remove}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ============================================================ Diagnostics -->
+    <DataTemplate DataType="{x:Type settings:DiagnosticsSection}">
+        <StackPanel Style="{StaticResource Drivio.Settings.Section}" settings:SectionScroll.Name="Diagnostics">
+            <ContentControl Style="{StaticResource Drivio.Settings.Heading}">
+                <TextBlock Text="{loc:Key {Binding TitleKey}}" TextWrapping="Wrap" />
+            </ContentControl>
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Margin="0,4,0,4" Text="{loc:Text settings.log.level}" />
+            <ComboBox Style="{StaticResource Drivio.Settings.Combo}"
+                      ItemsSource="{Binding Levels}"
+                      SelectedValue="{Binding Level}"
+                      AutomationProperties.AutomationId="Settings_Diagnostics_Level"
+                      AutomationProperties.Name="{loc:Text settings.log.level}" />
+            <CheckBox Margin="0,8,0,0"
+                      Style="{StaticResource Drivio.Settings.Check}"
+                      IsChecked="{Binding RedactSensitiveData}"
+                      Content="{loc:Text settings.log.redact}"
+                      AutomationProperties.AutomationId="Settings_Diagnostics_Redact" />
+            <Button Margin="0,8,0,0"
+                    Style="{StaticResource Drivio.Settings.Button}"
+                    Command="{Binding OpenLogFolderCommand}"
+                    Content="{loc:Text settings.log.open.folder}"
+                    ToolTip="{Binding LogFolder}"
+                    AutomationProperties.AutomationId="Settings_Diagnostics_OpenLogFolder" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ============================================================ About: plain text, the 32 DIP product icon -->
+    <DataTemplate DataType="{x:Type settings:AboutSection}">
+        <StackPanel Style="{StaticResource Drivio.Settings.Section}" Margin="0,0,0,8" settings:SectionScroll.Name="About">
+            <ContentControl Style="{StaticResource Drivio.Settings.Heading}">
+                <TextBlock Text="{loc:Key {Binding TitleKey}}" TextWrapping="Wrap" />
+            </ContentControl>
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image Width="32"
+                       Height="32"
+                       Margin="0,2,12,0"
+                       VerticalAlignment="Top"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       Source="{x:Static shell:MainWindow.MarkImage}" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Style="{StaticResource Drivio.Text.Heading}" Text="{Binding ProductName}" />
+                    <TextBlock Style="{StaticResource Drivio.Text.Body}" Text="{Binding VersionText}" AutomationProperties.AutomationId="Settings_About_Version" />
+                    <TextBlock Style="{StaticResource Drivio.Settings.Hint}"
+                               Margin="0,2,0,0"
+                               Text="{Binding EngineVersionText}"
+                               Visibility="{Binding EngineVersionText, Converter={x:Static settings:TextVisibilityConverter.Instance}}" />
+                    <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Margin="0,2,0,0" Text="{Binding DriverText}" AutomationProperties.AutomationId="Settings_About_Driver" />
+                    <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Margin="0,8,0,0" Text="{loc:Text ui.about.description}" />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Style="{StaticResource Drivio.Settings.Label}" Text="{loc:Text ui.about.data.folder}" />
+            <Grid MaxWidth="560" HorizontalAlignment="Left">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center"
+                           Style="{StaticResource Drivio.Text.Secondary}"
+                           TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis"
+                           Text="{Binding DataFolder}"
+                           ToolTip="{Binding DataFolder}" />
+                <Button Grid.Column="1"
+                        Style="{StaticResource Drivio.Settings.Default}"
+                        Command="{Binding OpenDataFolderCommand}"
+                        Content="{loc:Text ui.about.open.data.folder}"
+                        AutomationProperties.AutomationId="Settings_About_OpenDataFolder" />
+            </Grid>
+
+            <!-- Drivio's own licence entry, above the open-source components (GPLv3 section 5(d)). -->
+            <StackPanel Margin="0,20,0,0" AutomationProperties.AutomationId="Settings_About_Drivio">
+                <TextBlock FontWeight="SemiBold" Text="{Binding ProductEntryText}" AutomationProperties.AutomationId="Settings_About_Drivio_Title" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Margin="0,2,0,0" Text="{Binding CopyrightText}" AutomationProperties.AutomationId="Settings_About_Drivio_Copyright" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Margin="0,2,0,0" Text="{Binding LicenseText}" AutomationProperties.AutomationId="Settings_About_Drivio_License" />
+                <Button Margin="0,4,0,0"
+                        FontSize="12"
+                        Style="{StaticResource Drivio.LinkButton}"
+                        Command="{Binding OpenLicenseCommand}"
+                        Content="{loc:Text ui.about.license.open}"
+                        ToolTip="{Binding LicenseUri}"
+                        AutomationProperties.AutomationId="Settings_About_Drivio_OpenLicense"
+                        AutomationProperties.Name="{loc:Text ui.about.license.open}" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Text="{Binding WarrantyText}" AutomationProperties.AutomationId="Settings_About_Drivio_Warranty" />
+            </StackPanel>
+            <TextBlock Margin="0,20,0,4"
+                       FontWeight="SemiBold"
+                       Text="{loc:Text ui.about.components}"
+                       AutomationProperties.AutomationId="Settings_About_Components" />
+            <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Components}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,2,0,2">
+                            <Button FontSize="12"
+                                    Style="{StaticResource Drivio.LinkButton}"
+                                    Command="{Binding DataContext.OpenComponentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}"
+                                    Content="{Binding Text}"
+                                    ToolTip="{Binding ProjectUri}"
+                                    AutomationProperties.AutomationId="{Binding Name, StringFormat=Settings_About_Component_{0}}"
+                                    AutomationProperties.Name="{Binding FullText}" />
+                            <!-- The notice a component's licence asks to be shown word for word (WinFsp). -->
+                            <TextBlock Margin="12,2,0,2"
+                                       Style="{StaticResource Drivio.Settings.Hint}"
+                                       Text="{Binding Notice}"
+                                       Visibility="{Binding Notice, Converter={x:Static settings:TextVisibilityConverter.Instance}}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </DataTemplate>
+
+</ResourceDictionary>

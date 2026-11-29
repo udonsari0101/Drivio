@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The engine side of the file-manager integration: one shell pipe per mounted drive with the integration
+       on (the method table of Drivio.Ipc.ShellMethods served on top of the engine surface), the content of
+       the drives' marker files, and the hosting hook through which the background process and the in-process
+       engine start both. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Drivio.Shell</RootNamespace>
+    <!-- Function pointers: the registration exports of the native extension (ShellExtensionInstaller). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <ProjectReference Include="..\Drivio.Ipc\Drivio.Ipc.csproj" />
+    <ProjectReference Include="..\Drivio.Localization\Drivio.Localization.csproj" />
+    <!-- The hosting hook builds the engine with the integration (ShellIntegration.CreateEngineAsync). -->
+    <ProjectReference Include="..\Drivio.Engine\Drivio.Engine.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Referenced directly so that the logging source generator runs here. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+</Project>

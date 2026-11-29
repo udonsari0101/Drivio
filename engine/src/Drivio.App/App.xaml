@@ -1,0 +1,28 @@
+<Application x:Class="Drivio.App.App"
+             x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- The control styles of the UI kit and a dark base theme; the start-up code replaces the theme by
+                     one generated from the product's accent colour (light or dark, following the app theme). -->
+                <ResourceDictionary Source="pack://application:,,,/MahApps.Metro;component/Styles/Controls.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/MahApps.Metro;component/Styles/Fonts.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/MahApps.Metro;component/Styles/Themes/Dark.Teal.xaml" />
+                <!-- The product's tokens (docs/UI.md) and the shared styles built on them. -->
+                <ResourceDictionary Source="Themes/Palette.xaml" />
+                <ResourceDictionary Source="Themes/Shell.xaml" />
+                <!-- The views of the screen packages: one data template per view model. -->
+                <ResourceDictionary Source="Shell/ShellTemplates.xaml" />
+                <ResourceDictionary Source="Drives/DriveSharedTemplates.xaml" />
+                <ResourceDictionary Source="Drives/DriveListTemplates.xaml" />
+                <ResourceDictionary Source="Drives/DriveFormTemplates.xaml" />
+                <ResourceDictionary Source="Settings/SettingsTemplates.xaml" />
+                <ResourceDictionary Source="Tools/ToolsTemplates.xaml" />
+                <ResourceDictionary Source="Lock/LockTemplates.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

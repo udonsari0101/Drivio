@@ -1,0 +1,92 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The user interface: main window, notification-area icon, dialogs, sign-in windows. A thin client of
+       the engine, which it reaches through the control pipe or, for development, hosts in-process. -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Drivio.App</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <!-- Windows Forms is here for the notification-area icon only. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- An executable: nothing consumes its types, so its comments are not built into a documentation file. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- WFO0003 asks a Windows Forms application to declare its DPI awareness through the Windows Forms
+         start-up code instead of the manifest. This process is started by WPF, which reads the manifest
+         and never runs that start-up code; the manifest is the declaration that takes effect here. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- The Win32 declarations use source-generated marshalling (LibraryImport), whose generated code is unsafe. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The executable's icon (File Explorer, taskbar pins, the installer's shortcuts). -->
+    <ApplicationIcon>..\..\..\assets\icons\drivio.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The same file is the main window's and the notification area's icon (Shell/AppIcon.cs). -->
+    <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="Drivio.App.Assets.Drivio.ico" />
+    <EmbeddedResource Include="..\..\..\assets\icons\drivio.png" LogicalName="Drivio.App.Assets.Drivio.png" />
+    <Content Include="..\..\..\assets\icons\drivio-drive.ico" Link="drivio-drive.ico"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Offline help follows the interface language and is included in both build and publish outputs. -->
+    <Content Include="help\**\*.html;help\*.css" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Program.Main is the entry point: it reads the command line before any window exists. App.xaml is
+         therefore compiled as a page - its resources stay in XAML, but no second Main is generated. -->
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Windows Forms and WPF name many types alike (Application, Button, MessageBox, ...). Code that
+         needs a Windows Forms type names its namespace. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <ProjectReference Include="..\Drivio.Ipc\Drivio.Ipc.csproj" />
+    <ProjectReference Include="..\Drivio.Localization\Drivio.Localization.csproj" />
+    <!-- For the in-process engine of development runs. The window code talks to the engine surface only. -->
+    <ProjectReference Include="..\Drivio.Engine\Drivio.Engine.csproj" />
+    <!-- The in-process engine is built through the hosting hook of the Explorer integration, as the background
+         process builds it (ShellIntegration.CreateEngineAsync). -->
+    <ProjectReference Include="..\Drivio.Shell\Drivio.Shell.csproj" />
+    <!-- SVC-005 only: the drive form loads its remote lists and browses folders with the draft's own
+         credentials while the engine cannot be reached (IOfflineDraftQueries). Nothing else of the window
+         touches a provider. -->
+    <ProjectReference Include="..\Drivio.Providers.All\Drivio.Providers.All.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.WebDav\Drivio.Providers.WebDav.csproj" />
+  </ItemGroup>
+
+  <!--
+    The development-only fake engine (DRIVIO_FAKE_ENGINE=1). The application never uses a type of the test
+    kit at compile time: it loads the kit by reflection when the assembly lies next to the executable. The
+    reference exists only so that a Debug build puts the assembly there; a Release build has no reference,
+    no copy, and therefore no fake engine.
+  -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <ProjectReference Include="..\Drivio.Testing\Drivio.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="MahApps.Metro" />
+    <PackageReference Include="MahApps.Metro.IconPacks.Material" />
+    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" />
+    <!-- For the embedded sign-in window only. -->
+    <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="Serilog.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+
+</Project>

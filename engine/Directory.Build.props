@@ -1,0 +1,80 @@
+<Project>
+
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <Deterministic>true</Deterministic>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SatelliteResourceLanguages>en;ko</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Product>Drivio</Product>
+    <Company>udonsari0101</Company>
+    <Authors>udonsari0101</Authors>
+    <Copyright>Copyright (c) udonsari0101</Copyright>
+  </PropertyGroup>
+
+  <!--
+    Build output. Nothing is written into the project folders: everything goes below one artifacts folder
+    (artifacts/bin/<project>/<configuration>/, artifacts/obj/<project>/). The artifacts-path option of
+    dotnet build and dotnet test names another folder; parallel builds each use their own (see README.md).
+  -->
+  <PropertyGroup>
+    <ArtifactsPath Condition="'$(ArtifactsPath)' == ''">$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+  </PropertyGroup>
+
+  <!--
+    WPF compiles XAML through a temporary copy of the project, named <project>_<random>_wpftmp. The copy
+    uses the artifacts folders of the project itself; under its own name every build would leave one more
+    empty folder behind.
+  -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('_wpftmp'))">
+    <ArtifactsProjectName>$([System.Text.RegularExpressions.Regex]::Replace('$(MSBuildProjectName)', '_[^_]+_wpftmp$', ''))</ArtifactsProjectName>
+  </PropertyGroup>
+
+  <!--
+    Project kinds, by name. A test project is named <something>.Tests, or Drivio.E2E; every other project
+    is product code (the test kit Drivio.Testing included: it is a library that test projects reference).
+  -->
+  <PropertyGroup>
+    <DrivioIsTestProject>false</DrivioIsTestProject>
+    <DrivioIsTestProject Condition="$(MSBuildProjectName.EndsWith('.Tests')) Or '$(MSBuildProjectName)' == 'Drivio.E2E'">true</DrivioIsTestProject>
+  </PropertyGroup>
+
+  <!--
+    Product code: the public surface is documented. The documentation file is what makes the compiler check
+    the comments (a missing comment on a public member and a broken reference are warnings). The two
+    executables switch it off in their project files - nothing consumes their types.
+    Internals are open to the project's own test project, <project>.Tests.
+  -->
+  <PropertyGroup Condition="'$(DrivioIsTestProject)' != 'true'">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(DrivioIsTestProject)' != 'true'">
+    <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
+  </ItemGroup>
+
+  <!--
+    Test projects: xUnit with the Visual Studio runner and the coverage collector, without a line in the
+    project file. `using Xunit;` is implicit.
+  -->
+  <PropertyGroup Condition="'$(DrivioIsTestProject)' == 'true'">
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(DrivioIsTestProject)' == 'true'">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="coverlet.collector" PrivateAssets="all" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The texts of the product: built-in languages for every string key of the contracts and of the user
+       interface, the run-time look-up with fallback, and the reader of custom language files. No
+       dependency on any user-interface framework. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Drivio.Localization</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+  </ItemGroup>
+
+  <!--
+    Where the texts live: one JSON file per language under Resources, named by its culture (en.json,
+    ko.json), embedded in this assembly. JSON files were chosen over resx with satellite assemblies because
+
+    - a built-in language and a user-supplied language file then have one format and one reader
+      (docs/custom-language-files.md): a translation that starts as a custom file becomes a built-in
+      language by copying it here unchanged;
+    - one key and its text are one line, sorted by key, so a change is a one-line diff and two languages
+      can be compared side by side with ordinary tools;
+    - adding a language is one new file: the pattern below embeds it, BuiltInLanguages finds it by its
+      resource name, and its display name comes from the file itself. With satellite assemblies the list
+      of resource languages of the solution would have to change as well.
+
+    WithCulture=false keeps a file such as ko.json in the main assembly; without it the build would move it
+    into a satellite assembly because its name looks like a culture.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\*.json" WithCulture="false" LogicalName="Drivio.Localization.Resources.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

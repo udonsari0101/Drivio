@@ -1,0 +1,476 @@
+using Microsoft.Win32.SafeHandles;
+using Drivio.Core.FileSystem;
+using Drivio.Vfs.Common;
+
+namespace Drivio.Vfs.Content;
+
+/// <summary>
+/// The local, authoritative copy of a file that has changes the storage does not have yet (in
+/// <c>staging\</c>), or of a file kept only locally (in <c>local\</c>).
+/// </summary>
+/// <remarks>
+/// <para>The file is sparse. Bytes below <see cref="BaseLimit"/> that are not in <see cref="Valid"/> still come
+/// from the remote version the changes are based on; bytes at or above <see cref="BaseLimit"/> that are not
+/// in <see cref="Valid"/> are zeros (the file was truncated or extended there). Before an upload the missing
+/// base ranges are copied in (<see cref="IsMaterialized"/>), because a storage takes whole files.</para>
+/// <para><b>Change tracking.</b> For a file based on a remote version, the content also records which ranges
+/// differ from what the storage holds (<see cref="BeginSend"/>): the bytes programs wrote, the zeros a growth
+/// added, and the lowest length the file had. A save that touched a few ranges of a large file can then change
+/// the remote file in place instead of sending it whole. The tracking starts with the record
+/// (<see cref="StartChangeTracking"/>), is reset by every successful upload and stops for good when it becomes
+/// too fine-grained to be worth it.</para>
+/// <para>Thread-safe: <see cref="Gate"/> guards the bookkeeping; content I/O is positional and may overlap.</para>
+/// </remarks>
+internal sealed class StagedContent : IDisposable
+{
+    /// <summary>Beyond this many separate changed ranges the tracking stops and the next upload sends the whole file.</summary>
+    internal const int MaxTrackedRanges = 4096;
+
+    private readonly FileStream _stream;
+    private readonly SemaphoreSlim _ioGate = new(1, 1);
+    private bool _disposed;
+
+    // Changes since the remote version the next upload is based on; null when not tracked (guarded by Gate).
+    private RangeSet? _changed;
+    private long _lowWater;
+
+    // The changes a running upload attempt took over; given back when it fails (guarded by Gate).
+    private RangeSet? _sending;
+    private long _sendingLowWater;
+
+    private StagedContent(string path, FileStream stream)
+    {
+        DataPath = path;
+        _stream = stream;
+    }
+
+    public Lock Gate { get; } = new();
+
+    public string DataPath { get; }
+
+    /// <summary>The logical length.</summary>
+    public long Size { get; private set; }
+
+    /// <summary>Bytes below this offset that are not valid locally are read from the base version.</summary>
+    public long BaseLimit { get; private set; }
+
+    /// <summary>Ranges whose bytes in the local file are authoritative.</summary>
+    public RangeSet Valid { get; private set; } = new();
+
+    /// <summary>Incremented by every change; an upload that saw an older value must be repeated.</summary>
+    public long Generation { get; private set; }
+
+    /// <summary>True when the whole content is local (nothing has to come from the base version).</summary>
+    public bool IsMaterialized
+    {
+        get
+        {
+            lock (Gate)
+                return Valid.Contains(0, Math.Min(BaseLimit, Size));
+        }
+    }
+
+    public SafeFileHandle Handle => _stream.SafeFileHandle;
+
+    /// <summary>Creates or opens a staging file.</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="size">The logical length.</param>
+    /// <param name="baseLimit">See <see cref="BaseLimit"/>.</param>
+    /// <param name="valid">Ranges already valid; <see langword="null"/> for none.</param>
+    /// <param name="truncateFile">True to empty an existing file.</param>
+    /// <param name="changed">The tracked changes of an earlier run (<see cref="ChangeSnapshot"/>); <see langword="null"/> when not tracked.</param>
+    /// <param name="lowWater">The lowest length since the remote version the changes are based on; with <paramref name="changed"/>.</param>
+    public static StagedContent Open(string path, long size, long baseLimit, RangeSet? valid, bool truncateFile, RangeSet? changed = null, long? lowWater = null)
+    {
+        bool existed = File.Exists(path);
+        var stream = new FileStream(path, new FileStreamOptions
+        {
+            Mode = truncateFile ? FileMode.Create : FileMode.OpenOrCreate,
+            Access = FileAccess.ReadWrite,
+            Share = FileShare.ReadWrite | FileShare.Delete,
+            Options = FileOptions.Asynchronous | FileOptions.RandomAccess,
+            BufferSize = 0,
+        });
+        if (!existed || truncateFile)
+            NativeMethods.TrySetSparse(stream.SafeFileHandle);
+
+        var staged = new StagedContent(path, stream)
+        {
+            Size = size,
+            BaseLimit = Math.Min(baseLimit, size),
+            Valid = valid ?? new RangeSet(),
+        };
+        staged.Valid.Truncate(size);
+        if (changed is not null)
+        {
+            changed.Truncate(size);
+            staged._changed = changed;
+            staged._lowWater = Math.Clamp(lowWater ?? size, 0, size);
+        }
+
+        if (stream.Length != size)
+            stream.SetLength(size);
+        return staged;
+    }
+
+    /// <summary>Starts tracking changes against the remote version the content is based on.</summary>
+    /// <param name="lowWater">How much of that version the content still holds: its current length, or zero when the file was emptied.</param>
+    public void StartChangeTracking(long lowWater)
+    {
+        lock (Gate)
+        {
+            _changed = new RangeSet();
+            _lowWater = Math.Clamp(lowWater, 0, Size);
+            _sending = null;
+        }
+    }
+
+    /// <summary>
+    /// Starts an upload attempt: hands over the changes made since the last successful upload together with the
+    /// current length, and starts recording anew. <see cref="EndSend"/> ends the attempt.
+    /// </summary>
+    /// <returns>The changes the attempt has to send.</returns>
+    public ChangePlan BeginSend()
+    {
+        lock (Gate)
+        {
+            if (_changed is null)
+            {
+                _sending = null;
+                return new ChangePlan(Size, null, 0);
+            }
+
+            RangeSet taken = _changed;
+            long low = _lowWater;
+            if (_sending is not null)
+            {
+                // An attempt that never ended: its changes are not lost.
+                foreach ((long start, long end) in _sending.Ranges)
+                    taken.Add(start, end);
+                low = Math.Min(low, _sendingLowWater);
+            }
+
+            taken.Truncate(Size);
+            low = Math.Min(low, Size);
+            _sending = taken;
+            _sendingLowWater = low;
+            _changed = new RangeSet();
+            _lowWater = Size;
+            return new ChangePlan(Size, [.. taken.Ranges], low);
+        }
+    }
+
+    /// <summary>Ends an upload attempt: after a success the handed-over changes are on the storage; after a failure they are tracked again.</summary>
+    /// <param name="sent">True when the storage now holds the content the attempt sent.</param>
+    public void EndSend(bool sent)
+    {
+        lock (Gate)
+        {
+            RangeSet? taken = _sending;
+            _sending = null;
+            if (sent || taken is null || _changed is null)
+                return;
+            foreach ((long start, long end) in taken.Ranges)
+                _changed.Add(start, end);
+            _changed.Truncate(Size);
+            _lowWater = Math.Min(_lowWater, _sendingLowWater);
+            if (_changed.Count > MaxTrackedRanges)
+                _changed = null;
+        }
+    }
+
+    /// <summary>The tracked changes for the journal, those of a running attempt included; <see langword="null"/> ranges when not tracked.</summary>
+    public (List<long[]>? Changed, long LowWater) ChangeSnapshot()
+    {
+        lock (Gate)
+        {
+            if (_changed is null)
+                return (null, 0);
+            if (_sending is null)
+                return (_changed.ToPairs(), _lowWater);
+            RangeSet union = _changed.Clone();
+            foreach ((long start, long end) in _sending.Ranges)
+                union.Add(start, end);
+            union.Truncate(Size);
+            return (union.ToPairs(), Math.Min(_lowWater, _sendingLowWater));
+        }
+    }
+
+    /// <summary>Records a changed range (the caller holds <see cref="Gate"/>).</summary>
+    private void MarkChangedLocked(long start, long end)
+    {
+        if (_changed is null || end <= start)
+            return;
+        _changed.Add(start, end);
+        if (_changed.Count > MaxTrackedRanges)
+            _changed = null;
+    }
+
+    /// <summary>Writes data at an offset; the file grows when the write ends beyond its end.</summary>
+    public async ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, bool writeThrough, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        long end = offset + data.Length;
+
+        // Writes and base fills of the same file are serialised, so that a fill never lays old base content
+        // over bytes a program has just written.
+        await _ioGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            lock (Gate)
+            {
+                if (end > Size)
+                {
+                    // Bytes between the old end and the write are zeros, not base content.
+                    if (offset > Size)
+                    {
+                        Valid.Add(Size, offset);
+                        MarkChangedLocked(Size, offset);
+                    }
+
+                    Size = end;
+                    _stream.SetLength(end);
+                }
+
+                Generation++;
+            }
+
+            await RandomAccess.WriteAsync(_stream.SafeFileHandle, data, offset, cancellationToken).ConfigureAwait(false);
+            lock (Gate)
+            {
+                Valid.Add(offset, end);
+                MarkChangedLocked(offset, end);
+                Generation++;
+            }
+        }
+        finally
+        {
+            _ioGate.Release();
+        }
+
+        if (writeThrough)
+            _stream.Flush(flushToDisk: true);
+    }
+
+    /// <summary>Writes base content fetched for a gap; never overwrites bytes that became valid meanwhile.</summary>
+    public async ValueTask FillAsync(ReadOnlyMemory<byte> data, long offset, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        long end = offset + data.Length;
+        await _ioGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            List<(long Start, long End)> gaps;
+            lock (Gate)
+                gaps = Valid.GetMissing(offset, Math.Min(end, Math.Min(BaseLimit, Size)));
+
+            foreach ((long start, long stop) in gaps)
+            {
+                await RandomAccess.WriteAsync(_stream.SafeFileHandle, data.Slice((int)(start - offset), (int)(stop - start)), start, cancellationToken).ConfigureAwait(false);
+                lock (Gate)
+                    Valid.Add(start, stop);
+            }
+        }
+        finally
+        {
+            _ioGate.Release();
+        }
+    }
+
+    /// <summary>Sets the logical length (truncate or extend with zeros).</summary>
+    public void SetLength(long length)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        // Waits only for a local write or fill of this file in progress (never for the network).
+        _ioGate.Wait();
+        try
+        {
+            SetLengthCore(length);
+        }
+        finally
+        {
+            _ioGate.Release();
+        }
+    }
+
+    private void SetLengthCore(long length)
+    {
+        lock (Gate)
+        {
+            if (length < Size)
+            {
+                Valid.Truncate(length);
+                BaseLimit = Math.Min(BaseLimit, length);
+                _changed?.Truncate(length);
+                _lowWater = Math.Min(_lowWater, length);
+                _sendingLowWater = Math.Min(_sendingLowWater, length);
+            }
+            else if (length > Size)
+            {
+                Valid.Add(Size, length);
+                MarkChangedLocked(Size, length);
+            }
+
+            Size = length;
+            _stream.SetLength(length);
+            Generation++;
+        }
+    }
+
+    /// <summary>The ranges of <c>[offset, offset + count)</c> that must come from the base version.</summary>
+    public List<(long Start, long End)> GetBaseGaps(long offset, long count)
+    {
+        lock (Gate)
+        {
+            long end = Math.Min(offset + count, Math.Min(BaseLimit, Size));
+            return offset >= end ? [] : Valid.GetMissing(offset, end);
+        }
+    }
+
+    /// <summary>Reads local bytes; ranges that are neither valid nor base read as zeros (sparse).</summary>
+    public async ValueTask<int> ReadLocalAsync(Memory<byte> buffer, long offset, CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        long size;
+        lock (Gate)
+            size = Size;
+        if (offset >= size)
+            return 0;
+
+        int count = (int)Math.Min(buffer.Length, size - offset);
+        int total = 0;
+        while (total < count)
+        {
+            int read = await RandomAccess.ReadAsync(_stream.SafeFileHandle, buffer.Slice(total, count - total), offset + total, cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                buffer.Span.Slice(total, count - total).Clear();
+                break;
+            }
+
+            total += read;
+        }
+
+        return count;
+    }
+
+    public void Flush() => _stream.Flush(flushToDisk: true);
+
+    public (long Size, long BaseLimit, List<long[]> Valid, long Generation) Snapshot()
+    {
+        lock (Gate)
+            return (Size, BaseLimit, Valid.ToPairs(), Generation);
+    }
+
+    /// <summary>A read-only stream over <c>[offset, offset + length)</c> of the local file, for uploads.</summary>
+    public Stream OpenWindow(long offset, long length) => new WindowStream(_stream.SafeFileHandle, offset, length);
+
+    public void Dispose()
+    {
+        lock (Gate)
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+        }
+
+        _stream.Dispose();
+    }
+
+    /// <summary>Closes the file and deletes it.</summary>
+    public void Delete()
+    {
+        Dispose();
+        AtomicFile.TryDelete(DataPath);
+    }
+
+    /// <summary>A forward-only read window over a file, read with positional I/O.</summary>
+    private sealed class WindowStream(SafeFileHandle handle, long start, long length) : Stream
+    {
+        private long _position;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => true;
+
+        public override bool CanWrite => false;
+
+        public override long Length => length;
+
+        public override long Position
+        {
+            get => _position;
+            set => _position = Math.Clamp(value, 0, length);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            int count = (int)Math.Min(buffer.Length, length - _position);
+            if (count <= 0)
+                return 0;
+            int read = RandomAccess.Read(handle, buffer[..count], start + _position);
+            if (read == 0)
+            {
+                buffer[..count].Clear();
+                read = count;
+            }
+
+            _position += read;
+            return read;
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            int count = (int)Math.Min(buffer.Length, length - _position);
+            if (count <= 0)
+                return 0;
+            int read = await RandomAccess.ReadAsync(handle, buffer[..count], start + _position, cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                buffer.Span[..count].Clear();
+                read = count;
+            }
+
+            _position += read;
+            return read;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            Position = origin switch
+            {
+                SeekOrigin.Begin => offset,
+                SeekOrigin.Current => _position + offset,
+                _ => length + offset,
+            };
+            return _position;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+}
+
+/// <summary>What an upload attempt has to send of a staged file (<see cref="StagedContent.BeginSend"/>).</summary>
+/// <param name="Size">The file's length when the attempt started.</param>
+/// <param name="Changed">
+/// The ranges that differ from the remote version the changes are based on, ascending and within
+/// <paramref name="Size"/>; <see langword="null"/> when changes are not tracked (only a whole-file upload is possible).
+/// </param>
+/// <param name="LowWater">The lowest length the file had since that version; the remote bytes from there on are not kept.</param>
+internal sealed record ChangePlan(long Size, IReadOnlyList<(long Start, long End)>? Changed, long LowWater)
+{
+    /// <summary>The number of bytes in <see cref="Changed"/>.</summary>
+    public long ChangedBytes => Changed?.Sum(static range => range.End - range.Start) ?? 0;
+}

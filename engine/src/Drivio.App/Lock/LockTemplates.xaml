@@ -1,0 +1,92 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+                    xmlns:lock="clr-namespace:Drivio.App.Lock"
+                    xmlns:shell="clr-namespace:Drivio.App.Shell"
+                    xmlns:loc="clr-namespace:Drivio.App.Localization">
+
+    <!--
+        The lock screen (docs/UI.md, "Lock and engine states"): shown in place of the main window's content (and of
+        any page) while the application is locked; the tab strip stays, disabled. A plain centred column, the same
+        composition as the cross-platform shell: "Drivio is locked", the Windows user, why it is locked, then the
+        "PIN" label above the PIN box (digits only; the PIN is tried as it is typed and on Enter) with Unlock (the
+        screen's filled button) beside it, a thin busy bar while the engine checks a PIN, and the message line with
+        the countdown of a waiting time. No clock, no date, no large icons.
+    -->
+
+    <DataTemplate DataType="{x:Type lock:LockScreenViewModel}">
+        <Grid AutomationProperties.AutomationId="Lock_Screen">
+            <StackPanel MaxWidth="420" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           Style="{StaticResource Drivio.Text.Name}"
+                           Text="{loc:Text ui.lock.title}"
+                           AutomationProperties.AutomationId="Lock_Title"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Margin="0,6,0,0"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           Style="{StaticResource Drivio.Text.Body}"
+                           Text="{Binding UserName}"
+                           AutomationProperties.AutomationId="Lock_User" />
+                <TextBlock Margin="0,6,0,0"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           Style="{StaticResource Drivio.Text.Secondary}"
+                           FontSize="13"
+                           Text="{Binding ReasonText}"
+                           Visibility="{Binding ReasonText, Converter={x:Static shell:NonEmptyVisibilityConverter.Instance}}"
+                           AutomationProperties.AutomationId="Lock_Reason" />
+                <StackPanel Margin="0,20,0,0" HorizontalAlignment="Center">
+                    <TextBlock Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text ui.lock.pin.label}" />
+                    <StackPanel Orientation="Horizontal">
+                        <PasswordBox x:Name="PinBox"
+                                     Width="200"
+                                     MaxLength="12"
+                                     lock:PinInput.Pin="{Binding Pin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     lock:PinInput.IsDigitsOnly="True"
+                                     lock:PinInput.FocusWhenVisible="True"
+                                     IsEnabled="{Binding IsPinEnabled}"
+                                     AutomationProperties.AutomationId="Lock_Pin"
+                                     AutomationProperties.Name="{loc:Text ui.lock.pin.label}">
+                            <PasswordBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding UnlockCommand}" />
+                            </PasswordBox.InputBindings>
+                        </PasswordBox>
+                        <Button Margin="8,0,0,0"
+                                Style="{StaticResource Drivio.PrimaryButton}"
+                                Command="{Binding UnlockCommand}"
+                                Content="{loc:Text lock.command.unlock}"
+                                AutomationProperties.AutomationId="Lock_Unlock" />
+                    </StackPanel>
+                    <ProgressBar Margin="0,4,0,0"
+                                 Style="{StaticResource Drivio.ProgressBar}"
+                                 Height="2"
+                                 MinHeight="2"
+                                 Background="Transparent"
+                                 IsIndeterminate="{Binding IsChecking}"
+                                 Visibility="{Binding IsChecking, Converter={StaticResource Drivio.BoolToVisibility}}"
+                                 AutomationProperties.AutomationId="Lock_Progress"
+                                 AutomationProperties.Name="{loc:Text ui.a11y.busy}" />
+                </StackPanel>
+                <TextBlock x:Name="MessageText"
+                           Margin="0,10,0,0"
+                           MinHeight="36"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           Style="{StaticResource Drivio.Text.Secondary}"
+                           FontSize="13"
+                           Text="{Binding Message}"
+                           shell:LiveRegion.Mode="Polite"
+                           AutomationProperties.AutomationId="Lock_Message" />
+            </StackPanel>
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsMessageWarning}" Value="True">
+                <Setter TargetName="MessageText" Property="Foreground" Value="{DynamicResource Drivio.Brushes.Warning}" />
+                <Setter TargetName="MessageText" Property="shell:LiveRegion.Mode" Value="Assertive" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+</ResourceDictionary>

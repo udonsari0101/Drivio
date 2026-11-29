@@ -1,0 +1,56 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:shell="clr-namespace:Drivio.App.Shell"
+                    xmlns:loc="clr-namespace:Drivio.App.Localization">
+
+    <!--
+        The drive list's part of the Drives command bar (the trailing side: status filter and search box). The
+        window shows it in the 44 DIP command bar next to Add drive, with the drive list's view model as its data
+        context, while drives exist. The drives package overrides this key in Drives/DriveListTemplates.xaml, which
+        is merged after this dictionary; until it does, the part is empty.
+    -->
+    <DataTemplate x:Key="Drivio.DriveList.CommandBar" />
+
+    <!--
+        The saving screen: pending uploads are sent before a disconnect or the exit. A centred column: the heading,
+        why, the note, a thin progress bar with what is done and what is left, the current file, and the choices.
+    -->
+    <DataTemplate DataType="{x:Type shell:SavingViewModel}">
+        <StackPanel Width="420"
+                    Margin="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="Saving_Panel">
+            <TextBlock HorizontalAlignment="Center" TextAlignment="Center" Style="{StaticResource Drivio.Text.Name}" Text="{loc:Text saving.title}" />
+            <TextBlock Margin="0,6,0,0"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       Style="{StaticResource Drivio.Text.Body}"
+                       Text="{Binding ReasonText}"
+                       AutomationProperties.AutomationId="Saving_Reason" />
+            <TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" TextAlignment="Center" Style="{StaticResource Drivio.Text.Secondary}" Text="{Binding NoteText}" />
+            <ProgressBar Margin="0,20,0,0"
+                         Style="{StaticResource Drivio.ProgressBar}"
+                         Minimum="0"
+                         Maximum="100"
+                         Value="{Binding Percent, Mode=OneWay}"
+                         IsIndeterminate="{Binding IsIndeterminate}"
+                         AutomationProperties.AutomationId="Saving_Progress" />
+            <DockPanel Margin="0,6,0,0">
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Drivio.Text.Secondary}" Text="{Binding TotalText}" AutomationProperties.AutomationId="Saving_Total" />
+                <TextBlock Style="{StaticResource Drivio.Text.Secondary}" Text="{Binding DoneText}" AutomationProperties.AutomationId="Saving_Done" />
+            </DockPanel>
+            <TextBlock Margin="0,2,0,0"
+                       TextWrapping="NoWrap"
+                       TextTrimming="CharacterEllipsis"
+                       Style="{StaticResource Drivio.Text.Secondary}"
+                       Text="{Binding CurrentFileText}"
+                       AutomationProperties.AutomationId="Saving_CurrentFile" />
+            <StackPanel Margin="0,20,0,0" HorizontalAlignment="Center" Orientation="Horizontal">
+                <Button Style="{StaticResource Drivio.PrimaryButton}" Command="{Binding LeaveForLaterCommand}" Content="{loc:Text saving.action.leave.for.later}" AutomationProperties.AutomationId="Saving_LeaveForLater" />
+                <Button Margin="8,0,0,0" Style="{StaticResource Drivio.Button}" Command="{Binding CancelCommand}" Content="{loc:Text saving.action.cancel}" AutomationProperties.AutomationId="Saving_Cancel" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
+</ResourceDictionary>

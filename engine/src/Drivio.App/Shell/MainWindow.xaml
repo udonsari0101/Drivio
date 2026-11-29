@@ -1,0 +1,441 @@
+<mah:MetroWindow x:Class="Drivio.App.Shell.MainWindow"
+                 x:ClassModifier="internal"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                 xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
+                 xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+                 xmlns:shell="clr-namespace:Drivio.App.Shell"
+                 xmlns:loc="clr-namespace:Drivio.App.Localization"
+                 mc:Ignorable="d"
+                 d:DataContext="{d:DesignInstance Type=shell:MainWindowViewModel}"
+                 Title="{Binding Title}"
+                 Width="1040"
+                 Height="680"
+                 MinWidth="640"
+                 MinHeight="480"
+                 ResizeMode="CanResize"
+                 ShowMinButton="True"
+                 ShowMaxRestoreButton="True"
+                 ShowCloseButton="True"
+                 ShowIconOnTitleBar="True"
+                 ShowSystemMenu="True"
+                 ShowSystemMenuOnRightClick="True"
+                 TitleBarHeight="32"
+                 TitleCharacterCasing="Normal"
+                 WindowStartupLocation="Manual"
+                 BorderThickness="1"
+                 BorderBrush="{DynamicResource Drivio.Brushes.ControlBorder}"
+                 NonActiveBorderBrush="{DynamicResource Drivio.Brushes.Line}"
+                 WindowTitleBrush="{DynamicResource Drivio.Brushes.Chrome}"
+                 NonActiveWindowTitleBrush="{DynamicResource Drivio.Brushes.Chrome}"
+                 TitleForeground="{DynamicResource Drivio.Brushes.Text}"
+                 OverrideDefaultWindowCommandsBrush="{DynamicResource Drivio.Brushes.Text}"
+                 Background="{DynamicResource Drivio.Brushes.Canvas}"
+                 OverlayBrush="{DynamicResource Drivio.Brushes.Overlay}"
+                 OverlayOpacity="0.4"
+                 Foreground="{DynamicResource Drivio.Brushes.Text}"
+                 FontFamily="{DynamicResource Drivio.Fonts.Family}"
+                 FontSize="13"
+                 UseLayoutRounding="True"
+                 AutomationProperties.AutomationId="MainWindow">
+
+    <!--
+        The window of docs/UI.md: the title bar in the chrome tone (icon and "Drivio"; minimise, maximise and close,
+        which hides the window to the notification area), the tab strip (Drives, Activity, Settings, Tools; Lock
+        and Help on the trailing side), the content area, and the status bar. The content area holds the Drives
+        content (command bar, then the list or the empty line), the pages that open in its place, and the states
+        that replace everything (connecting, unavailable, blocked, locked, saving). The states sit above the pages,
+        so locked content is never visible.
+
+        The command bar's slot (contract with the drives package): the ContentControl CommandBarSlot shows the
+        window's DriveList view model (the DriveListViewModel) with the keyed DataTemplate
+        "Drivio.DriveList.CommandBar" (DynamicResource). Shell/ShellTemplates.xaml declares it empty;
+        Drives/DriveListTemplates.xaml, merged later, overrides the key with the trailing part (status filter and
+        search box Drive_Search). The implicit DataTemplate of DriveListViewModel renders everything below the
+        command bar (table, details, no-match line). Both bind the same view model instance.
+    -->
+
+    <!-- Left of the title bar: the 16 DIP product icon and the product name in regular weight. -->
+    <mah:MetroWindow.IconTemplate>
+        <DataTemplate>
+            <Image x:Name="Mark"
+                   Width="16"
+                   Height="16"
+                   Margin="10,0,0,0"
+                   VerticalAlignment="Center"
+                   RenderOptions.BitmapScalingMode="HighQuality"
+                   Source="{x:Static shell:MainWindow.MarkImage}"
+                   AutomationProperties.AutomationId="Shell_Mark"
+                   AutomationProperties.Name="{Binding DataContext.ProductVersion, RelativeSource={RelativeSource AncestorType=mah:MetroWindow}}" />
+        </DataTemplate>
+    </mah:MetroWindow.IconTemplate>
+    <mah:MetroWindow.TitleTemplate>
+        <DataTemplate>
+            <TextBlock Margin="8,0,0,0"
+                       VerticalAlignment="Center"
+                       FontSize="12"
+                       FontWeight="Normal"
+                       Text="{TemplateBinding Content}"
+                       AutomationProperties.AutomationId="Shell_Title">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource Drivio.Brushes.Text}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsActive, RelativeSource={RelativeSource AncestorType=mah:MetroWindow}}" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource Drivio.Brushes.TextSecondary}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </DataTemplate>
+    </mah:MetroWindow.TitleTemplate>
+
+    <Grid x:Name="ShellRoot">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ============================================================ the tab strip (chrome tone, 38 DIP, a line under it) -->
+        <Border x:Name="TabStrip"
+                Grid.Row="0"
+                Height="{x:Static shell:ShellLayout.TabStripHeight}"
+                Background="{DynamicResource Drivio.Brushes.Chrome}"
+                BorderBrush="{DynamicResource Drivio.Brushes.Line}"
+                BorderThickness="0,0,0,1"
+                SnapsToDevicePixels="True">
+            <DockPanel Margin="8,0" LastChildFill="False">
+                <!-- While locked the tabs stay in place, disabled (the lock screen replaces the content below). -->
+                <StackPanel x:Name="Tabs"
+                            DockPanel.Dock="Left"
+                            IsEnabled="{Binding IsNavigationEnabled}"
+                            Orientation="Horizontal"
+                            KeyboardNavigation.TabNavigation="Once"
+                            KeyboardNavigation.DirectionalNavigation="Cycle"
+                            AutomationProperties.AutomationId="Nav"
+                            AutomationProperties.Name="{loc:Text ui.nav.label}">
+                    <shell:NavigationTab x:Name="DrivesTab"
+                                         GroupName="ShellTabs"
+                                         Command="{Binding ShowDrivesCommand}"
+                                         Content="{loc:Text ui.nav.drives}"
+                                         IsChecked="{Binding CurrentDestination, Mode=OneWay, Converter={x:Static shell:NameEqualsConverter.Instance}, ConverterParameter=Drives}"
+                                         ToolTip="{loc:Text ui.nav.drives.tooltip}"
+                                         AutomationProperties.AutomationId="Nav_Drives"
+                                         AutomationProperties.Name="{loc:Text ui.nav.drives}" />
+                    <shell:NavigationTab x:Name="ActivityTab"
+                                         GroupName="ShellTabs"
+                                         Command="{Binding ActivityCommand}"
+                                         Content="{loc:Text ui.nav.activity}"
+                                         IsChecked="{Binding CurrentDestination, Mode=OneWay, Converter={x:Static shell:NameEqualsConverter.Instance}, ConverterParameter=Activity}"
+                                         ToolTip="{loc:Text ui.nav.activity.tooltip}"
+                                         AutomationProperties.AutomationId="Nav_Activity"
+                                         AutomationProperties.Name="{loc:Text ui.nav.activity}" />
+                    <shell:NavigationTab x:Name="SettingsTab"
+                                         GroupName="ShellTabs"
+                                         Command="{Binding SettingsCommand}"
+                                         Content="{loc:Text ui.nav.settings}"
+                                         IsChecked="{Binding CurrentDestination, Mode=OneWay, Converter={x:Static shell:NameEqualsConverter.Instance}, ConverterParameter=Settings}"
+                                         ToolTip="{loc:Text ui.nav.settings.tooltip}"
+                                         AutomationProperties.AutomationId="Nav_Settings"
+                                         AutomationProperties.Name="{loc:Text ui.nav.settings}" />
+                    <shell:NavigationTab x:Name="ToolsTab"
+                                         GroupName="ShellTabs"
+                                         Command="{Binding ToolsCommand}"
+                                         Content="{loc:Text ui.nav.tools}"
+                                         IsChecked="{Binding CurrentDestination, Mode=OneWay, Converter={x:Static shell:NameEqualsConverter.Instance}, ConverterParameter=Tools}"
+                                         ToolTip="{loc:Text ui.nav.tools.tooltip}"
+                                         AutomationProperties.AutomationId="Nav_Tools"
+                                         AutomationProperties.Name="{loc:Text ui.nav.tools}" />
+                </StackPanel>
+                <!-- The trailing side: Lock while a PIN is set, then Help ("?") for what the window shows (F1). -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="LockButton"
+                            Style="{StaticResource Drivio.TabStripButton}"
+                            Command="{Binding LockCommand}"
+                            Content="{loc:Text ui.nav.lock}"
+                            ToolTip="{loc:Text ui.titlebar.lock.tooltip}"
+                            Visibility="{Binding IsLockVisible, Converter={StaticResource Drivio.BoolToVisibility}}"
+                            AutomationProperties.AutomationId="Nav_Lock"
+                            AutomationProperties.Name="{loc:Text ui.nav.lock}" />
+                    <Button x:Name="HelpButton"
+                            Style="{StaticResource Drivio.TabStripButton}"
+                            Command="{Binding HelpCommand}"
+                            ToolTip="{loc:Text ui.common.help}"
+                            Visibility="{Binding IsHelpAvailable, Converter={StaticResource Drivio.BoolToVisibility}}"
+                            AutomationProperties.AutomationId="Nav_Help"
+                            AutomationProperties.Name="{loc:Text ui.common.help}">
+                        <iconPacks:PackIconMaterial Kind="Help" Width="10" Height="10" FlowDirection="LeftToRight" />
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ============================================================ the content area: exactly one state is visible -->
+        <Grid x:Name="ContentRoot" Grid.Row="1" AutomationProperties.AutomationId="Shell_Content">
+
+            <!--
+                The Drives content: the command bar (Add drive on the leading side; the drive list's own part - filter
+                and search - on the trailing side, from its template Drivio.DriveList.CommandBar), then the list or the
+                empty line. Hidden while a page is open in its place.
+            -->
+            <Grid x:Name="DrivesContent" Visibility="{Binding IsDrivesContentVisible, Converter={StaticResource Drivio.BoolToVisibility}}">
+            <Grid x:Name="DrivesLayer">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <!-- A page is open in its place: hidden (kept in layout), so neither the mouse, Tab nor a screen reader reaches it. -->
+                            <DataTrigger Binding="{Binding IsFlyoutOpen}" Value="True">
+                                <Setter Property="Visibility" Value="Hidden" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border x:Name="CommandBar"
+                        Grid.Row="0"
+                        Height="{x:Static shell:ShellLayout.CommandBarHeight}"
+                        Background="{DynamicResource Drivio.Brushes.Canvas}"
+                        BorderBrush="{DynamicResource Drivio.Brushes.Line}"
+                        BorderThickness="0,0,0,1"
+                        SnapsToDevicePixels="True">
+                    <Grid Margin="12,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="AddButton"
+                                Grid.Column="0"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource Drivio.PrimaryButton}"
+                                Command="{Binding AddCommand}"
+                                ToolTip="{loc:Text ui.titlebar.add.tooltip}"
+                                AutomationProperties.AutomationId="Nav_Add"
+                                AutomationProperties.Name="{loc:Text ui.drives.add}">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconMaterial Kind="Plus" Width="12" Height="12" VerticalAlignment="Center" />
+                                <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" Text="{loc:Text ui.drives.add, Ellipsis=True}" />
+                            </StackPanel>
+                        </Button>
+                        <ContentControl x:Name="CommandBarSlot"
+                                        Grid.Column="1"
+                                        Margin="12,0,0,0"
+                                        HorizontalContentAlignment="Right"
+                                        VerticalContentAlignment="Center"
+                                        Content="{Binding DriveList}"
+                                        ContentTemplate="{DynamicResource Drivio.DriveList.CommandBar}"
+                                        Focusable="False"
+                                        IsTabStop="False"
+                                        Visibility="{Binding IsCommandBarSlotVisible, Converter={StaticResource Drivio.BoolToVisibility}}" />
+                    </Grid>
+                </Border>
+
+                <!-- The drive list of the drives package (its table and details). -->
+                <Grid x:Name="DriveListState"
+                      Grid.Row="1"
+                      Visibility="{Binding ContentState, Converter={x:Static shell:StateVisibilityConverter.Instance}, ConverterParameter=DriveList}"
+                      AutomationProperties.AutomationId="State_DriveList">
+                    <ContentControl x:Name="DriveListHost" Content="{Binding DriveList}" Focusable="False" IsTabStop="False" />
+                </Grid>
+
+                <!-- No drive yet: one line and an Add drive link in the table area. Nothing else. -->
+                <StackPanel x:Name="EmptyState"
+                            Grid.Row="1"
+                            Margin="20,16"
+                            Visibility="{Binding ContentState, Converter={x:Static shell:StateVisibilityConverter.Instance}, ConverterParameter=Empty}"
+                            AutomationProperties.AutomationId="State_Empty">
+                    <TextBlock Style="{StaticResource Drivio.Text.Body}"
+                               Foreground="{DynamicResource Drivio.Brushes.TextSecondary}"
+                               Text="{loc:Text ui.shell.empty.title}"
+                               AutomationProperties.AutomationId="State_Empty_Title" />
+                    <Button x:Name="EmptyAddButton"
+                            Margin="0,6,0,0"
+                            Style="{StaticResource Drivio.LinkButton}"
+                            Command="{Binding AddCommand}"
+                            Content="{loc:Text ui.drives.add, Ellipsis=True}"
+                            ToolTip="{loc:Text ui.titlebar.add.tooltip}"
+                            AutomationProperties.AutomationId="State_Empty_Add"
+                            AutomationProperties.Name="{loc:Text ui.drives.add}" />
+                </StackPanel>
+            </Grid>
+            </Grid>
+
+            <!--
+                The pages: one host per kind, at most one with a page; the navigation service decides which. They open
+                in place of the Drives content; the states below replace them as they replace the list. The add and
+                edit form and the folder picker carry a breadcrumb; Settings, Activity and More have no header (the
+                tab strip names them).
+            -->
+            <Grid x:Name="PageLayer" Visibility="{Binding ArePagesVisible, Converter={StaticResource Drivio.BoolToVisibility}}">
+                <shell:PageHost x:Name="DriveFormPageHost"
+                                Content="{Binding DriveFormPage}"
+                                ContentTemplate="{StaticResource Drivio.PageFrame}"
+                                AutomationProperties.AutomationId="Page_DriveForm" />
+                <shell:PageHost x:Name="FolderPickerPageHost"
+                                Content="{Binding FolderPickerPage}"
+                                ContentTemplate="{StaticResource Drivio.PageFrame.Picker}"
+                                AutomationProperties.AutomationId="Page_FolderPicker" />
+                <shell:PageHost x:Name="SettingsPageHost"
+                                Content="{Binding SettingsPage}"
+                                ContentTemplate="{StaticResource Drivio.PageFrame.Plain}"
+                                AutomationProperties.AutomationId="Page_Settings" />
+                <shell:PageHost x:Name="ToolsPageHost"
+                                Content="{Binding ToolsPage}"
+                                ContentTemplate="{StaticResource Drivio.PageFrame.Plain}"
+                                AutomationProperties.AutomationId="Page_Tools" />
+                <shell:PageHost x:Name="MonitorPageHost"
+                                Content="{Binding MonitorPage}"
+                                ContentTemplate="{StaticResource Drivio.PageFrame.Plain}"
+                                AutomationProperties.AutomationId="Page_Monitor" />
+            </Grid>
+
+            <!-- The engine is being reached, or runs its start checks: one line and a thin bar. -->
+            <Grid x:Name="ConnectingState"
+                  Background="{DynamicResource Drivio.Brushes.Canvas}"
+                  Visibility="{Binding ContentState, Converter={x:Static shell:StateVisibilityConverter.Instance}, ConverterParameter=EngineConnecting}"
+                  AutomationProperties.AutomationId="State_Connecting">
+                <StackPanel Width="360" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               Style="{StaticResource Drivio.Text.Body}"
+                               Text="{Binding BusyText}"
+                               AutomationProperties.AutomationId="State_Connecting_Text" />
+                    <ProgressBar Width="200"
+                                 Margin="0,12,0,0"
+                                 Style="{StaticResource Drivio.ProgressBar}"
+                                 IsIndeterminate="{Binding IsVisible, ElementName=ConnectingState}"
+                                 AutomationProperties.Name="{Binding BusyText}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- The engine cannot be reached, or refused this window: heading, sentence, Retry. -->
+            <Grid x:Name="UnavailableState"
+                  Background="{DynamicResource Drivio.Brushes.Canvas}"
+                  Visibility="{Binding ContentState, Converter={x:Static shell:StateVisibilityConverter.Instance}, ConverterParameter=EngineUnavailable}"
+                  AutomationProperties.AutomationId="State_Unavailable">
+                <StackPanel Width="400" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               Style="{StaticResource Drivio.Text.Name}"
+                               Text="{loc:Text ui.nav.engine.unavailable}"
+                               AutomationProperties.AutomationId="State_Unavailable_Title" />
+                    <TextBlock Margin="0,6,0,0"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               Style="{StaticResource Drivio.Text.Secondary}"
+                               Text="{Binding UnavailableText}"
+                               AutomationProperties.AutomationId="State_Unavailable_Text" />
+                    <StackPanel Margin="0,20,0,0" HorizontalAlignment="Center" Orientation="Horizontal">
+                        <Button Style="{StaticResource Drivio.PrimaryButton}"
+                                Command="{Binding RetryEngineCommand}"
+                                Content="{loc:Text ui.common.retry}"
+                                AutomationProperties.AutomationId="State_Unavailable_Retry" />
+                        <Button Margin="8,0,0,0"
+                                Style="{StaticResource Drivio.Button}"
+                                Command="{Binding RestartEngineCommand}"
+                                Content="{loc:Text ui.shell.engine.restart}"
+                                Visibility="{Binding CanRestartEngine, Converter={StaticResource Drivio.BoolToVisibility}}"
+                                AutomationProperties.AutomationId="State_Unavailable_Restart" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <!-- Nothing can be mounted (the file-system driver or the configuration): heading, sentence, the remedy. -->
+            <Grid x:Name="BlockedState"
+                  Background="{DynamicResource Drivio.Brushes.Canvas}"
+                  Visibility="{Binding ContentState, Converter={x:Static shell:StateVisibilityConverter.Instance}, ConverterParameter=Blocked}"
+                  AutomationProperties.AutomationId="State_Blocked">
+                <StackPanel Width="400" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               Style="{StaticResource Drivio.Text.Name}"
+                               Text="{Binding BlockerTitle}"
+                               AutomationProperties.AutomationId="State_Blocked_Title" />
+                    <TextBlock Margin="0,6,0,0"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               Style="{StaticResource Drivio.Text.Secondary}"
+                               Text="{Binding BlockerText}"
+                               AutomationProperties.AutomationId="State_Blocked_Text" />
+                    <StackPanel Margin="0,20,0,0" HorizontalAlignment="Center" Orientation="Horizontal">
+                        <Button Margin="0,0,8,0"
+                                Style="{StaticResource Drivio.PrimaryButton}"
+                                Command="{Binding OpenDriverDownloadCommand}"
+                                Content="{loc:Text ui.driver.action.download}"
+                                Visibility="{Binding IsDriverBlocker, Converter={StaticResource Drivio.BoolToVisibility}}"
+                                AutomationProperties.AutomationId="State_Blocked_Download" />
+                        <Button Style="{StaticResource Drivio.Button}"
+                                Command="{Binding CheckDriverAgainCommand}"
+                                Content="{loc:Text ui.driver.action.check.again}"
+                                AutomationProperties.AutomationId="State_Blocked_CheckAgain" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <!-- The lock screen of the lock package (its own centred column). -->
+            <Border x:Name="LockedState"
+                    Background="{DynamicResource Drivio.Brushes.Canvas}"
+                    Visibility="{Binding ContentState, Converter={x:Static shell:StateVisibilityConverter.Instance}, ConverterParameter=Locked}"
+                    AutomationProperties.AutomationId="State_Locked">
+                <ContentControl x:Name="LockHost" Content="{Binding LockScreen}" Focusable="False" IsTabStop="False" />
+            </Border>
+
+            <!-- Pending uploads are saved before a disconnect or the exit (ShellTemplates.xaml). -->
+            <Border x:Name="SavingState"
+                    Background="{DynamicResource Drivio.Brushes.Canvas}"
+                    Visibility="{Binding ContentState, Converter={x:Static shell:StateVisibilityConverter.Instance}, ConverterParameter=Saving}"
+                    AutomationProperties.AutomationId="State_Saving">
+                <ContentControl x:Name="SavingHost" Content="{Binding Saving}" Focusable="False" IsTabStop="False" />
+            </Border>
+        </Grid>
+
+        <!-- ============================================================ the status bar (chrome tone, 24 DIP, a line over it) -->
+        <Border x:Name="StatusBar"
+                Grid.Row="2"
+                Height="{x:Static shell:ShellLayout.StatusBarHeight}"
+                Background="{DynamicResource Drivio.Brushes.Chrome}"
+                BorderBrush="{DynamicResource Drivio.Brushes.Line}"
+                BorderThickness="0,1,0,0"
+                TextElement.FontSize="12"
+                TextElement.Foreground="{DynamicResource Drivio.Brushes.TextSecondary}"
+                SnapsToDevicePixels="True">
+            <DockPanel Margin="12,0" LastChildFill="False">
+                <StackPanel x:Name="EngineStatus"
+                            DockPanel.Dock="Right"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            ToolTip="{loc:Key {Binding EngineIndicator.TextKey}}"
+                            AutomationProperties.AutomationId="Status_Engine"
+                            AutomationProperties.Name="{loc:Key {Binding EngineIndicator.TextKey}}">
+                    <shell:StatusMark Margin="0,0,6,0" Tone="{Binding EngineIndicator.Tone}" />
+                    <!-- The engine's state is announced when it changes (the panel itself has no automation peer). -->
+                    <TextBlock VerticalAlignment="Center"
+                               Text="{loc:Key {Binding EngineIndicator.TextKey}}"
+                               shell:LiveRegion.Mode="Polite"
+                               AutomationProperties.AutomationId="Status_Engine_Text" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Left"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Visibility="{Binding IsDrivesContentVisible, Converter={StaticResource Drivio.BoolToVisibility}}">
+                    <TextBlock VerticalAlignment="Center" Text="{Binding DriveStatusText}" shell:LiveRegion.Mode="Polite" AutomationProperties.AutomationId="Status_Drives" />
+                    <Button x:Name="UploadsLink"
+                            Margin="16,0,0,0"
+                            FontSize="12"
+                            Style="{StaticResource Drivio.LinkButton}"
+                            Command="{Binding StatusUploadsCommand}"
+                            Content="{Binding UploadsText}"
+                            Visibility="{Binding HasPendingUploads, Converter={StaticResource Drivio.BoolToVisibility}}"
+                            AutomationProperties.AutomationId="Status_Uploads"
+                            AutomationProperties.Name="{Binding UploadsText}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</mah:MetroWindow>

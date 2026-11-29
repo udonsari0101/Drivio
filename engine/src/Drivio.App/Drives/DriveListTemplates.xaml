@@ -1,0 +1,694 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
+                    xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+                    xmlns:drives="clr-namespace:Drivio.App.Drives"
+                    xmlns:shell="clr-namespace:Drivio.App.Shell"
+                    xmlns:coreSettings="clr-namespace:Drivio.Core.Settings;assembly=Drivio.Core"
+                    xmlns:loc="clr-namespace:Drivio.App.Localization">
+
+    <!--
+        The Drives content of docs/UI.md: the trailing part of the command bar (status filter and search), the
+        table of drives (Name, Drive, Storage, Status, Used; sorted by its column headers), the details panel of the
+        selected drive (or of several, or of none) on the trailing side, and in the compact layout the details in
+        place of the table. Lines and background tone separate the regions; no cards, chips, badges or round
+        buttons. Every interactive element has an automation id; every text comes from the localiser; every colour
+        is a token of Themes/Palette.xaml. Resources shared with the drive form are in DriveSharedTemplates.xaml.
+
+        The commands are the DriveListViewModel's, bound with the row as the parameter (never up the visual tree
+        from a row), so that the details panel, the row menu and the keyboard run exactly what the old row buttons
+        ran.
+    -->
+
+    <!-- ======================================================================== command bar (shell slot) -->
+
+    <!--
+        The trailing side of the Drives command bar (MainWindow's CommandBarSlot shows the window's drive list with
+        this template): the status filter and the search box (Ctrl+F; Escape clears it).
+    -->
+    <DataTemplate x:Key="Drivio.DriveList.CommandBar" DataType="{x:Type drives:DriveListViewModel}">
+        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+            <!--
+                The filter has no visible label: it is named after what it shows ("All drives"), so that the name a
+                screen reader or voice control uses is the text on screen; the tool-tip says what it does. As wide as
+                its value needs (a long translation), at least 160 DIP.
+            -->
+            <ComboBox MinWidth="160"
+                      VerticalAlignment="Center"
+                      SelectedValuePath="Tag"
+                      SelectedValue="{Binding Filter}"
+                      ToolTip="{loc:Text ui.drives.filter.label}"
+                      AutomationProperties.AutomationId="Drive_Filter"
+                      AutomationProperties.Name="{Binding SelectedItem.Content, RelativeSource={RelativeSource Self}}">
+                <ComboBoxItem Tag="{x:Static drives:DriveListFilter.All}" Content="{loc:Text ui.monitor.filter.all.drives}" AutomationProperties.AutomationId="Drive_Filter_All" />
+                <ComboBoxItem Tag="{x:Static drives:DriveListFilter.Connected}" Content="{loc:Text ui.drives.filter.connected}" AutomationProperties.AutomationId="Drive_Filter_Connected" />
+                <ComboBoxItem Tag="{x:Static drives:DriveListFilter.NotConnected}" Content="{loc:Text ui.drives.filter.disconnected}" AutomationProperties.AutomationId="Drive_Filter_NotConnected" />
+                <ComboBoxItem Tag="{x:Static drives:DriveListFilter.NeedsAttention}" Content="{loc:Text ui.drives.filter.attention}" AutomationProperties.AutomationId="Drive_Filter_NeedsAttention" />
+            </ComboBox>
+            <TextBox Width="220"
+                     Margin="8,0,0,0"
+                     VerticalAlignment="Center"
+                     Style="{StaticResource Drivio.SearchBox}"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     mah:TextBoxHelper.Watermark="{loc:Text ui.drives.search.placeholder}"
+                     AutomationProperties.AutomationId="Drive_Search"
+                     AutomationProperties.Name="{loc:Text ui.drives.search.placeholder}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ======================================================================== row menu -->
+
+    <!--
+        The menu of a row (right-click, Shift+F10, the Apps key): what the details panel offers, for the row it was
+        opened on. One menu per row (x:Shared="False"); the row's Tag carries the drive list's view model, because a
+        menu lives in its own pop-up and cannot reach the list by the visual tree.
+    -->
+    <ContextMenu x:Key="Drives.RowMenu" x:Shared="False" AutomationProperties.AutomationId="Drive_Menu">
+        <MenuItem Header="{Binding ToggleText}"
+                  Command="{Binding PlacementTarget.Tag.ToggleCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                  CommandParameter="{Binding}"
+                  IsEnabled="{Binding CanToggle}"
+                  AutomationProperties.AutomationId="Drive_Menu_Toggle" />
+        <MenuItem Header="{loc:Text drive.command.open}"
+                  Command="{Binding PlacementTarget.Tag.OpenCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                  CommandParameter="{Binding}"
+                  IsEnabled="{Binding CanOpen}"
+                  AutomationProperties.AutomationId="Drive_Menu_Open" />
+        <Separator />
+        <MenuItem Header="{loc:Text drive.command.edit, Ellipsis=True}"
+                  Command="{Binding PlacementTarget.Tag.EditCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                  CommandParameter="{Binding}"
+                  IsEnabled="{Binding CanEdit}"
+                  InputGestureText="F2"
+                  AutomationProperties.AutomationId="Drive_Menu_Edit" />
+        <MenuItem Header="{loc:Text ui.drives.item.browser, Ellipsis=True}"
+                  Command="{Binding PlacementTarget.Tag.MoreActionsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                  CommandParameter="{Binding}"
+                  IsEnabled="{Binding CanOpen}"
+                  AutomationProperties.AutomationId="Drive_Menu_MoreActions" />
+        <Separator />
+        <MenuItem Header="{loc:Text drive.command.remove, Ellipsis=True}"
+                  Command="{Binding PlacementTarget.Tag.RemoveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                  CommandParameter="{Binding}"
+                  IsEnabled="{Binding CanRemove}"
+                  InputGestureText="{loc:Text ui.common.key.delete}"
+                  AutomationProperties.AutomationId="Drive_Menu_Remove" />
+        <!--
+            Several rows selected: the commands of the details panel's "3 drives selected" part, for all of them (the
+            compact layout hides that panel; Alt+Enter or Details also shows it there).
+        -->
+        <Separator Visibility="{Binding PlacementTarget.Tag.HasMultipleSelection, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource Drivio.BoolToVisibility}}" />
+        <MenuItem Header="{Binding SelectedCountText}"
+                  DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                  Visibility="{Binding HasMultipleSelection, Converter={StaticResource Drivio.BoolToVisibility}}"
+                  AutomationProperties.AutomationId="Drive_Menu_Selected">
+            <MenuItem Header="{loc:Text drive.command.connect}"
+                      Command="{Binding ConnectSelectedCommand}"
+                      IsEnabled="{Binding CanConnectSelected}"
+                      AutomationProperties.AutomationId="Drive_Menu_Selected_Connect" />
+            <MenuItem Header="{loc:Text drive.command.disconnect}"
+                      Command="{Binding DisconnectSelectedCommand}"
+                      IsEnabled="{Binding CanDisconnectSelected}"
+                      AutomationProperties.AutomationId="Drive_Menu_Selected_Disconnect" />
+            <MenuItem Header="{loc:Text drive.command.remove, Ellipsis=True}"
+                      Command="{Binding RemoveSelectedCommand}"
+                      IsEnabled="{Binding CanRemoveSelected}"
+                      InputGestureText="{loc:Text ui.common.key.delete}"
+                      AutomationProperties.AutomationId="Drive_Menu_Selected_Remove" />
+        </MenuItem>
+        <!--
+            Sort by: the keyboard's way to the column headers' sorting (the headers take the pointer only). The same
+            columns as the table, then the manual order, then the direction; the one in force is checked.
+        -->
+        <Separator />
+        <MenuItem Header="{loc:Text settings.sort.title}"
+                  DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                  AutomationProperties.AutomationId="Drive_Menu_Sort">
+            <MenuItem Header="{loc:Text settings.sort.field.name}"
+                      Command="{Binding SortByCommand}"
+                      CommandParameter="{x:Static coreSettings:DriveSortField.Name}"
+                      IsChecked="{Binding SortFields[1].IsChecked, Mode=OneWay}"
+                      AutomationProperties.AutomationId="Drive_Menu_Sort_Name" />
+            <MenuItem Header="{loc:Text group.mount}"
+                      Command="{Binding SortByCommand}"
+                      CommandParameter="{x:Static coreSettings:DriveSortField.MountPoint}"
+                      IsChecked="{Binding SortFields[2].IsChecked, Mode=OneWay}"
+                      AutomationProperties.AutomationId="Drive_Menu_Sort_MountPoint" />
+            <MenuItem Header="{loc:Text ui.driveform.step.storage}"
+                      Command="{Binding SortByCommand}"
+                      CommandParameter="{x:Static coreSettings:DriveSortField.StorageType}"
+                      IsChecked="{Binding SortFields[3].IsChecked, Mode=OneWay}"
+                      AutomationProperties.AutomationId="Drive_Menu_Sort_StorageType" />
+            <MenuItem Header="{loc:Text ui.items.revisions.column.state}"
+                      Command="{Binding SortByCommand}"
+                      CommandParameter="{x:Static coreSettings:DriveSortField.State}"
+                      IsChecked="{Binding SortFields[4].IsChecked, Mode=OneWay}"
+                      AutomationProperties.AutomationId="Drive_Menu_Sort_State" />
+            <MenuItem Header="{loc:Text settings.sort.field.manual}"
+                      Command="{Binding SortByCommand}"
+                      CommandParameter="{x:Static coreSettings:DriveSortField.Manual}"
+                      IsChecked="{Binding SortFields[0].IsChecked, Mode=OneWay}"
+                      AutomationProperties.AutomationId="Drive_Menu_Sort_Manual" />
+            <Separator />
+            <MenuItem Header="{loc:Text settings.sort.direction.ascending}"
+                      Command="{Binding SetSortDirectionCommand}"
+                      CommandParameter="{x:Static coreSettings:SortDirection.Ascending}"
+                      IsChecked="{Binding SortDirections[0].IsChecked, Mode=OneWay}"
+                      IsEnabled="{Binding SortDirections[0].IsEnabled}"
+                      AutomationProperties.AutomationId="Drive_Menu_Sort_Ascending" />
+            <MenuItem Header="{loc:Text settings.sort.direction.descending}"
+                      Command="{Binding SetSortDirectionCommand}"
+                      CommandParameter="{x:Static coreSettings:SortDirection.Descending}"
+                      IsChecked="{Binding SortDirections[1].IsChecked, Mode=OneWay}"
+                      IsEnabled="{Binding SortDirections[1].IsEnabled}"
+                      AutomationProperties.AutomationId="Drive_Menu_Sort_Descending" />
+        </MenuItem>
+        <Separator Visibility="{Binding PlacementTarget.Tag.IsCompact, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource Drivio.BoolToVisibility}}" />
+        <MenuItem Header="{loc:Text ui.common.details}"
+                  Command="{Binding PlacementTarget.Tag.ShowDetailsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                  CommandParameter="{Binding}"
+                  InputGestureText="{loc:Text ui.common.key.alt.enter}"
+                  Visibility="{Binding PlacementTarget.Tag.IsCompact, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource Drivio.BoolToVisibility}}"
+                  AutomationProperties.AutomationId="Drive_Menu_Details" />
+    </ContextMenu>
+
+    <!-- ======================================================================== table -->
+
+    <!-- A row of the drive table: 32 DIP (Drivio.Table.Row), the drive's id and name, the row menu. -->
+    <Style x:Key="Drives.TableRow" TargetType="ListViewItem" BasedOn="{StaticResource Drivio.Table.Row}">
+        <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationPrefix}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListView}}" />
+        <Setter Property="ContextMenu" Value="{StaticResource Drives.RowMenu}" />
+    </Style>
+
+    <!-- Name: the storage's glyph (16 DIP, secondary text) and the drive's name. -->
+    <DataTemplate x:Key="Drives.Cell.Name" DataType="{x:Type drives:DriveRowViewModel}">
+        <DockPanel LastChildFill="True">
+            <iconPacks:PackIconMaterial DockPanel.Dock="Left"
+                                        Width="16"
+                                        Height="16"
+                                        Margin="0,0,8,0"
+                                        VerticalAlignment="Center"
+                                        Kind="{Binding Glyph}"
+                                        Foreground="{DynamicResource Drivio.Brushes.TextSecondary}" />
+            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Name}" ToolTip="{Binding Name}" />
+        </DockPanel>
+    </DataTemplate>
+
+    <!--
+        Drive: the letter in the monospace face, or the folder's name in the text face, trimmed at its end; the full
+        mount point as tool-tip.
+    -->
+    <DataTemplate x:Key="Drives.Cell.Drive" DataType="{x:Type drives:DriveRowViewModel}">
+        <!-- Left-to-right text on the column's leading side (in a right-to-left layout too, next to the header). -->
+        <TextBlock x:Name="Text"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Center"
+                   FlowDirection="LeftToRight"
+                   Style="{StaticResource Drivio.Text.Mono}"
+                   TextTrimming="CharacterEllipsis"
+                   Text="{Binding DriveCellText}"
+                   ToolTip="{Binding DriveCellTooltip}" />
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsFolderMount}" Value="True">
+                <Setter TargetName="Text" Property="FontFamily" Value="{DynamicResource Drivio.Fonts.Family}" />
+                <Setter TargetName="Text" Property="FontSize" Value="13" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="Drives.Cell.Storage" DataType="{x:Type drives:DriveRowViewModel}">
+        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding StorageText}" />
+    </DataTemplate>
+
+    <!--
+        Status: the state's mark and its text; red for a failure, amber when a sign-in is needed, grey while not
+        connected or busy. While process monitoring sees the drive read or written, a small arrow mark in secondary
+        text follows the text (down: reading, up: writing, both), named and explained by "Reading…" / "Writing…".
+    -->
+    <DataTemplate x:Key="Drives.Cell.Status" DataType="{x:Type drives:DriveRowViewModel}">
+        <DockPanel LastChildFill="False" ToolTip="{Binding StatusCellTooltip}">
+            <shell:StatusMark DockPanel.Dock="Left" Margin="0,0,6,0" Tone="{Binding Tone}" />
+            <TextBlock x:Name="Text" DockPanel.Dock="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding StatusCellText}" />
+            <iconPacks:PackIconMaterial DockPanel.Dock="Left"
+                                        Width="12"
+                                        Height="12"
+                                        Margin="6,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Kind="{Binding ActivityGlyph}"
+                                        Foreground="{DynamicResource Drivio.Brushes.TextSecondary}"
+                                        ToolTip="{Binding ActivityText}"
+                                        Visibility="{Binding IsActive, Converter={StaticResource Drivio.BoolToVisibility}}"
+                                        AutomationProperties.AutomationId="{Binding AutomationPrefix, StringFormat={}{0}_Activity}"
+                                        AutomationProperties.Name="{Binding ActivityText}" />
+        </DockPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Tone}" Value="{x:Static shell:StatusTone.None}">
+                <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Drivio.Brushes.TextSecondary}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Tone}" Value="{x:Static shell:StatusTone.Busy}">
+                <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Drivio.Brushes.TextSecondary}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Tone}" Value="{x:Static shell:StatusTone.Warning}">
+                <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Drivio.Brushes.Warning}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Tone}" Value="{x:Static shell:StatusTone.Danger}">
+                <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Drivio.Brushes.Danger}" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="Drives.Cell.Used" DataType="{x:Type drives:DriveRowViewModel}">
+        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding UsedText}" ToolTip="{Binding CapacityTooltip}" />
+    </DataTemplate>
+
+    <!-- ======================================================================== details -->
+
+    <!--
+        A label of the details' property list (the value goes in the second column). The label column is as wide as
+        its longest label ("Remote location" stays on one line), up to 140 DIP; a longer translation wraps.
+    -->
+    <Style x:Key="Drives.DetailLabel" TargetType="TextBlock" BasedOn="{StaticResource Drivio.PropertyList.Label}">
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="MaxWidth" Value="140" />
+    </Style>
+
+    <!--
+        A small "Copy" link at the trailing end of a value's row (the third column of the property list, as in the
+        cross-platform shell); says "Copied" for a moment after a click, and a screen reader hears it.
+    -->
+    <Style x:Key="Drives.CopyLink" TargetType="Button" BasedOn="{StaticResource Drivio.LinkButton}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Margin" Value="12,0,0,8" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Grid.Column" Value="2" />
+        <Setter Property="Content" Value="{loc:Text ui.drives.detail.copy}" />
+        <Setter Property="shell:LiveRegion.Mode" Value="Polite" />
+    </Style>
+
+    <!--
+        The details panel's content, with the drive list as its data context: the back link of the compact layout,
+        then one of three parts - nothing selected, several selected, or the selected drive: name, "storage ·
+        account", the status line, the failure with its actions, the drive's buttons and links, and the property
+        list (mount point, address, account, used, options).
+    -->
+    <DataTemplate x:Key="Drives.Details" DataType="{x:Type drives:DriveListViewModel}">
+        <!-- One column, at most 600 DIP wide and on the leading side, so that the compact layout's page keeps short lines. -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="600" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Margin="18,16,18,20">
+                <Button Margin="0,0,0,12"
+                        Style="{StaticResource Drivio.LinkButton}"
+                        Command="{Binding CloseDetailsCommand}"
+                        ToolTip="{loc:Text ui.common.back.tooltip}"
+                        Visibility="{Binding IsDetailsPage, Converter={StaticResource Drivio.BoolToVisibility}}"
+                        AutomationProperties.AutomationId="DriveDetail_Back"
+                        AutomationProperties.Name="{loc:Text ui.nav.drives}">
+                    <TextBlock><Run Text="‹ " /><Run Text="{loc:Text ui.nav.drives}" /></TextBlock>
+                </Button>
+
+                <!-- Nothing selected. -->
+                <TextBlock Style="{StaticResource Drivio.Text.Secondary}"
+                           Text="{loc:Text ui.drives.detail.none}"
+                           Visibility="{Binding DetailMode, Converter={x:Static shell:NameVisibilityConverter.Instance}, ConverterParameter=None}"
+                           AutomationProperties.AutomationId="DriveDetail_None" />
+
+                <!-- Several selected: their number and the commands for all of them. -->
+                <StackPanel Visibility="{Binding DetailMode, Converter={x:Static shell:NameVisibilityConverter.Instance}, ConverterParameter=Multiple}">
+                    <TextBlock Style="{StaticResource Drivio.Text.Name}" Text="{Binding SelectedCountText}" AutomationProperties.AutomationId="DriveDetail_SelectedCount" />
+                    <WrapPanel Margin="0,16,0,0">
+                        <Button Margin="0,0,8,8"
+                                Style="{StaticResource Drivio.Button}"
+                                Command="{Binding ConnectSelectedCommand}"
+                                IsEnabled="{Binding CanConnectSelected}"
+                                Content="{loc:Text drive.command.connect}"
+                                AutomationProperties.AutomationId="Drive_Selected_Connect" />
+                        <Button Margin="0,0,8,8"
+                                Style="{StaticResource Drivio.Button}"
+                                Command="{Binding DisconnectSelectedCommand}"
+                                IsEnabled="{Binding CanDisconnectSelected}"
+                                Content="{loc:Text drive.command.disconnect}"
+                                AutomationProperties.AutomationId="Drive_Selected_Disconnect" />
+                    </WrapPanel>
+                    <Button Margin="0,4,0,0"
+                            Style="{StaticResource Drivio.DangerLinkButton}"
+                            Command="{Binding RemoveSelectedCommand}"
+                            IsEnabled="{Binding CanRemoveSelected}"
+                            Content="{loc:Text drive.command.remove, Ellipsis=True}"
+                            AutomationProperties.AutomationId="Drive_Selected_Remove" />
+                </StackPanel>
+
+                <!-- One drive. -->
+                <StackPanel Visibility="{Binding DetailMode, Converter={x:Static shell:NameVisibilityConverter.Instance}, ConverterParameter=Single}">
+                    <TextBlock Style="{StaticResource Drivio.Text.Name}" Text="{Binding DetailRow.Name}" AutomationProperties.AutomationId="DriveDetail_Name" />
+                    <TextBlock Margin="0,2,0,0"
+                               Style="{StaticResource Drivio.Text.Secondary}"
+                               Text="{Binding DetailRow.SubtitleText}"
+                               ToolTip="{Binding DetailRow.AccountTooltip}"
+                               AutomationProperties.AutomationId="DriveDetail_Subtitle" />
+
+                    <DockPanel Margin="0,14,0,0" LastChildFill="True">
+                        <shell:StatusMark DockPanel.Dock="Left" Margin="0,0,6,0" VerticalAlignment="Top" Tone="{Binding DetailRow.Tone}">
+                            <shell:StatusMark.RenderTransform>
+                                <TranslateTransform Y="3" />
+                            </shell:StatusMark.RenderTransform>
+                        </shell:StatusMark>
+                        <TextBlock TextWrapping="Wrap"
+                                   Text="{Binding DetailRow.DetailStatusText, Converter={x:Static shell:KeepWordsConverter.Instance}}"
+                                   ToolTip="{Binding DetailRow.StatusCellTooltip}"
+                                   shell:LiveRegion.Mode="Polite"
+                                   AutomationProperties.AutomationId="DriveDetail_Status">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding DetailRow.Tone}" Value="{x:Static shell:StatusTone.None}">
+                                            <Setter Property="Foreground" Value="{DynamicResource Drivio.Brushes.TextSecondary}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding DetailRow.Tone}" Value="{x:Static shell:StatusTone.Busy}">
+                                            <Setter Property="Foreground" Value="{DynamicResource Drivio.Brushes.TextSecondary}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding DetailRow.Tone}" Value="{x:Static shell:StatusTone.Warning}">
+                                            <Setter Property="Foreground" Value="{DynamicResource Drivio.Brushes.Warning}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding DetailRow.Tone}" Value="{x:Static shell:StatusTone.Danger}">
+                                            <Setter Property="Foreground" Value="{DynamicResource Drivio.Brushes.Danger}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
+
+                    <!--
+                        The failure and what it suggests (the connection-error dialog's choices), as links. Edit is not
+                        repeated here: the panel's "Edit drive..." link a few lines below runs the same command.
+                    -->
+                    <StackPanel Margin="0,6,0,0" Visibility="{Binding DetailRow.HasErrorBlock, Converter={StaticResource Drivio.BoolToVisibility}, FallbackValue=Collapsed}">
+                        <TextBlock Style="{StaticResource Drivio.Text.Body}"
+                                   Text="{Binding DetailRow.ErrorText, Converter={x:Static shell:KeepWordsConverter.Instance}}"
+                                   Visibility="{Binding DetailRow.ErrorText, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}, FallbackValue=Collapsed}"
+                                   shell:LiveRegion.Mode="Assertive"
+                                   AutomationProperties.AutomationId="DriveDetail_Error" />
+                        <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding DetailRow.ErrorActions}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type drives:DriveErrorActionViewModel}">
+                                    <Button x:Name="Action"
+                                            Margin="0,6,16,0"
+                                            Style="{StaticResource Drivio.LinkButton}"
+                                            Command="{Binding DataContext.ErrorActionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            IsEnabled="{Binding IsEnabled}"
+                                            Content="{Binding Caption}"
+                                            AutomationProperties.AutomationId="{Binding AutomationId}"
+                                            AutomationProperties.Name="{Binding Caption}" />
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Choice}" Value="{x:Static drives:ConnectionErrorChoice.Edit}">
+                                            <Setter TargetName="Action" Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- The drive's main buttons: Connect, Disconnect, Sign in or Cancel; Open in File Explorer. -->
+                    <WrapPanel Margin="0,16,0,0">
+                        <Button Margin="0,0,8,8"
+                                Style="{StaticResource Drivio.Button}"
+                                Command="{Binding ToggleCommand}"
+                                CommandParameter="{Binding DetailRow}"
+                                IsEnabled="{Binding DetailRow.CanToggle, FallbackValue=False}"
+                                Content="{Binding DetailRow.ToggleText}"
+                                AutomationProperties.AutomationId="DriveDetail_Toggle"
+                                AutomationProperties.Name="{Binding DetailRow.ToggleText}" />
+                        <Button Margin="0,0,8,8"
+                                Style="{StaticResource Drivio.Button}"
+                                Command="{Binding OpenCommand}"
+                                CommandParameter="{Binding DetailRow}"
+                                IsEnabled="{Binding DetailRow.CanOpen, FallbackValue=False}"
+                                Content="{loc:Text drive.command.open}"
+                                ToolTip="{Binding DetailRow.OpenTooltip}"
+                                ToolTipService.ShowOnDisabled="True"
+                                AutomationProperties.AutomationId="DriveDetail_Open" />
+                    </WrapPanel>
+
+                    <!-- Text links: edit, the item browser (files, versions and trash), remove (red). -->
+                    <StackPanel Margin="0,4,0,0">
+                        <Button Margin="0,0,0,8"
+                                Style="{StaticResource Drivio.LinkButton}"
+                                Command="{Binding EditCommand}"
+                                CommandParameter="{Binding DetailRow}"
+                                IsEnabled="{Binding DetailRow.CanEdit, FallbackValue=False}"
+                                Content="{loc:Text drive.command.edit, Ellipsis=True}"
+                                ToolTip="F2"
+                                AutomationProperties.AutomationId="DriveDetail_Edit" />
+                        <Button Margin="0,0,0,8"
+                                Style="{StaticResource Drivio.LinkButton}"
+                                Command="{Binding MoreActionsCommand}"
+                                CommandParameter="{Binding DetailRow}"
+                                IsEnabled="{Binding DetailRow.CanOpen, FallbackValue=False}"
+                                Content="{loc:Text ui.drives.item.browser, Ellipsis=True}"
+                                ToolTip="{Binding DetailRow.OpenTooltip}"
+                                ToolTipService.ShowOnDisabled="True"
+                                AutomationProperties.AutomationId="DriveDetail_MoreActions" />
+                        <Button Style="{StaticResource Drivio.DangerLinkButton}"
+                                Command="{Binding RemoveCommand}"
+                                CommandParameter="{Binding DetailRow}"
+                                IsEnabled="{Binding DetailRow.CanRemove, FallbackValue=False}"
+                                Content="{loc:Text drive.command.remove, Ellipsis=True}"
+                                ToolTip="{Binding DetailRow.RemoveTooltip}"
+                                ToolTipService.ShowOnDisabled="True"
+                                AutomationProperties.AutomationId="DriveDetail_Remove" />
+                    </StackPanel>
+
+                    <Separator Margin="0,16" Style="{StaticResource Drivio.Separator}" />
+
+                    <!--
+                        The property list: labels on the leading side (as wide as the longest, up to 140 DIP), values
+                        that wrap, and the Copy links at the trailing end of their rows.
+                    -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Style="{StaticResource Drives.DetailLabel}" Text="{loc:Text ui.drives.detail.mount.point}" />
+                        <!-- Left-to-right values sit on the leading side, next to their labels, in a right-to-left layout too. -->
+                        <TextBlock Grid.Row="0"
+                                   Grid.Column="1"
+                                   HorizontalAlignment="Left"
+                                   FlowDirection="LeftToRight"
+                                   Style="{StaticResource Drivio.PropertyList.Mono}"
+                                   Text="{Binding DetailRow.MountPointText}"
+                                   AutomationProperties.AutomationId="DriveDetail_MountPoint" />
+                        <Button Grid.Row="0"
+                                Command="{Binding CopyCommand}"
+                                CommandParameter="{x:Static drives:DriveListViewModel.MountPointTarget}"
+                                AutomationProperties.AutomationId="DriveDetail_CopyMountPoint"
+                                AutomationProperties.Name="{Binding CopyMountPointName}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource Drives.CopyLink}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CopiedTarget}" Value="{x:Static drives:DriveListViewModel.MountPointTarget}">
+                                            <Setter Property="Content" Value="{loc:Text ui.drives.detail.copied}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+
+                        <TextBlock Grid.Row="1"
+                                   Style="{StaticResource Drives.DetailLabel}"
+                                   Text="{loc:Text ui.drives.detail.remote}"
+                                   Visibility="{Binding DetailRow.AddressText, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}, FallbackValue=Collapsed}" />
+                        <!-- An address reads as text (the regular value face); only the mount point is monospace. -->
+                        <TextBlock Grid.Row="1"
+                                   Grid.Column="1"
+                                   HorizontalAlignment="Left"
+                                   FlowDirection="LeftToRight"
+                                   Style="{StaticResource Drivio.PropertyList.Value}"
+                                   Text="{Binding DetailRow.AddressText}"
+                                   Visibility="{Binding DetailRow.AddressText, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}, FallbackValue=Collapsed}"
+                                   AutomationProperties.AutomationId="DriveDetail_Address" />
+                        <Button Grid.Row="1"
+                                Command="{Binding CopyCommand}"
+                                CommandParameter="{x:Static drives:DriveListViewModel.AddressTarget}"
+                                Visibility="{Binding DetailRow.AddressText, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}, FallbackValue=Collapsed}"
+                                AutomationProperties.AutomationId="DriveDetail_CopyAddress"
+                                AutomationProperties.Name="{Binding CopyAddressName}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource Drives.CopyLink}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CopiedTarget}" Value="{x:Static drives:DriveListViewModel.AddressTarget}">
+                                            <Setter Property="Content" Value="{loc:Text ui.drives.detail.copied}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+
+                        <TextBlock Grid.Row="2"
+                                   Style="{StaticResource Drives.DetailLabel}"
+                                   Text="{loc:Text ui.drives.detail.account}"
+                                   Visibility="{Binding DetailRow.AccountText, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}, FallbackValue=Collapsed}" />
+                        <TextBlock Grid.Row="2"
+                                   Grid.Column="1"
+                                   Grid.ColumnSpan="2"
+                                   Style="{StaticResource Drivio.PropertyList.Value}"
+                                   Text="{Binding DetailRow.AccountText, Converter={x:Static shell:KeepWordsConverter.Instance}}"
+                                   ToolTip="{Binding DetailRow.AccountTooltip}"
+                                   Visibility="{Binding DetailRow.AccountText, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}, FallbackValue=Collapsed}"
+                                   AutomationProperties.AutomationId="DriveDetail_Account" />
+
+                        <TextBlock Grid.Row="3" Style="{StaticResource Drives.DetailLabel}" Text="{loc:Text ui.drives.detail.usage}" />
+                        <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,8">
+                            <TextBlock Style="{StaticResource Drivio.PropertyList.Value}"
+                                       Margin="0"
+                                       Text="{Binding DetailRow.UsedDetailText}"
+                                       ToolTip="{Binding DetailRow.CapacityTooltip}"
+                                       AutomationProperties.AutomationId="DriveDetail_Used" />
+                            <ProgressBar Margin="0,6,0,0"
+                                         Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding DetailRow.CapacityPercent, Mode=OneWay}"
+                                         ToolTip="{Binding DetailRow.CapacityTooltip}"
+                                         Visibility="{Binding DetailRow.HasCapacity, Converter={StaticResource Drivio.BoolToVisibility}, FallbackValue=Collapsed}"
+                                         AutomationProperties.AutomationId="DriveDetail_UsedBar"
+                                         AutomationProperties.Name="{Binding DetailRow.CapacityName}">
+                                <ProgressBar.Style>
+                                    <Style TargetType="ProgressBar" BasedOn="{StaticResource Drivio.ProgressBar}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DetailRow.CapacityLevel}" Value="{x:Static drives:CapacityLevel.Warning}">
+                                                <Setter Property="Foreground" Value="{DynamicResource Drivio.Brushes.Warning}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding DetailRow.CapacityLevel}" Value="{x:Static drives:CapacityLevel.Critical}">
+                                                <Setter Property="Foreground" Value="{DynamicResource Drivio.Brushes.Danger}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ProgressBar.Style>
+                            </ProgressBar>
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="4" Style="{StaticResource Drives.DetailLabel}" Text="{loc:Text ui.drives.detail.options}" />
+                        <TextBlock Grid.Row="4"
+                                   Grid.Column="1"
+                                   Grid.ColumnSpan="2"
+                                   Style="{StaticResource Drivio.PropertyList.Value}"
+                                   Text="{Binding DetailRow.OptionsText, Converter={x:Static shell:KeepWordsConverter.Instance}}"
+                                   ToolTip="{Binding DetailRow.OptionsTooltip}"
+                                   AutomationProperties.AutomationId="DriveDetail_Options"
+                                   AutomationProperties.HelpText="{Binding DetailRow.OptionsTooltip}" />
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+
+    <!-- ======================================================================== the Drives content -->
+
+    <!--
+        Below the command bar: the table on the leading side and the 320 DIP details panel (pane tone, a line
+        before it) on the trailing side. Below the compact width the panel is hidden and the details open in place
+        of the table (Alt+Enter, the row menu's Details) with a link back. While a search or the filter hides every
+        drive, the table area says so and offers to clear both.
+    -->
+    <DataTemplate DataType="{x:Type drives:DriveListViewModel}">
+        <Grid Background="{DynamicResource Drivio.Brushes.Canvas}" drives:DriveListBehavior.Layout="True">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0" Visibility="{Binding IsTableShown, Converter={StaticResource Drivio.BoolToVisibility}}">
+                <ListView Style="{StaticResource Drivio.Table}"
+                          ItemsSource="{Binding View}"
+                          SelectedItem="{Binding SelectedRow}"
+                          SelectionMode="Extended"
+                          ItemContainerStyle="{StaticResource Drives.TableRow}"
+                          VirtualizingPanel.IsVirtualizing="False"
+                          shell:TableSort.Command="{Binding SortByColumnCommand}"
+                          drives:DriveListBehavior.SortMarks="True"
+                          drives:DriveListBehavior.FillColumn="True"
+                          drives:DriveListBehavior.Keyboard="True"
+                          drives:DriveListBehavior.DoubleClickCommand="{Binding DefaultActionCommand}"
+                          drives:DriveListBehavior.Reorder="True"
+                          drives:DriveListBehavior.TrackSelection="True"
+                          AutomationProperties.AutomationId="Drive_List"
+                          AutomationProperties.Name="{loc:Text ui.a11y.drive.list}">
+                    <ListView.View>
+                        <GridView AllowsColumnReorder="False">
+                            <!-- The header ids are the cross-platform shell's (Drive_Column_Name, _Drive, _Storage, _Status; _Used). -->
+                            <GridViewColumn Width="234" Header="{loc:Text settings.sort.field.name}" CellTemplate="{StaticResource Drives.Cell.Name}" shell:TableSort.Key="Name" shell:TableSort.HeaderId="Drive_Column_Name" />
+                            <GridViewColumn Width="96" Header="{loc:Text group.mount}" CellTemplate="{StaticResource Drives.Cell.Drive}" shell:TableSort.Key="MountPoint" shell:TableSort.HeaderId="Drive_Column_Drive" />
+                            <GridViewColumn Width="124" Header="{loc:Text ui.driveform.step.storage}" CellTemplate="{StaticResource Drives.Cell.Storage}" shell:TableSort.Key="StorageType" shell:TableSort.HeaderId="Drive_Column_Storage" />
+                            <GridViewColumn Width="164" Header="{loc:Text ui.items.revisions.column.state}" CellTemplate="{StaticResource Drives.Cell.Status}" shell:TableSort.Key="State" shell:TableSort.HeaderId="Drive_Column_Status" />
+                            <GridViewColumn Width="128" Header="{loc:Text ui.drives.detail.usage}" CellTemplate="{StaticResource Drives.Cell.Used}" shell:TableSort.HeaderId="Drive_Column_Used" />
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+
+                <StackPanel Margin="16,44,16,0"
+                            VerticalAlignment="Top"
+                            Visibility="{Binding HasNoMatch, Converter={StaticResource Drivio.BoolToVisibility}}"
+                            AutomationProperties.AutomationId="Drive_NoMatch">
+                    <TextBlock Style="{StaticResource Drivio.Text.Secondary}" Text="{loc:Text ui.drives.no.match}" AutomationProperties.AutomationId="Drive_NoMatch_Text" />
+                    <Button Margin="0,6,0,0"
+                            Style="{StaticResource Drivio.LinkButton}"
+                            Command="{Binding ClearFilterCommand}"
+                            Content="{loc:Text ui.drives.clear.filter}"
+                            AutomationProperties.AutomationId="Drive_ClearFilter" />
+                </StackPanel>
+            </Grid>
+
+            <Border AutomationProperties.AutomationId="DriveDetail" AutomationProperties.Name="{loc:Text ui.common.details}" SnapsToDevicePixels="True">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Grid.Column" Value="1" />
+                        <Setter Property="Width" Value="320" />
+                        <Setter Property="Background" Value="{DynamicResource Drivio.Brushes.Pane}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Drivio.Brushes.Line}" />
+                        <Setter Property="BorderThickness" Value="1,0,0,0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsDetailsShown}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsDetailsPage}" Value="True">
+                                <Setter Property="Grid.Column" Value="0" />
+                                <Setter Property="Grid.ColumnSpan" Value="2" />
+                                <Setter Property="Width" Value="Auto" />
+                                <Setter Property="Background" Value="{DynamicResource Drivio.Brushes.Canvas}" />
+                                <Setter Property="BorderThickness" Value="0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{loc:Text ui.common.details}">
+                    <ContentControl HorizontalContentAlignment="Stretch"
+                                    Focusable="False"
+                                    IsTabStop="False"
+                                    Content="{Binding}"
+                                    ContentTemplate="{StaticResource Drives.Details}" />
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </DataTemplate>
+
+</ResourceDictionary>

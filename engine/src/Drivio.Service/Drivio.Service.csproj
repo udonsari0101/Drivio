@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The optional machine-wide service (LocalSystem): public drives, connections before sign-in, network
+       shares of public local disks, drive letters in the logon sessions a per-user engine cannot reach.
+       Runs as a Windows service; the same executable installs, removes, starts and stops it, and runs it in a
+       console for diagnosis. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Drivio.Service</RootNamespace>
+    <!-- An executable: nothing consumes its types, so its comments are not built into a documentation file. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <ProjectReference Include="..\Drivio.Ipc\Drivio.Ipc.csproj" />
+    <ProjectReference Include="..\Drivio.Engine\Drivio.Engine.csproj" />
+    <!-- The Explorer integration of the public drives: one shell pipe per served drive, open to the drive's owner (CR-132). -->
+    <ProjectReference Include="..\Drivio.Shell\Drivio.Shell.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <!-- The Windows-service lifetime of the generic host (same version line as the other Microsoft.Extensions packages). -->
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="Serilog.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <!-- Secrets of public drives are protected for the machine (DPAPI machine scope) and kept in a folder only
+         SYSTEM and administrators can open. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
+
+</Project>

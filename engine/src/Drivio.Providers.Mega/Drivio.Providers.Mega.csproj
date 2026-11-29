@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The MEGA provider: the service's JSON command interface and its client-side cryptography (AES-128 node
+       keys, CTR content encryption with chunk MACs, PBKDF2-SHA512 / legacy password keys, RSA session and share
+       keys), written in this package over HttpClient. The pinned MegaApiClient 1.10.5 is not used: it has no
+       ranged download, no modified-time update, no action-packet stream and does its network I/O
+       synchronously (see the package notes in MegaStorageProvider). -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Drivio.Providers.Mega</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <!-- Only for the provider HTTP transport (drive proxy, connect limit) and the request time-out handler. -->
+    <ProjectReference Include="..\Drivio.Providers.OAuth\Drivio.Providers.OAuth.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Referenced directly for the source-generated log messages (the generator ships with this package). -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+</Project>

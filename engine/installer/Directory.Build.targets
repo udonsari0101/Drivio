@@ -1,0 +1,25 @@
+<Project>
+
+  <!--
+    The product icon (DrivioAppIcon, by default assets/icons/drivio.ico) is the MSI's icon in Settings >
+    Apps (ARPPRODUCTICON) and the setup program's icon. It reaches the WiX sources as the preprocessor variable
+    AppIcon. A missing icon fails the build, unless DrivioAllowMissingIcon is true (build.ps1 -AllowMissingIcon):
+    then the packages are built without it and show Windows' generic icons.
+
+    This file ends the search for Directory.Build.targets, as Directory.Build.props does for the props.
+  -->
+
+  <PropertyGroup Condition="Exists('$(DrivioAppIcon)')">
+    <DefineConstants>$(DefineConstants);AppIcon=$(DrivioAppIcon)</DefineConstants>
+  </PropertyGroup>
+
+  <Target Name="DrivioCheckAppIcon" BeforeTargets="CoreCompile">
+    <Error Condition="'$(DrivioArchitecture)' != 'x86' and '$(DrivioArchitecture)' != 'x64' and '$(DrivioArchitecture)' != 'arm64'"
+           Text="DrivioArchitecture must be x86, x64, or arm64." />
+    <Error Condition="!Exists('$(DrivioAppIcon)') and '$(DrivioAllowMissingIcon)' != 'true'"
+           Text="The product icon $(DrivioAppIcon) is missing. Add it (it is the App's icon), or build without it with build.ps1 -AllowMissingIcon (DrivioAllowMissingIcon=true)." />
+    <Message Condition="!Exists('$(DrivioAppIcon)') and '$(DrivioAllowMissingIcon)' == 'true'" Importance="high"
+             Text="$(MSBuildProjectName): built without the product icon, which is missing ($(DrivioAppIcon))." />
+  </Target>
+
+</Project>

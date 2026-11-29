@@ -1,0 +1,161 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        The design tokens of docs/UI.md ("Tokens"): the only place where the product writes colours.
+
+        Every token has three entries:
+          Drivio.Light.<Token>    the light theme's colour
+          Drivio.Dark.<Token>     the dark theme's colour
+          Drivio.Colors.<Token>   the live colour, and Drivio.Brushes.<Token> its brush (dark until a theme is applied).
+        App.ApplyTheme (ThemePalette.Apply) replaces every live colour and brush by the chosen theme's value at run
+        time, so screens reference the live brushes with DynamicResource only.
+
+        The tokens of docs/UI.md:
+          Chrome         title bar, tab strip, status bar, table header
+          Canvas         content background, table
+          Pane           details panel, step list, settings category list
+          Line           separators, table header line
+          Text, TextSecondary, TextDisabled
+          Accent         the one filled button of a screen, the current tab, links, focus, progress
+          AccentHover, AccentPressed, OnAccent (text on Accent)
+          Selection      selected row and list item
+          Hover          hovered row and item
+          Control, ControlBorder   buttons and inputs
+          Input          input background
+          Success, Warning, Danger   drive and notice states only
+        Tokens derived from the table (not in it):
+          ControlHover, ControlPressed   a standard button under the pointer and pressed
+          Overlay        the dimming behind in-window dialogs (with the window's overlay opacity)
+          Scrim          a translucent colour over content that is inert
+    -->
+
+    <!-- ================================================================== light theme -->
+    <Color x:Key="Drivio.Light.Chrome">#FFF3F3F5</Color>
+    <Color x:Key="Drivio.Light.Canvas">#FFFFFFFF</Color>
+    <Color x:Key="Drivio.Light.Pane">#FFFAFAFB</Color>
+    <Color x:Key="Drivio.Light.Line">#FFE1E1E6</Color>
+    <Color x:Key="Drivio.Light.Text">#FF1B1A1F</Color>
+    <Color x:Key="Drivio.Light.TextSecondary">#FF5F5E66</Color>
+    <Color x:Key="Drivio.Light.TextDisabled">#FF9A99A1</Color>
+    <Color x:Key="Drivio.Light.Accent">#FF4E3FA8</Color>
+    <Color x:Key="Drivio.Light.AccentHover">#FF43358F</Color>
+    <Color x:Key="Drivio.Light.AccentPressed">#FF382C79</Color>
+    <Color x:Key="Drivio.Light.OnAccent">#FFFFFFFF</Color>
+    <Color x:Key="Drivio.Light.Selection">#FFE8E4F4</Color>
+    <Color x:Key="Drivio.Light.Hover">#FFF4F3F7</Color>
+    <Color x:Key="Drivio.Light.Control">#FFFDFDFD</Color>
+    <Color x:Key="Drivio.Light.ControlBorder">#FFCFCED6</Color>
+    <Color x:Key="Drivio.Light.Input">#FFFFFFFF</Color>
+    <Color x:Key="Drivio.Light.Success">#FF2E7D32</Color>
+    <Color x:Key="Drivio.Light.Warning">#FF9D5D00</Color>
+    <Color x:Key="Drivio.Light.Danger">#FFC42B1C</Color>
+    <Color x:Key="Drivio.Light.ControlHover">#FFF4F3F7</Color>
+    <Color x:Key="Drivio.Light.ControlPressed">#FFEAE9EF</Color>
+    <Color x:Key="Drivio.Light.Overlay">#FF1B1A1F</Color>
+    <Color x:Key="Drivio.Light.Scrim">#661B1A1F</Color>
+
+    <!-- ================================================================== dark theme -->
+    <Color x:Key="Drivio.Dark.Chrome">#FF202023</Color>
+    <Color x:Key="Drivio.Dark.Canvas">#FF1B1B1E</Color>
+    <Color x:Key="Drivio.Dark.Pane">#FF222226</Color>
+    <Color x:Key="Drivio.Dark.Line">#FF36363C</Color>
+    <Color x:Key="Drivio.Dark.Text">#FFEDEDF0</Color>
+    <Color x:Key="Drivio.Dark.TextSecondary">#FFA6A5AD</Color>
+    <Color x:Key="Drivio.Dark.TextDisabled">#FF75747C</Color>
+    <Color x:Key="Drivio.Dark.Accent">#FFA898F0</Color>
+    <Color x:Key="Drivio.Dark.AccentHover">#FFB8AAF4</Color>
+    <Color x:Key="Drivio.Dark.AccentPressed">#FF9584E6</Color>
+    <Color x:Key="Drivio.Dark.OnAccent">#FF17141F</Color>
+    <Color x:Key="Drivio.Dark.Selection">#FF35314A</Color>
+    <Color x:Key="Drivio.Dark.Hover">#FF28282D</Color>
+    <Color x:Key="Drivio.Dark.Control">#FF2A2A2F</Color>
+    <Color x:Key="Drivio.Dark.ControlBorder">#FF45454C</Color>
+    <Color x:Key="Drivio.Dark.Input">#FF1F1F23</Color>
+    <Color x:Key="Drivio.Dark.Success">#FF6CCB7A</Color>
+    <Color x:Key="Drivio.Dark.Warning">#FFF2C55C</Color>
+    <Color x:Key="Drivio.Dark.Danger">#FFFF99A4</Color>
+    <Color x:Key="Drivio.Dark.ControlHover">#FF323237</Color>
+    <Color x:Key="Drivio.Dark.ControlPressed">#FF27272B</Color>
+    <Color x:Key="Drivio.Dark.Overlay">#FF000000</Color>
+    <Color x:Key="Drivio.Dark.Scrim">#99000000</Color>
+
+    <!-- ================================================================== live colours (dark until a theme is applied) -->
+    <Color x:Key="Drivio.Colors.Chrome">#FF202023</Color>
+    <Color x:Key="Drivio.Colors.Canvas">#FF1B1B1E</Color>
+    <Color x:Key="Drivio.Colors.Pane">#FF222226</Color>
+    <Color x:Key="Drivio.Colors.Line">#FF36363C</Color>
+    <Color x:Key="Drivio.Colors.Text">#FFEDEDF0</Color>
+    <Color x:Key="Drivio.Colors.TextSecondary">#FFA6A5AD</Color>
+    <Color x:Key="Drivio.Colors.TextDisabled">#FF75747C</Color>
+    <Color x:Key="Drivio.Colors.Accent">#FFA898F0</Color>
+    <Color x:Key="Drivio.Colors.AccentHover">#FFB8AAF4</Color>
+    <Color x:Key="Drivio.Colors.AccentPressed">#FF9584E6</Color>
+    <Color x:Key="Drivio.Colors.OnAccent">#FF17141F</Color>
+    <Color x:Key="Drivio.Colors.Selection">#FF35314A</Color>
+    <Color x:Key="Drivio.Colors.Hover">#FF28282D</Color>
+    <Color x:Key="Drivio.Colors.Control">#FF2A2A2F</Color>
+    <Color x:Key="Drivio.Colors.ControlBorder">#FF45454C</Color>
+    <Color x:Key="Drivio.Colors.Input">#FF1F1F23</Color>
+    <Color x:Key="Drivio.Colors.Success">#FF6CCB7A</Color>
+    <Color x:Key="Drivio.Colors.Warning">#FFF2C55C</Color>
+    <Color x:Key="Drivio.Colors.Danger">#FFFF99A4</Color>
+    <Color x:Key="Drivio.Colors.ControlHover">#FF323237</Color>
+    <Color x:Key="Drivio.Colors.ControlPressed">#FF27272B</Color>
+    <Color x:Key="Drivio.Colors.Overlay">#FF000000</Color>
+    <Color x:Key="Drivio.Colors.Scrim">#99000000</Color>
+
+    <!-- ================================================================== live brushes -->
+    <SolidColorBrush x:Key="Drivio.Brushes.Chrome" Color="{StaticResource Drivio.Colors.Chrome}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Canvas" Color="{StaticResource Drivio.Colors.Canvas}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Pane" Color="{StaticResource Drivio.Colors.Pane}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Line" Color="{StaticResource Drivio.Colors.Line}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Text" Color="{StaticResource Drivio.Colors.Text}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.TextSecondary" Color="{StaticResource Drivio.Colors.TextSecondary}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.TextDisabled" Color="{StaticResource Drivio.Colors.TextDisabled}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Accent" Color="{StaticResource Drivio.Colors.Accent}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.AccentHover" Color="{StaticResource Drivio.Colors.AccentHover}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.AccentPressed" Color="{StaticResource Drivio.Colors.AccentPressed}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.OnAccent" Color="{StaticResource Drivio.Colors.OnAccent}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Selection" Color="{StaticResource Drivio.Colors.Selection}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Hover" Color="{StaticResource Drivio.Colors.Hover}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Control" Color="{StaticResource Drivio.Colors.Control}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.ControlBorder" Color="{StaticResource Drivio.Colors.ControlBorder}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Input" Color="{StaticResource Drivio.Colors.Input}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Success" Color="{StaticResource Drivio.Colors.Success}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Warning" Color="{StaticResource Drivio.Colors.Warning}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Danger" Color="{StaticResource Drivio.Colors.Danger}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.ControlHover" Color="{StaticResource Drivio.Colors.ControlHover}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.ControlPressed" Color="{StaticResource Drivio.Colors.ControlPressed}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Overlay" Color="{StaticResource Drivio.Colors.Overlay}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Scrim" Color="{StaticResource Drivio.Colors.Scrim}" />
+
+    <!--
+        ================================================================== aliases of the brush keys before the redesign
+        Templates that are not restyled yet keep these keys; each alias follows the nearest token in both themes
+        (ThemePalette.Aliases lists the same pairs for the run-time switch). Only the keys of the original palette
+        (docs/UI-INVENTORY.md 10.1) are kept; new code uses the tokens above.
+    -->
+    <SolidColorBrush x:Key="Drivio.Brushes.Background" Color="{StaticResource Drivio.Colors.Canvas}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Surface" Color="{StaticResource Drivio.Colors.Canvas}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.SurfaceHover" Color="{StaticResource Drivio.Colors.Hover}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Border" Color="{StaticResource Drivio.Colors.Line}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Foreground" Color="{StaticResource Drivio.Colors.Text}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.ForegroundDim" Color="{StaticResource Drivio.Colors.TextSecondary}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.TitleInactive" Color="{StaticResource Drivio.Colors.Chrome}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.LightSurface" Color="{StaticResource Drivio.Colors.Canvas}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.LightForeground" Color="{StaticResource Drivio.Colors.Text}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Critical" Color="{StaticResource Drivio.Colors.Danger}" />
+    <SolidColorBrush x:Key="Drivio.Brushes.Inert" Color="{StaticResource Drivio.Colors.Scrim}" />
+
+    <!-- The interface font; replaced at run time by the font of the settings. -->
+    <FontFamily x:Key="Drivio.Fonts.Family">Segoe UI</FontFamily>
+
+    <!--
+        The monospace face for drive letters, address previews, host keys and fingerprints (docs/UI.md, Type).
+        Consolas comes first: Windows installs Cascadia Mono as a variable font, and WPF draws such a font in its
+        default (bold) design whatever weight is asked for, so every drive letter would look bold.
+    -->
+    <FontFamily x:Key="Drivio.Fonts.Mono">Consolas, Cascadia Mono</FontFamily>
+
+</ResourceDictionary>

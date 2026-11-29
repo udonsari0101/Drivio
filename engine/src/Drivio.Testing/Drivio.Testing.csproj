@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The test kit: in-memory provider with fault injection, RAM volume, fake engine and stores, and the
+       conformance suites that provider and volume tests derive from. A library that test projects
+       reference - not a test project itself, so it takes the parts of xUnit a library needs. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Drivio.Testing</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.assert" />
+    <PackageReference Include="xunit.extensibility.core" />
+    <!-- The whole of xUnit, for the one piece the two packages above lack: the test-case classes with
+         which a conformance test reports "skipped" at run time. Its build files would mark this library
+         as a test project and its analyzers are meant for test projects, so neither is taken. -->
+    <PackageReference Include="xunit" ExcludeAssets="build;buildMultitargeting;buildTransitive;analyzers" />
+    <!-- A clock that tests move by hand, for everything that takes a TimeProvider. -->
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+</Project>

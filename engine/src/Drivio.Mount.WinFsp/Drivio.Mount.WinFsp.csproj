@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The adapter from the WinFsp driver's callbacks to the file-system seam: mounting, drive letters,
+       shell announcements, the status mapping. The only project that references the driver binding. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Drivio.Mount.WinFsp</RootNamespace>
+    <!-- Driver buffers are wrapped as Memory<byte> without copying; the Windows calls use LibraryImport. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The managed binding of the driver. Its version follows the installed driver (Directory.Packages.props). -->
+    <PackageReference Include="winfsp.net" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The test project is named after the layer, not after the driver. -->
+    <InternalsVisibleTo Include="Drivio.Mount.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Drivio
+Comment=Mount cloud and network storage
+Exec=drivio
+Icon=drivio
+Terminal=false
+Categories=Utility;FileTools;

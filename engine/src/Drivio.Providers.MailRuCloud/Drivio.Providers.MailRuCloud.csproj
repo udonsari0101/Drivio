@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Mail.ru Cloud provider family: the web API v2 of cloud.mail.ru over HTTPS, signed in with the
+       account's e-mail address and password typed into the form (second step through the prompt channel).
+       The shared OAuth package is referenced for its provider HTTP pipeline only (proxy, time limits,
+       Retry-After); there is no browser consent for this service. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Drivio.Providers.MailRuCloud</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.OAuth\Drivio.Providers.OAuth.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Referenced directly (it also comes through Drivio.Core) for its logging source generator. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+</Project>

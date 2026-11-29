@@ -1,0 +1,77 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The file-manager integration: an in-process COM server for Explorer (classic context-menu and drag-and-drop
+    handler, the command objects of the modern context menu, per-user registration).
+
+    It is compiled ahead of time into one native DLL:
+
+        dotnet publish src/Drivio.ShellExtension -c Release -r win-x64 -p:PublishAot=true
+        dotnet publish src/Drivio.ShellExtension -c Release -r win-x86 -p:PublishAot=true
+        dotnet publish src/Drivio.ShellExtension -c Release -r win-arm64 -p:PublishAot=true
+
+    so that Explorer never loads the .NET runtime: the published Drivio.ShellExtension.dll is a native image
+    with its own small run-time library and exports DllGetClassObject, DllCanUnloadNow, DllRegisterServer and
+    DllUnregisterServer. The same sources also build as an ordinary managed library; the unit tests use that
+    form for the parts that need no COM (marker, selection, menu, pipe protocol, registration plan, texts).
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Drivio.ShellExtension</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <!-- Restore the native compiler for this runtime with the ordinary restore, so that the test project can
+         publish the native DLL from inside its build without a restore of its own. -->
+    <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
+    <!-- The in-process COM DLL must match the native Explorer architecture of the installed OS. -->
+    <PlatformTarget Condition="'$(RuntimeIdentifier)' == 'win-x86'">x86</PlatformTarget>
+    <PlatformTarget Condition="'$(RuntimeIdentifier)' == 'win-x64'">x64</PlatformTarget>
+    <PlatformTarget Condition="'$(RuntimeIdentifier)' == 'win-arm64'">ARM64</PlatformTarget>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(PublishAot)' == 'true'">
+    <OptimizationPreference>Size</OptimizationPreference>
+    <IlcGenerateStackTraceData>false</IlcGenerateStackTraceData>
+    <StackTraceSupport>false</StackTraceSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <DebuggerSupport>false</DebuggerSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <ProjectReference Include="..\Drivio.Ipc\Drivio.Ipc.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The native compiler the SDK brings (10.0.8) carries a published security advisory; the servicing
+         release of the line the solution pins (10.0.15, as Microsoft.Extensions) is used instead. The SDK
+         adds the compiler package itself, so the version is set on its known-pack item rather than through a
+         package reference. -->
+    <KnownILCompilerPack Update="@(KnownILCompilerPack)" ILCompilerPackVersion="10.0.15" />
+  </ItemGroup>
+
+  <!--
+    The native linker is found through the script of the compiler package, which runs the Visual Studio
+    environment script; when that script cannot find vswhere on the PATH it writes an error line in front of
+    the linker's folder. Only the last line of the script's output is the folder.
+  -->
+  <Target Name="DrivioUseLinkerFolderOnly" AfterTargets="SetupOSSpecificProps" Condition="'$(_VCVarsAllFound)' == '0' and $(_CppToolsDirectory.Contains(';'))">
+    <PropertyGroup>
+      <_CppToolsDirectory>$(_CppToolsDirectory.Substring($([MSBuild]::Add($(_CppToolsDirectory.LastIndexOf(';')), 1))))</_CppToolsDirectory>
+      <CppLinker>$(_CppToolsDirectory)link.exe</CppLinker>
+      <CppLibCreator>$(_CppToolsDirectory)lib.exe</CppLibCreator>
+    </PropertyGroup>
+  </Target>
+
+  <!-- The texts: the built-in languages of the product, embedded as they are, read by key at run time. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\Drivio.Localization\Resources\*.json" WithCulture="false" LogicalName="Drivio.ShellExtension.Texts.%(Filename)%(Extension)" Link="Texts\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

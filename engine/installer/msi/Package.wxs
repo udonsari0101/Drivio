@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Drivio-<version>-<architecture>.msi: Drivio for every user of the machine, in its native Program Files folder.
+
+  - Feature "Main" (always installed): Drivio.App, Drivio.Host and the libraries they share, the File Explorer
+    extension at shell\Drivio.ShellExtension.dll, LICENSE.txt and the third-party notices, and a Start-menu
+    shortcut to the App.
+  - Feature "Service" (optional, off unless DRIVIO_INSTALL_SERVICE=1 or chosen in the dialog, decision D-04):
+    Drivio.Service, registered with the service control manager the way its own install switch registers it.
+  - Not done by this package, by design: no Explorer registration and no start-up (Run) entry - the installed
+    App writes both for each user -, no firewall rule, no event-log source, no Explorer restart (SVC-011).
+  - Uninstall, for the user who runs it: Drivio.Host.exe with the switch unregister-shell, and with the switch
+    uninstall-cleanup as well when DRIVIO_PURGE_USER_DATA=1 (CLI-005, PER-012). Other signed-out users' data is
+    cleaned only when DRIVIO_PURGE_ALL_USER_DATA=1 is also set. A major upgrade runs none of these actions, so drives
+    and settings survive an update (PER-010).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="!(loc.ProductName)"
+           Manufacturer="!(loc.Manufacturer)"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="0588599C-DBDF-46EF-82EE-BD19E57D2882"
+           Language="1033"
+           Scope="perMachine"
+           InstallerVersion="500"
+           Compressed="yes">
+
+    <SummaryInformation Description="!(loc.PackageDescription)" />
+
+    <!-- Updates install over the old version; per-user data is never touched by an upgrade. The same version
+         is treated as an upgrade too, so that a rebuilt package replaces the installed one instead of being
+         installed beside it (see the ICE61 note in Drivio.Msi.wixproj). -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="!(loc.DowngradeError)" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- The product icon in Settings > Apps (installer/Directory.Build.targets: missing, it fails the build unless
+         the build is explicitly allowed to go without it). -->
+<?ifdef AppIcon ?>
+    <Icon Id="Drivio.ico" SourceFile="$(var.AppIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="Drivio.ico" />
+<?endif?>
+
+    <!-- ===== Supported systems: Windows 10 build 14393 or later and this package's native architecture. ===== -->
+
+    <Property Id="DRIVIO_WINDOWS_BUILD" Secure="yes">
+      <RegistrySearch Id="WindowsBuildSearch" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+                      Name="CurrentBuildNumber" Type="raw" />
+    </Property>
+    <util:QueryNativeMachine />
+    <Launch Condition="Installed OR (DRIVIO_WINDOWS_BUILD &gt;= 14393)" Message="!(loc.RequiresWindows)" />
+    <Launch Condition="Installed OR (WIX_NATIVE_MACHINE = $(var.NativeMachine))" Message="!(loc.RequiresArchitecture)" />
+
+    <!-- ===== Public properties ===== -->
+
+    <!-- 1: select the optional service feature for a new installation. -->
+    <Property Id="DRIVIO_INSTALL_SERVICE" Secure="yes" />
+    <!-- 1: at uninstall, also remove the uninstalling user's configuration, secrets, cache and logs. -->
+    <Property Id="DRIVIO_PURGE_USER_DATA" Secure="yes" />
+    <!-- 1: additionally clean verified, signed-out other-user profiles. Requires DRIVIO_PURGE_USER_DATA=1. -->
+    <Property Id="DRIVIO_PURGE_ALL_USER_DATA" Secure="yes" />
+
+    <!-- Whether a .NET 10 runtime is there to run Drivio.Host.exe at uninstall. Without one the executable
+         would only show the runtime's "install .NET" message, so the two clean-up actions are skipped. The
+         runtime is found the way the .NET host finds it: in the install location .NET registers (32-bit view),
+         or in the default folder. -->
+    <Property Id="DRIVIO_DOTNET10_REGISTERED">
+      <RegistrySearch Id="DotNetInstallLocationSearch" Root="HKLM" Key="SOFTWARE\dotnet\Setup\InstalledVersions\$(var.PackageArchitecture)"
+                      Name="InstallLocation" Type="directory" Bitness="always32">
+        <!-- The FileSearch has no Id of its own: it then shares the DirectorySearch's locator row, which carries the
+             depth (one level of version folders below the framework folder). -->
+        <DirectorySearch Id="DotNetRegisteredRuntimeSearch" Path="shared\Microsoft.NETCore.App" Depth="1">
+          <FileSearch Name="System.Private.CoreLib.dll" MinVersion="10.0.0.0" MaxVersion="10.65535.65535.65535" />
+        </DirectorySearch>
+      </RegistrySearch>
+    </Property>
+    <Property Id="DRIVIO_DOTNET10_DEFAULT">
+      <DirectorySearch Id="DotNetDefaultRuntimeSearch" Path="[ProgramFiles6432Folder]dotnet\shared\Microsoft.NETCore.App" Depth="1">
+        <FileSearch Name="System.Private.CoreLib.dll" MinVersion="10.0.0.0" MaxVersion="10.65535.65535.65535" />
+      </DirectorySearch>
+    </Property>
+
+    <!-- ===== Layout ===== -->
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Drivio">
+        <Directory Id="SHELLFOLDER" Name="shell" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="!(loc.FeatureMainTitle)" Description="!(loc.FeatureMainDescription)"
+             Level="1" AllowAbsent="no" AllowAdvertise="no" Display="expand">
+      <ComponentRef Id="AppExecutable" />
+      <ComponentRef Id="HostExecutable" />
+      <ComponentGroupRef Id="MainFiles" />
+      <ComponentGroupRef Id="ShellExtension" />
+
+      <Feature Id="Service" Title="!(loc.FeatureServiceTitle)" Description="!(loc.FeatureServiceDescription)"
+               Level="1000" AllowAdvertise="no">
+        <Level Value="1" Condition="DRIVIO_INSTALL_SERVICE = 1" />
+        <ComponentRef Id="ServiceExecutable" />
+        <ComponentGroupRef Id="ServiceFiles" />
+      </Feature>
+    </Feature>
+
+    <!-- ===== Main feature ===== -->
+
+    <Component Id="AppExecutable" Directory="INSTALLFOLDER">
+      <File Id="DrivioAppExe" Source="$(var.StagingMain)\Drivio.App.exe" KeyPath="yes">
+        <Shortcut Id="DrivioStartMenuShortcut" Directory="ProgramMenuFolder" Name="!(loc.ShortcutName)"
+                  Description="!(loc.ShortcutDescription)" WorkingDirectory="INSTALLFOLDER" />
+      </File>
+    </Component>
+
+    <Component Id="HostExecutable" Directory="INSTALLFOLDER">
+      <File Id="DrivioHostExe" Source="$(var.StagingMain)\Drivio.Host.exe" KeyPath="yes" />
+    </Component>
+
+    <ComponentGroup Id="MainFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.StagingMain)\**">
+        <Exclude Files="$(var.StagingMain)\Drivio.App.exe" />
+        <Exclude Files="$(var.StagingMain)\Drivio.Host.exe" />
+      </Files>
+    </ComponentGroup>
+
+    <!-- The native-AOT File Explorer extension. A signed sparse package is included only when the build
+         supplied a package-signing certificate; Host registers it for each user alongside the classic menu. -->
+    <ComponentGroup Id="ShellExtension" Directory="SHELLFOLDER">
+      <Component Id="ShellExtensionDll">
+        <File Id="DrivioShellExtensionDll" Source="$(var.StagingShell)\Drivio.ShellExtension.dll" KeyPath="yes" />
+      </Component>
+<?ifdef SparsePackage ?>
+      <Component Id="ShellSparsePackage">
+        <File Id="DrivioShellSparsePackage" Source="$(var.StagingShell)\Drivio.Shell.msix" KeyPath="yes" />
+      </Component>
+      <Component Id="ShellSparseLogo50">
+        <File Id="DrivioShellLogo50" Source="$(var.StagingShell)\Drivio50.png" KeyPath="yes" />
+      </Component>
+      <Component Id="ShellSparseLogo150">
+        <File Id="DrivioShellLogo150" Source="$(var.StagingShell)\Drivio150.png" KeyPath="yes" />
+      </Component>
+      <Component Id="ShellSparseLogo44">
+        <File Id="DrivioShellLogo44" Source="$(var.StagingShell)\Drivio44.png" KeyPath="yes" />
+      </Component>
+      <Component Id="ShellSparseIdentity">
+        <File Id="DrivioShellSparseIdentity" Source="$(var.StagingShell)\Drivio.Shell.identity.xml" KeyPath="yes" />
+      </Component>
+<?endif?>
+    </ComponentGroup>
+
+    <!-- ===== Service feature ===== -->
+
+    <!-- The registration the service's own install switch makes (src/Drivio.Service/Installation): own process,
+         automatic start, Local System, normal error control, no arguments; its description; pre-shutdown time of
+         EngineLimits.ShutdownFlushAllowanceMilliseconds (300 s); an unrestricted service SID; restart after one
+         minute, twice, counted over one day. No event-log source is registered (SVC-011); the one the service
+         may create for itself at run time is removed with it.
+         The failure actions are set by the util extension's ServiceConfig: the Windows Installer SDK documents its
+         own failure-actions table as not working and names a custom action as the workaround. Pre-shutdown time
+         and SID type have no util equivalent and use the MsiServiceConfig table (WIX1149, see the project file). -->
+    <Component Id="ServiceExecutable" Directory="INSTALLFOLDER">
+      <File Id="DrivioServiceExe" Source="$(var.StagingService)\Drivio.Service.exe" KeyPath="yes" />
+      <ServiceInstall Id="DrivioServiceInstall"
+                      Name="DrivioService"
+                      DisplayName="Drivio Service"
+                      Description="Hosts the public Drivio drives, connects them when Windows starts and defines drive letters for elevated programs. Optional."
+                      Type="ownProcess"
+                      Start="auto"
+                      ErrorControl="normal"
+                      Account="LocalSystem"
+                      Vital="yes">
+        <ServiceConfig PreShutdownDelay="300000" ServiceSid="unrestricted" OnInstall="yes" OnReinstall="yes" />
+        <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="none"
+                            RestartServiceDelayInSeconds="60" ResetPeriodInDays="1" />
+      </ServiceInstall>
+      <!-- Stopped before its files are replaced or removed, and removed at uninstall (waiting for both). -->
+      <ServiceControl Id="DrivioServiceStopRemove" Name="DrivioService" Stop="both" Remove="uninstall" Wait="yes" />
+      <!-- Started after installation without waiting: a service that cannot start yet (for example before the
+           WinFsp driver is installed) does not fail the installation; Windows starts it again at boot. -->
+      <ServiceControl Id="DrivioServiceStart" Name="DrivioService" Start="install" Wait="no" />
+      <RemoveRegistryKey Id="DrivioServiceEventSource" Root="HKLM"
+                         Key="SYSTEM\CurrentControlSet\Services\EventLog\Application\Drivio Service" Action="removeOnUninstall" />
+    </Component>
+
+    <ComponentGroup Id="ServiceFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.StagingService)\**">
+        <Exclude Files="$(var.StagingService)\Drivio.Service.exe" />
+      </Files>
+    </ComponentGroup>
+
+    <!-- ===== Uninstall clean-up for the uninstalling user ===== -->
+
+    <!-- Deferred, impersonated: runs as the user who uninstalls, while the files are still there. The exit code is
+         ignored, so that the uninstallation never fails because of them. -->
+    <CustomAction Id="DrivioUnregisterShell" FileRef="DrivioHostExe" ExeCommand="--unregister-shell"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="DrivioUninstallCleanup" FileRef="DrivioHostExe" ExeCommand="--uninstall-cleanup"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <!-- A separate opt-in cleans unloaded, verified other-user profiles under the MSI service token.
+         The host checks that this token is LocalSystem before it enumerates any other profile. -->
+    <CustomAction Id="DrivioUninstallCleanupOtherUsers" FileRef="DrivioHostExe" ExeCommand="--uninstall-cleanup --all-users"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="DrivioUnregisterShell" Before="RemoveFiles"
+              Condition="(REMOVE~=&quot;ALL&quot;) AND (NOT UPGRADINGPRODUCTCODE) AND (DRIVIO_DOTNET10_REGISTERED OR DRIVIO_DOTNET10_DEFAULT)" />
+      <Custom Action="DrivioUninstallCleanup" After="DrivioUnregisterShell"
+              Condition="(REMOVE~=&quot;ALL&quot;) AND (NOT UPGRADINGPRODUCTCODE) AND (DRIVIO_PURGE_USER_DATA = 1) AND (DRIVIO_DOTNET10_REGISTERED OR DRIVIO_DOTNET10_DEFAULT)" />
+      <Custom Action="DrivioUninstallCleanupOtherUsers" After="DrivioUninstallCleanup"
+              Condition="(REMOVE~=&quot;ALL&quot;) AND (NOT UPGRADINGPRODUCTCODE) AND (DRIVIO_PURGE_USER_DATA = 1) AND (DRIVIO_PURGE_ALL_USER_DATA = 1) AND (DRIVIO_DOTNET10_REGISTERED OR DRIVIO_DOTNET10_DEFAULT)" />
+    </InstallExecuteSequence>
+
+    <!-- ===== User interface ===== -->
+
+    <ui:WixUI Id="WixUI_FeatureTree" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+  </Package>
+
+</Wix>

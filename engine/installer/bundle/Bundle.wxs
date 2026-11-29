@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Drivio-Setup-<version>-<architecture>.exe. The first page shows the GPL-3.0 licence of Drivio, with a note on the two
+  prerequisites, and the licences of the parts of the setup program itself. The chain:
+
+    1. WinFsp 2.2, the unmodified MSI of the official release, embedded - only when no WinFsp 2.x is installed. An
+       installed WinFsp 1.x stops the setup with a message: it cannot be upgraded in place (SVC-011).
+    2. .NET Desktop Runtime 10 for this architecture, Microsoft's unmodified installer - only when no 10.x is installed. It is not
+       redistributed: the setup engine downloads it from Microsoft's download location when it is needed and checks
+       it against the pinned size and SHA-512 before running it (DotNetRuntimeMode Download). An offline build embeds
+       it instead (DotNetRuntimeMode Embed, build.ps1 switch EmbedDotNetRuntime).
+    3. Drivio-<version>-<architecture>.msi, embedded.
+
+  Both prerequisites are permanent: removing Drivio leaves them installed, for they are separate products that
+  other programs may use. Command-line variables (WixStdBA, NAME=value):
+    DRIVIO_INSTALL_SERVICE=1   select the optional service for a new installation (decision D-04)
+    DRIVIO_PURGE_USER_DATA=1   with /uninstall: also remove the uninstalling user's data (CLI-005, PER-012)
+    DRIVIO_PURGE_ALL_USER_DATA=1   with /uninstall and DRIVIO_PURGE_USER_DATA=1: also clean verified other users
+
+  The Bundle element is written twice only because its icon attribute exists only when the product icon does
+  (installer/Directory.Build.targets); everything else is in the fragment below.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <?define BundleUpgradeCode = 7908DAB9-1C8F-48ED-9E4C-241DB0E7E4C5 ?>
+
+<?ifdef AppIcon ?>
+  <Bundle Name="!(loc.BundleName)" Manufacturer="!(loc.Manufacturer)" Version="$(var.ProductVersion)"
+          UpgradeCode="$(var.BundleUpgradeCode)" Compressed="yes" IconSourceFile="$(var.AppIcon)">
+    <Chain>
+      <PackageGroupRef Id="DrivioChain" />
+    </Chain>
+  </Bundle>
+<?else?>
+  <Bundle Name="!(loc.BundleName)" Manufacturer="!(loc.Manufacturer)" Version="$(var.ProductVersion)"
+          UpgradeCode="$(var.BundleUpgradeCode)" Compressed="yes">
+    <Chain>
+      <PackageGroupRef Id="DrivioChain" />
+    </Chain>
+  </Bundle>
+<?endif?>
+
+  <Fragment>
+    <BootstrapperApplication>
+      <!-- No options page: the installation folder is the MSI's native Program Files folder. -->
+      <bal:WixStandardBootstrapperApplication Theme="rtfLicense" LicenseFile="$(var.LicenseRtf)"
+                                              ShowVersion="yes" SuppressOptionsUI="yes" />
+    </BootstrapperApplication>
+
+    <Variable Name="DRIVIO_INSTALL_SERVICE" Value="0" bal:Overridable="yes" />
+    <Variable Name="DRIVIO_PURGE_USER_DATA" Value="0" bal:Overridable="yes" />
+    <Variable Name="DRIVIO_PURGE_ALL_USER_DATA" Value="0" bal:Overridable="yes" />
+    <!-- The "Launch" button of the last page starts the App for the user, which then sets itself up for that user
+         (start-up entry, File Explorer extension). -->
+    <Variable Name="LaunchTarget" Value="[ProgramFiles6432Folder]Drivio\Drivio.App.exe" />
+
+    <!-- ===== Detection ===== -->
+
+    <!-- WinFsp 1.x installers used an upgrade code of their own and cannot be upgraded; WinFsp 2.x shares one. -->
+    <util:ProductSearch Id="WinFsp1Search" UpgradeCode="82F812D9-4083-4EF1-8BC8-0F1EDA05B46B" Result="version" Variable="WINFSP1_VERSION" />
+    <util:ProductSearch Id="WinFsp2Search" UpgradeCode="5466A3D8-3AA1-4240-B6A0-3A051940A3EC" Result="version" Variable="WINFSP2_VERSION" />
+    <!-- The highest Microsoft.WindowsDesktop.App 10.x for this package's native architecture. -->
+    <netfx:DotNetCoreSearch Id="DesktopRuntime10Search" RuntimeType="desktop" Platform="$(var.PackageArchitecture)" MajorVersion="10" Variable="DOTNET_DESKTOP10_VERSION" />
+
+    <!-- ===== Refusals (checked for a new installation; never block a repair or an uninstallation) ===== -->
+
+    <!-- Windows 10 build 14393 or later; the native processor must match the package. -->
+    <bal:Condition Message="!(loc.RequiresWindows)" Condition="WixBundleInstalled OR (WindowsBuildNumber &gt;= 14393)" />
+    <bal:Condition Message="!(loc.RequiresArchitecture)" Condition="WixBundleInstalled OR (NativeMachine = $(var.NativeMachine))" />
+    <bal:Condition Message="!(loc.WinFsp1Installed)" Condition="WixBundleInstalled OR (NOT WINFSP1_VERSION)" />
+
+    <!-- ===== Chain ===== -->
+
+    <PackageGroup Id="DrivioChain">
+      <!-- Visible: WinFsp keeps its own entry in Settings > Apps, as when it is installed on its own. -->
+      <MsiPackage Id="WinFsp"
+                  SourceFile="$(var.WinFspMsi)"
+                  Name="prerequisites\winfsp-$(var.WinFspVersion).msi"
+                  InstallCondition="NOT WINFSP2_VERSION"
+                  Permanent="yes"
+                  Visible="yes"
+                  Vital="yes"
+                  Cache="remove" />
+
+<?if $(var.DotNetRuntimeMode) = Embed ?>
+      <ExePackage Id="DotNetDesktopRuntime10"
+                  SourceFile="$(var.DotNetRuntimeExe)"
+                  Name="prerequisites\$(var.DotNetRuntimeFileName)"
+                  DetectCondition="DOTNET_DESKTOP10_VERSION"
+                  InstallArguments="/install /quiet /norestart"
+                  PerMachine="yes"
+                  Permanent="yes"
+                  Vital="yes"
+                  Cache="remove" />
+<?else?>
+      <!-- Downloaded at install time from Microsoft's official download location, only when it is missing; the
+           setup engine refuses a file whose size or SHA-512 differs from the pins (installer/prerequisites.psd1). -->
+      <ExePackage Id="DotNetDesktopRuntime10"
+                  DetectCondition="DOTNET_DESKTOP10_VERSION"
+                  InstallArguments="/install /quiet /norestart"
+                  PerMachine="yes"
+                  Permanent="yes"
+                  Vital="yes"
+                  Cache="remove">
+        <ExePackagePayload Name="$(var.DotNetRuntimeFileName)"
+                           DownloadUrl="$(var.DotNetRuntimeUrl)"
+                           Size="$(var.DotNetRuntimeSize)"
+                           Hash="$(var.DotNetRuntimeSha512)"
+                           ProductName="Microsoft Windows Desktop Runtime $(var.DotNetRuntimeVersion) ($(var.PackageArchitecture))"
+                           Description="Microsoft Windows Desktop Runtime $(var.DotNetRuntimeVersion) ($(var.PackageArchitecture))" />
+      </ExePackage>
+<?endif?>
+
+      <MsiPackage Id="Drivio" SourceFile="$(var.Drivio.Msi.TargetPath)" Vital="yes">
+        <MsiProperty Name="DRIVIO_INSTALL_SERVICE" Value="[DRIVIO_INSTALL_SERVICE]" />
+        <MsiProperty Name="DRIVIO_PURGE_USER_DATA" Value="[DRIVIO_PURGE_USER_DATA]" />
+        <MsiProperty Name="DRIVIO_PURGE_ALL_USER_DATA" Value="[DRIVIO_PURGE_ALL_USER_DATA]" />
+      </MsiPackage>
+    </PackageGroup>
+  </Fragment>
+
+</Wix>

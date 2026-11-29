@@ -1,0 +1,624 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+                    xmlns:tools="clr-namespace:Drivio.App.Tools"
+                    xmlns:settings="clr-namespace:Drivio.App.Settings"
+                    xmlns:shell="clr-namespace:Drivio.App.Shell"
+                    xmlns:hosting="clr-namespace:Drivio.App.Hosting"
+                    xmlns:loc="clr-namespace:Drivio.App.Localization">
+
+    <!--
+        The Tools tab (docs/UI.md, "Tools"): a plain page of commands in three groups under headings; each command
+        is a link with one secondary line under it. The Activity tab (docs/UI.md, "Activity"): second-level text
+        tabs Transfers, Pending uploads, Notices and Programs, each a table; the tab's own commands sit in a bar
+        over its table; the result of the last action in a status line at the bottom.
+    -->
+
+    <!-- A group heading of the Tools page: 14 semibold with a line under it. -->
+    <Style x:Key="Drivio.Tools.Heading" TargetType="ContentControl" BasedOn="{StaticResource Drivio.Heading}">
+        <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+
+    <!-- A command of the Tools page: the link, then its secondary line. -->
+    <Style x:Key="Drivio.Tools.Command" TargetType="StackPanel">
+        <Setter Property="Margin" Value="0,8,0,4" />
+    </Style>
+
+    <Style x:Key="Drivio.Tools.Link" TargetType="Button" BasedOn="{StaticResource Drivio.LinkButton}">
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+    </Style>
+
+    <!-- The secondary line under a command; collapsed while empty. -->
+    <Style x:Key="Drivio.Tools.Line" TargetType="TextBlock" BasedOn="{StaticResource Drivio.Text.Secondary}">
+        <Setter Property="Margin" Value="0,2,0,0" />
+        <Setter Property="Visibility" Value="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static settings:TextVisibilityConverter.Instance}}" />
+    </Style>
+
+    <!-- The bar of a tab's own commands, over its table. -->
+    <Style x:Key="Drivio.Tools.Bar" TargetType="Border">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Drivio.Brushes.Line}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+    <!-- The line under a table's header when the table has no rows. -->
+    <Style x:Key="Drivio.Tools.Empty" TargetType="TextBlock" BasedOn="{StaticResource Drivio.Text.Secondary}">
+        <Setter Property="Margin" Value="14,40,16,0" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
+    <!-- A command inside a table row: a link at the size of the secondary text. -->
+    <Style x:Key="Drivio.Tools.RowLink" TargetType="Button" BasedOn="{StaticResource Drivio.LinkButton}">
+        <Setter Property="Margin" Value="0,0,14,0" />
+    </Style>
+
+    <!-- ============================================================ Tools -->
+    <DataTemplate DataType="{x:Type tools:ToolsViewModel}">
+        <ScrollViewer Padding="24,16,24,24"
+                      Background="{DynamicResource Drivio.Brushes.Canvas}"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Focusable="False"
+                      AutomationProperties.AutomationId="Tools_Scroll">
+            <!-- As wide as the window allows, up to 560 DIP, on the leading side. -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="560" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+
+                    <!-- Configuration -->
+                    <ContentControl Style="{StaticResource Drivio.Tools.Heading}">
+                        <TextBlock Text="{loc:Text ui.more.group.configuration}" TextWrapping="Wrap" />
+                    </ContentControl>
+                    <StackPanel Style="{StaticResource Drivio.Tools.Command}">
+                        <Button Style="{StaticResource Drivio.Tools.Link}"
+                                Command="{Binding ExportCommand}"
+                                Content="{loc:Text tools.export}"
+                                AutomationProperties.AutomationId="Tools_Export"
+                                AutomationProperties.Name="{loc:Text tools.export}" />
+                        <TextBlock Style="{StaticResource Drivio.Tools.Line}" Text="{Binding ExportDisabledReason}" AutomationProperties.AutomationId="Tools_ExportDisabledReason" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Drivio.Tools.Command}">
+                        <Button Style="{StaticResource Drivio.Tools.Link}"
+                                Command="{Binding ImportCommand}"
+                                Content="{loc:Text tools.import}"
+                                AutomationProperties.AutomationId="Tools_Import"
+                                AutomationProperties.Name="{loc:Text tools.import}" />
+                        <TextBlock Style="{StaticResource Drivio.Tools.Line}" Text="{Binding ImportDisabledReason}" AutomationProperties.AutomationId="Tools_ImportDisabledReason" />
+                    </StackPanel>
+
+                    <!-- Maintenance -->
+                    <ContentControl Margin="0,24,0,4" Style="{StaticResource Drivio.Tools.Heading}">
+                        <TextBlock Text="{loc:Text ui.more.group.maintenance}" TextWrapping="Wrap" />
+                    </ContentControl>
+                    <StackPanel Style="{StaticResource Drivio.Tools.Command}">
+                        <Button Style="{StaticResource Drivio.Tools.Link}"
+                                Command="{Binding OpenLogsCommand}"
+                                Content="{loc:Text settings.log.open.folder}"
+                                AutomationProperties.AutomationId="Tools_Logs"
+                                AutomationProperties.Name="{loc:Text settings.log.open.folder}" />
+                        <TextBlock Style="{StaticResource Drivio.Tools.Line}" TextTrimming="CharacterEllipsis" Text="{Binding LogFolder}" ToolTip="{Binding LogFolder}" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Drivio.Tools.Command}">
+                        <Button Style="{StaticResource Drivio.Tools.Link}"
+                                Command="{Binding OpenCacheUsageCommand}"
+                                Content="{loc:Text ui.more.cache.usage}"
+                                AutomationProperties.AutomationId="Tools_CacheUsage"
+                                AutomationProperties.Name="{loc:Text ui.more.cache.usage}" />
+                        <TextBlock Style="{StaticResource Drivio.Tools.Line}" Text="{Binding CacheUsageText}" AutomationProperties.AutomationId="Tools_CacheUsageText" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Drivio.Tools.Command}">
+                        <Button Style="{StaticResource Drivio.Tools.Link}"
+                                Command="{Binding LockCommand}"
+                                Content="{loc:Text tools.lock.now}"
+                                ToolTip="{Binding LockTooltip}"
+                                AutomationProperties.AutomationId="Tools_Lock"
+                                AutomationProperties.Name="{loc:Text tools.lock.now}" />
+                        <TextBlock Style="{StaticResource Drivio.Tools.Line}" Text="{Binding LockDisabledReason}" AutomationProperties.AutomationId="Tools_LockDisabledReason" />
+                    </StackPanel>
+
+                    <!-- Drivio -->
+                    <ContentControl Margin="0,24,0,4" Style="{StaticResource Drivio.Tools.Heading}">
+                        <TextBlock Text="{x:Static hosting:AppEnvironment.ProductName}" />
+                    </ContentControl>
+                    <StackPanel Style="{StaticResource Drivio.Tools.Command}">
+                        <Button Style="{StaticResource Drivio.Tools.Link}"
+                                Command="{Binding AboutCommand}"
+                                Content="{loc:Text tools.about}"
+                                AutomationProperties.AutomationId="Tools_About"
+                                AutomationProperties.Name="{loc:Text tools.about}" />
+                        <TextBlock Style="{StaticResource Drivio.Tools.Line}" Text="{loc:Key {Binding Source=about.version}, Argument={Binding ProductVersion}}" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Drivio.Tools.Command}">
+                        <Button Style="{StaticResource Drivio.Tools.Link}"
+                                Command="{Binding ExitCommand}"
+                                Content="{loc:Text ui.more.exit}"
+                                AutomationProperties.AutomationId="Tools_Exit"
+                                AutomationProperties.Name="{loc:Text ui.more.exit}" />
+                        <TextBlock Style="{StaticResource Drivio.Tools.Line}" Text="{loc:Text ui.more.exit.text}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DataTemplate>
+
+    <!-- ============================================================ Activity -->
+    <DataTemplate DataType="{x:Type tools:MonitorViewModel}">
+        <Grid Background="{DynamicResource Drivio.Brushes.Canvas}" AutomationProperties.AutomationId="Monitor_Page">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <!-- The strip follows docs/UI.md (Transfers, Pending uploads, Notices, Programs); TabIndex is a MonitorView. -->
+            <TabControl Padding="12,0"
+                        Style="{StaticResource Drivio.SubTabs}"
+                        SelectedIndex="{Binding TabIndex, Converter={x:Static tools:MonitorTabOrderConverter.Instance}}"
+                        shell:PageFocus.IsInitial="True"
+                        AutomationProperties.AutomationId="Monitor_Tabs"
+                        AutomationProperties.Name="{loc:Text ui.nav.activity}">
+
+                <!-- ======================================== Transfers in progress -->
+                <TabItem Header="{loc:Text ui.uploads.transfers.title}" AutomationProperties.AutomationId="Monitor_Tab_Transfers">
+                    <Grid>
+                        <ListView Style="{StaticResource Drivio.Table}"
+                                  ItemsSource="{Binding Transfers}"
+                                  AutomationProperties.AutomationId="Monitor_Transfers"
+                                  AutomationProperties.Name="{loc:Text ui.uploads.transfers.title}">
+                            <ListView.View>
+                                <GridView AllowsColumnReorder="False">
+                                    <GridViewColumn Width="260" Header="{loc:Text ui.monitor.column.file}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Transfer.Path}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="150" Header="{loc:Text ui.monitor.column.drive}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding DriveText}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="280" Header="{loc:Text ui.monitor.column.transferred}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <ProgressBar Width="72"
+                                                                 VerticalAlignment="Center"
+                                                                 Style="{StaticResource Drivio.ProgressBar}"
+                                                                 Minimum="0"
+                                                                 Maximum="100"
+                                                                 Value="{Binding Percent, Mode=OneWay}"
+                                                                 IsIndeterminate="{Binding IsIndeterminate}" />
+                                                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                        <Run Text="{Binding StateText, Mode=OneWay}" />
+                                                        <Run Text=" · " />
+                                                        <Run Text="{Binding ProgressText, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="100" Header="{loc:Text ui.monitor.column.rate}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding SpeedText}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="160">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource Drivio.Tools.RowLink}"
+                                                        Command="{Binding DataContext.CancelTransferCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                        CommandParameter="{Binding}"
+                                                        Content="{loc:Text ui.uploads.transfers.cancel}"
+                                                        AutomationProperties.AutomationId="{Binding AutomationKey, StringFormat=Monitor_Transfer_{0}_Cancel}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                        <TextBlock Text="{loc:Text ui.uploads.transfers.empty}" AutomationProperties.AutomationId="Monitor_TransfersEmpty">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Drivio.Tools.Empty}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Transfers.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </TabItem>
+
+                <!-- ======================================== Pending uploads -->
+                <TabItem Header="{loc:Text tools.pending.uploads}" AutomationProperties.AutomationId="Monitor_Tab_PendingUploads">
+                    <DockPanel>
+                        <!-- The tab's command bar: the summary and Retry all, while there is something to retry. -->
+                        <Border DockPanel.Dock="Top"
+                                Style="{StaticResource Drivio.Tools.Bar}"
+                                Visibility="{Binding PendingUploads.Count, Converter={x:Static settings:CountVisibilityConverter.Instance}}">
+                            <DockPanel LastChildFill="True">
+                                <Button DockPanel.Dock="Right"
+                                        Style="{StaticResource Drivio.Button}"
+                                        Command="{Binding RetryAllCommand}"
+                                        Content="{loc:Text ui.uploads.retry.all}"
+                                        AutomationProperties.AutomationId="Monitor_RetryAll" />
+                                <TextBlock VerticalAlignment="Center"
+                                           Style="{StaticResource Drivio.Text.Secondary}"
+                                           Text="{Binding UploadsSummary}"
+                                           AutomationProperties.AutomationId="Monitor_UploadsSummary" />
+                            </DockPanel>
+                        </Border>
+                        <Grid>
+                            <ListView Style="{StaticResource Drivio.Table}"
+                                      ItemsSource="{Binding PendingUploads}"
+                                      AutomationProperties.AutomationId="Monitor_PendingUploads"
+                                      AutomationProperties.Name="{loc:Text tools.pending.uploads}">
+                                <ListView.View>
+                                    <GridView AllowsColumnReorder="False">
+                                        <GridViewColumn Width="200" Header="{loc:Text ui.uploads.column.file}">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding PathText}" />
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                        <GridViewColumn Width="110" Header="{loc:Text ui.uploads.column.drive}">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding DriveText}" TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                        <GridViewColumn Width="130" Header="{loc:Text ui.uploads.column.state}">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,4">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <shell:StatusMark x:Name="Mark" Margin="0,0,6,0" Tone="None" />
+                                                            <TextBlock x:Name="State" Text="{Binding StateText}" TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <TextBlock Style="{StaticResource Drivio.Text.Secondary}"
+                                                                   Foreground="{DynamicResource Drivio.Brushes.Warning}"
+                                                                   Text="{Binding ErrorText}"
+                                                                   Visibility="{Binding ErrorText, Converter={x:Static settings:TextVisibilityConverter.Instance}}" />
+                                                    </StackPanel>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding NeedsAttention}" Value="True">
+                                                            <Setter TargetName="Mark" Property="Tone" Value="Warning" />
+                                                            <Setter TargetName="State" Property="Foreground" Value="{DynamicResource Drivio.Brushes.Warning}" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                        <GridViewColumn Width="80" Header="{loc:Text ui.uploads.column.size}">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding SizeText}" />
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                        <GridViewColumn Width="140" Header="{loc:Text ui.uploads.column.changed}">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding ChangedText}" TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                        <GridViewColumn Width="340">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <WrapPanel>
+                                                        <Button Style="{StaticResource Drivio.Tools.RowLink}"
+                                                                Command="{Binding DataContext.RetryCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                                CommandParameter="{Binding}"
+                                                                IsEnabled="{Binding CanRetry}"
+                                                                Visibility="{Binding IsConflict, Converter={x:Static settings:InverseVisibilityConverter.Instance}}"
+                                                                Content="{loc:Text ui.common.retry}"
+                                                                AutomationProperties.AutomationId="{Binding AutomationKey, StringFormat=Monitor_Upload_{0}_Retry}" />
+                                                        <Button Style="{StaticResource Drivio.Tools.RowLink}"
+                                                                Command="{Binding DataContext.KeepMineCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                                CommandParameter="{Binding}"
+                                                                Visibility="{Binding IsConflict, Converter={StaticResource Drivio.BoolToVisibility}}"
+                                                                Content="{loc:Text ui.uploads.conflict.keep.mine}"
+                                                                AutomationProperties.AutomationId="{Binding AutomationKey, StringFormat=Monitor_Upload_{0}_KeepMine}" />
+                                                        <Button Style="{StaticResource Drivio.Tools.RowLink}"
+                                                                Command="{Binding DataContext.KeepBothCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                                CommandParameter="{Binding}"
+                                                                Visibility="{Binding IsConflict, Converter={StaticResource Drivio.BoolToVisibility}}"
+                                                                Content="{loc:Text ui.uploads.conflict.keep.both}"
+                                                                AutomationProperties.AutomationId="{Binding AutomationKey, StringFormat=Monitor_Upload_{0}_KeepBoth}" />
+                                                        <Button Style="{StaticResource Drivio.Tools.RowLink}"
+                                                                Command="{Binding DataContext.DiscardCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                                CommandParameter="{Binding}"
+                                                                Content="{loc:Text ui.uploads.discard.confirm.title}"
+                                                                AutomationProperties.AutomationId="{Binding AutomationKey, StringFormat=Monitor_Upload_{0}_Discard}" />
+                                                        <Button Style="{StaticResource Drivio.Tools.RowLink}"
+                                                                Command="{Binding DataContext.SaveCopyCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                                CommandParameter="{Binding}"
+                                                                Content="{loc:Text ui.uploads.save.copy.title}"
+                                                                AutomationProperties.AutomationId="{Binding AutomationKey, StringFormat=Monitor_Upload_{0}_SaveCopy}" />
+                                                    </WrapPanel>
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                    </GridView>
+                                </ListView.View>
+                            </ListView>
+                            <TextBlock Text="{loc:Text ui.uploads.empty}" AutomationProperties.AutomationId="Monitor_UploadsEmpty">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Drivio.Tools.Empty}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding PendingUploads.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- ======================================== Notices -->
+                <TabItem Header="{loc:Text ui.monitor.tab.notices}" AutomationProperties.AutomationId="Monitor_Tab_Notices">
+                    <Grid>
+                        <ListView Style="{StaticResource Drivio.Table}"
+                                  ItemsSource="{Binding Notices}"
+                                  AutomationProperties.AutomationId="Monitor_Notices"
+                                  AutomationProperties.Name="{loc:Text ui.monitor.tab.notices}">
+                            <ListView.View>
+                                <GridView AllowsColumnReorder="False">
+                                    <GridViewColumn Width="140" Header="{loc:Text ui.monitor.column.time}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding TimeText}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <!-- The severity: its mark (none for information) and its word, so that it is not told by colour or shape alone. -->
+                                    <GridViewColumn Width="124" Header="{loc:Text ui.monitor.column.severity}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <DockPanel LastChildFill="True">
+                                                    <shell:StatusMark DockPanel.Dock="Left" Margin="0,0,6,0" Tone="{Binding Tone}" />
+                                                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding SeverityText}" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="170" Header="{loc:Text ui.monitor.column.drive}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding DriveText}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="524">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Margin="0,6" Text="{Binding Text}" TextWrapping="Wrap" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                        <TextBlock Text="{loc:Text ui.monitor.notices.empty}" AutomationProperties.AutomationId="Monitor_NoticesEmpty">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Drivio.Tools.Empty}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Notices.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </TabItem>
+
+                <!-- ======================================== Programs (the process monitor) -->
+                <TabItem Header="{loc:Text ui.monitor.tab.programs}" AutomationProperties.AutomationId="Monitor_Tab_Activity">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Drivio.Tools.Bar}">
+                            <DockPanel LastChildFill="False">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource Drivio.Button}"
+                                            Command="{Binding ClearCommand}"
+                                            Content="{loc:Text ui.monitor.clear}"
+                                            AutomationProperties.AutomationId="Monitor_Clear" />
+                                    <Button Margin="8,0,0,0"
+                                            Style="{StaticResource Drivio.Button}"
+                                            Command="{Binding SaveLogCommand}"
+                                            Content="{loc:Text ui.monitor.log}"
+                                            AutomationProperties.AutomationId="Monitor_Log" />
+                                </StackPanel>
+                                <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                                    <mah:ToggleSwitch MinWidth="0"
+                                                      Margin="0,0,16,0"
+                                                      VerticalAlignment="Center"
+                                                      OnContent="{loc:Text ui.monitor.switch}"
+                                                      OffContent="{loc:Text ui.monitor.switch}"
+                                                      IsOn="{Binding IsMonitoring}"
+                                                      AutomationProperties.AutomationId="Monitor_Switch"
+                                                      AutomationProperties.Name="{loc:Text ui.monitor.switch}" />
+                                    <ComboBox Width="200"
+                                              Margin="0,0,8,0"
+                                              ItemsSource="{Binding DriveFilters}"
+                                              DisplayMemberPath="Text"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding DriveFilter}"
+                                              AutomationProperties.AutomationId="Monitor_FilterDrive"
+                                              AutomationProperties.Name="{loc:Text ui.monitor.column.drive}" />
+                                    <ComboBox Width="200"
+                                              ItemsSource="{Binding ProcessFilters}"
+                                              DisplayMemberPath="Text"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding ProcessFilter}"
+                                              AutomationProperties.AutomationId="Monitor_FilterProcess"
+                                              AutomationProperties.Name="{loc:Text ui.monitor.column.process}" />
+                                </WrapPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- The open files of monitored drives (only while there are any); double-click shows one in File Explorer. -->
+                        <StackPanel DockPanel.Dock="Top"
+                                    Margin="16,10,16,6"
+                                    Visibility="{Binding OpenFiles.Count, Converter={x:Static settings:CountVisibilityConverter.Instance}}">
+                            <TextBlock Margin="0,0,0,4" Style="{StaticResource Drivio.Text.Secondary}" Text="{loc:Text ui.monitor.open.files}" />
+                            <ListBox MaxHeight="120"
+                                     BorderBrush="{DynamicResource Drivio.Brushes.Line}"
+                                     BorderThickness="1"
+                                     Padding="2"
+                                     Style="{StaticResource Drivio.PlainList}"
+                                     ItemsSource="{Binding OpenFiles}"
+                                     AutomationProperties.AutomationId="Monitor_OpenFiles"
+                                     AutomationProperties.Name="{loc:Text ui.monitor.open.files}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Background="Transparent" ToolTip="{loc:Text ui.monitor.row.tooltip}">
+                                            <Grid.InputBindings>
+                                                <MouseBinding Gesture="LeftDoubleClick" Command="{Binding DataContext.RevealOpenFileCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" />
+                                            </Grid.InputBindings>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="32" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock VerticalAlignment="Center" Style="{StaticResource Drivio.Text.Mono}" Text="{Binding IoText}" />
+                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Drivio.Text.Secondary}" Text="{Binding ProcessesText}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+
+                        <!-- Paused, nothing monitored, nothing yet; operations the engine could not report. -->
+                        <StackPanel DockPanel.Dock="Top" Margin="16,8,16,0">
+                            <TextBlock Style="{StaticResource Drivio.Text.Secondary}"
+                                       Text="{Binding ActivityHint}"
+                                       Visibility="{Binding ActivityHint, Converter={x:Static settings:TextVisibilityConverter.Instance}}"
+                                       AutomationProperties.AutomationId="Monitor_Hint" />
+                            <TextBlock Style="{StaticResource Drivio.Text.Secondary}"
+                                       Foreground="{DynamicResource Drivio.Brushes.Warning}"
+                                       Text="{Binding DroppedText}"
+                                       Visibility="{Binding DroppedText, Converter={x:Static settings:TextVisibilityConverter.Instance}}"
+                                       AutomationProperties.AutomationId="Monitor_Dropped" />
+                        </StackPanel>
+
+                        <!-- The operations, newest first. -->
+                        <ListView Margin="0,8,0,0"
+                                  Style="{StaticResource Drivio.Table}"
+                                  ItemsSource="{Binding Activity}"
+                                  VirtualizingPanel.IsVirtualizing="True"
+                                  VirtualizingPanel.VirtualizationMode="Recycling"
+                                  AutomationProperties.AutomationId="Monitor_Activity"
+                                  AutomationProperties.Name="{loc:Text ui.monitor.tab.programs}">
+                            <ListView.View>
+                                <GridView AllowsColumnReorder="False">
+                                    <GridViewColumn Width="76" Header="{loc:Text ui.monitor.column.time}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding TimeText}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="140" Header="{loc:Text ui.monitor.column.process}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding ProcessText}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="100" Header="{loc:Text ui.monitor.column.operation}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding OperationText}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="200" Header="{loc:Text ui.monitor.column.file}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource Drivio.LinkButton}"
+                                                        Command="{Binding DataContext.RevealActivityCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip="{Binding PathText}"
+                                                        AutomationProperties.AutomationId="{Binding Sequence, StringFormat=Monitor_Activity_{0}_Reveal}"
+                                                        AutomationProperties.Name="{Binding FileName}">
+                                                    <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="130" Header="{loc:Text ui.monitor.column.drive}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding DriveText}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="76" Header="{loc:Text ui.monitor.column.size}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding SizeText}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="76" Header="{loc:Text ui.monitor.column.duration}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding DurationText}" />
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Width="170" Header="{loc:Text ui.monitor.column.result}">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock x:Name="Result" Text="{Binding ResultText}" TextTrimming="CharacterEllipsis" />
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsFailure}" Value="True">
+                                                        <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource Drivio.Brushes.Warning}" />
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+
+            <!-- The result of the last action (saved log, saved copy, refused action): the area's only live region. -->
+            <Border Grid.Row="1"
+                    BorderBrush="{DynamicResource Drivio.Brushes.Line}"
+                    BorderThickness="0,1,0,0"
+                    Padding="16,6"
+                    Visibility="{Binding StatusText, Converter={x:Static settings:TextVisibilityConverter.Instance}}">
+                <TextBlock Style="{StaticResource Drivio.Text.Secondary}"
+                           Text="{Binding StatusText}"
+                           AutomationProperties.AutomationId="Monitor_Status"
+                           shell:LiveRegion.Mode="Polite" />
+            </Border>
+        </Grid>
+    </DataTemplate>
+
+</ResourceDictionary>

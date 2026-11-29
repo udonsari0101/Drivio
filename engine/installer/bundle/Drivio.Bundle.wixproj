@@ -1,0 +1,67 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+
+  <!--
+    Drivio-Setup-<version>-<architecture>.exe: the setup program. It shows the licence, installs WinFsp 2.2 (embedded) and the
+    .NET Desktop Runtime 10 when they are missing, then the Drivio MSI (embedded). build.ps1 downloads and verifies
+    the WinFsp MSI and passes its path and the runtime's pins in.
+
+    DrivioDotNetRuntimeMode:
+      Download (default)  the setup engine downloads the runtime from Microsoft at install time, only where it is
+                          missing, and checks its size and SHA-512 (DrivioDotNetRuntimeUrl, ...Size, ...Sha512).
+                          The runtime is not redistributed.
+      Embed               the runtime installer (DrivioDotNetRuntimeExe) is embedded, for an offline setup.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Bundle</OutputType>
+    <DrivioArchitecture Condition="'$(DrivioArchitecture)' == ''">x64</DrivioArchitecture>
+    <Platform>$(DrivioArchitecture)</Platform>
+    <InstallerPlatform>$(DrivioArchitecture)</InstallerPlatform>
+    <OutputName>Drivio-Setup-$(DrivioVersion)-$(DrivioArchitecture)</OutputName>
+    <Cultures>en-US</Cultures>
+    <DrivioDotNetRuntimeMode Condition="'$(DrivioDotNetRuntimeMode)' == ''">Download</DrivioDotNetRuntimeMode>
+    <DefineConstants>
+      ProductVersion=$(DrivioVersion);
+      PackageArchitecture=$(DrivioArchitecture);
+      NativeMachine=$(DrivioNativeMachine);
+      LicenseRtf=$(DrivioStagingDir)BundleLicense.rtf;
+      WinFspMsi=$(DrivioWinFspMsi);
+      WinFspVersion=$(DrivioWinFspVersion);
+      DotNetRuntimeMode=$(DrivioDotNetRuntimeMode);
+      DotNetRuntimeVersion=$(DrivioDotNetRuntimeVersion);
+      DotNetRuntimeFileName=$(DrivioDotNetRuntimeFileName);
+      DotNetRuntimeExe=$(DrivioDotNetRuntimeExe);
+      DotNetRuntimeUrl=$(DrivioDotNetRuntimeUrl);
+      DotNetRuntimeSize=$(DrivioDotNetRuntimeSize);
+      DotNetRuntimeSha512=$(DrivioDotNetRuntimeSha512)
+    </DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Bal.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+    <!-- For DotNetCoreSearch only: the latest installed .NET Desktop Runtime 10 for this architecture, found through the .NET
+         hosting layer (hostfxr_get_dotnet_environment_info), which reads the install location .NET registers and
+         lists its shared-framework folders. Burn's own searches cannot enumerate version folders. -->
+    <PackageReference Include="WixToolset.Netfx.wixext" Version="5.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The MSI is built first; the bundle embeds it (its TargetPath arrives as $(var.Drivio.Msi.TargetPath)). -->
+    <ProjectReference Include="..\msi\Drivio.Msi.wixproj" />
+  </ItemGroup>
+
+  <Target Name="DrivioCheckPrerequisiteInputs" BeforeTargets="CoreCompile">
+    <Error Condition="'$(DrivioWinFspMsi)' == '' or !Exists('$(DrivioWinFspMsi)')"
+           Text="The WinFsp MSI is missing (DrivioWinFspMsi='$(DrivioWinFspMsi)'). Build with installer\build.ps1." />
+    <Error Condition="'$(DrivioDotNetRuntimeMode)' != 'Download' and '$(DrivioDotNetRuntimeMode)' != 'Embed'"
+           Text="DrivioDotNetRuntimeMode must be Download or Embed, not '$(DrivioDotNetRuntimeMode)'." />
+    <Error Condition="'$(DrivioDotNetRuntimeVersion)' == '' or '$(DrivioDotNetRuntimeFileName)' == ''"
+           Text="The .NET Desktop Runtime pins are missing (DrivioDotNetRuntimeVersion, DrivioDotNetRuntimeFileName). Build with installer\build.ps1." />
+    <Error Condition="'$(DrivioDotNetRuntimeMode)' == 'Download' and ('$(DrivioDotNetRuntimeUrl)' == '' or '$(DrivioDotNetRuntimeSize)' == '' or '$(DrivioDotNetRuntimeSha512)' == '')"
+           Text="The download of the .NET Desktop Runtime needs DrivioDotNetRuntimeUrl, DrivioDotNetRuntimeSize and DrivioDotNetRuntimeSha512. Build with installer\build.ps1." />
+    <Error Condition="'$(DrivioDotNetRuntimeMode)' == 'Embed' and ('$(DrivioDotNetRuntimeExe)' == '' or !Exists('$(DrivioDotNetRuntimeExe)'))"
+           Text="The .NET Desktop Runtime installer to embed is missing (DrivioDotNetRuntimeExe='$(DrivioDotNetRuntimeExe)'). Build with installer\build.ps1 -EmbedDotNetRuntime." />
+  </Target>
+
+</Project>

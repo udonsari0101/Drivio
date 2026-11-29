@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Filen provider family: the Filen API v3 (gateway, ingest and egest hosts) with client-side encryption
+       of metadata and content, signed in with e-mail address, password and an optional two-factor code. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Drivio.Providers.Filen</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <!-- The shared provider HTTP pipeline (proxy, time limits, Retry-After); no OAuth is used by this family. -->
+    <ProjectReference Include="..\Drivio.Providers.OAuth\Drivio.Providers.OAuth.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Argon2id (key derivation of accounts with authentication version 3) and MD2 / MD4 (version 1). -->
+    <PackageReference Include="BouncyCastle.Cryptography" />
+    <!-- Referenced directly (it also comes through Drivio.Core) for its logging source generator. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+</Project>

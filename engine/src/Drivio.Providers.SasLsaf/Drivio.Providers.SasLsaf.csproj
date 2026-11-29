@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Drivio.Providers.SasLsaf</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <!-- File access is the WebDAV provider's: this package composes it and adds the repository interface. -->
+    <ProjectReference Include="..\Drivio.Providers.WebDav\Drivio.Providers.WebDav.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Referenced directly (it also comes through Drivio.Core) for its logging source generator. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+</Project>

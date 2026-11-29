@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The composition root of the providers: it references every provider package, and nothing else does. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Drivio.Providers</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.BackblazeB2\Drivio.Providers.BackblazeB2.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.AzureStorage\Drivio.Providers.AzureStorage.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.Box\Drivio.Providers.Box.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.DirectCloud\Drivio.Providers.DirectCloud.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.Dropbox\Drivio.Providers.Dropbox.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.Filen\Drivio.Providers.Filen.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.Ftp\Drivio.Providers.Ftp.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.GoogleCloudStorage\Drivio.Providers.GoogleCloudStorage.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.GoogleDrive\Drivio.Providers.GoogleDrive.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.Koofr\Drivio.Providers.Koofr.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.MailRuCloud\Drivio.Providers.MailRuCloud.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.Mega\Drivio.Providers.Mega.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.MicrosoftGraph\Drivio.Providers.MicrosoftGraph.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.OpenDrive\Drivio.Providers.OpenDrive.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.PCloud\Drivio.Providers.PCloud.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.Premiumize\Drivio.Providers.Premiumize.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.S3\Drivio.Providers.S3.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.SasLsaf\Drivio.Providers.SasLsaf.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.Sftp\Drivio.Providers.Sftp.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.SugarSync\Drivio.Providers.SugarSync.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.Swift\Drivio.Providers.Swift.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.UlozTo\Drivio.Providers.UlozTo.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.WebDav\Drivio.Providers.WebDav.csproj" />
+    <ProjectReference Include="..\Drivio.Providers.YandexDisk\Drivio.Providers.YandexDisk.csproj" />
+  </ItemGroup>
+
+</Project>

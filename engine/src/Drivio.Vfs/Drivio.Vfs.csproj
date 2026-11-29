@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The provider-neutral virtual file system: paths, metadata, block cache, staging, upload queue and
+       journal, throttling, change refresh, process policies. Sits between the provider seam and the
+       file-system seam and knows neither a driver nor a protocol. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Drivio.Vfs</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+  </ItemGroup>
+
+</Project>

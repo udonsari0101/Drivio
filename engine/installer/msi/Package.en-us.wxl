@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The texts of the MSI (English). The dialogs themselves are the WiX UI extension's, in its own language files. -->
+<WixLocalization Culture="en-US" Codepage="1252" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="ProductName" Value="Drivio" />
+  <String Id="Manufacturer" Value="udonsari0101" />
+  <String Id="PackageDescription" Value="Drivio - remote storage as Windows drives" />
+  <String Id="DowngradeError" Value="A newer version of Drivio is already installed." />
+  <String Id="RequiresWindows" Value="Drivio needs Windows 10 version 1607 (build 14393) or a later version of Windows." />
+  <String Id="RequiresArchitecture" Value="This Drivio package does not match the native processor architecture of this Windows installation." />
+  <String Id="FeatureMainTitle" Value="Drivio" />
+  <String Id="FeatureMainDescription" Value="The Drivio application, its background engine and the File Explorer extension." />
+  <String Id="FeatureServiceTitle" Value="Drivio Service (optional)" />
+  <String Id="FeatureServiceDescription" Value="A Windows service for public drives, drives that connect before you sign in, and drive letters for programs that run as administrator. Most users do not need it." />
+  <String Id="ShortcutName" Value="Drivio" />
+  <String Id="ShortcutDescription" Value="Mount remote storage as Windows drives" />
+</WixLocalization>

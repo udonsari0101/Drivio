@@ -1,0 +1,13 @@
+<Project>
+
+  <!--
+    Ends the search for Directory.Packages.props: the central package versions of drivio/Directory.Packages.props
+    belong to the product code. The installer projects pin their own packages in their project files - the
+    WiX Toolset 5.0.2 extensions, the same version as the WixToolset.Sdk they name in their Sdk attribute.
+  -->
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+</Project>

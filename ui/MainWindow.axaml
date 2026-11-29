@@ -1,0 +1,60 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Drivio.Desktop"
+        x:Class="Drivio.Desktop.MainWindow"
+        Title="Drivio" Width="1040" Height="680" MinWidth="640" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+  <!-- docs/UI.md "Window": native title bar, tab strip, one page, status bar. -->
+  <Grid RowDefinitions="38,*,24">
+    <Border Classes="chrome" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto" Margin="8,0">
+        <!-- A tab list for assistive technology: one tab stop (the current tab), arrow keys between the tabs. -->
+        <local:NavigationStrip x:Name="Tabs" AutomationProperties.AutomationId="Nav">
+          <local:NavigationTab x:Name="DrivesNavigation" Classes="tab" AutomationProperties.AutomationId="Nav_Drives"
+                               AutomationProperties.PositionInSet="1" AutomationProperties.SizeOfSet="4" />
+          <local:NavigationTab x:Name="ActivityNavigation" Classes="tab" AutomationProperties.AutomationId="Nav_Activity"
+                               AutomationProperties.PositionInSet="2" AutomationProperties.SizeOfSet="4" />
+          <local:NavigationTab x:Name="SettingsNavigation" Classes="tab" AutomationProperties.AutomationId="Nav_Settings"
+                               AutomationProperties.PositionInSet="3" AutomationProperties.SizeOfSet="4" />
+          <local:NavigationTab x:Name="ToolsNavigation" Classes="tab" AutomationProperties.AutomationId="Nav_Tools"
+                               AutomationProperties.PositionInSet="4" AutomationProperties.SizeOfSet="4" />
+        </local:NavigationStrip>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+          <Button x:Name="WorkspaceLock" Classes="link small" VerticalAlignment="Center"
+                  IsVisible="False" AutomationProperties.AutomationId="Nav_Lock" />
+          <Button x:Name="WorkspaceHelp" Classes="link small" VerticalAlignment="Center"
+                  IsVisible="False" Content="?" AutomationProperties.AutomationId="Nav_Help" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ContentControl x:Name="PageContent" Grid.Row="1"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+
+    <Border Grid.Row="2" Classes="chrome" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="12,0">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <TextBlock x:Name="StatusDrives" Classes="caption" VerticalAlignment="Center"
+                     AutomationProperties.AutomationId="Status_Drives" />
+          <Button x:Name="StatusUploads" Classes="link small" VerticalAlignment="Center" IsVisible="False"
+                  AutomationProperties.AutomationId="Status_Uploads" />
+        </StackPanel>
+        <Grid x:Name="MessagePanel" Grid.Column="1" ColumnDefinitions="Auto,*,Auto" IsVisible="False"
+              Background="Transparent" AutomationProperties.AutomationId="Status_Message">
+          <ContentControl x:Name="MessageMark" VerticalAlignment="Center" />
+          <TextBlock x:Name="MessageText" Grid.Column="1" Classes="caption" VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"
+                     AutomationProperties.AutomationId="Status_Message_Text" />
+          <Button x:Name="CancelAction" Grid.Column="2" Classes="link small" VerticalAlignment="Center" IsVisible="False" Margin="12,0,0,0"
+                  AutomationProperties.AutomationId="Status_Message_Cancel" />
+        </Grid>
+        <StackPanel x:Name="EngineStatus" Grid.Column="2" Orientation="Horizontal" Background="Transparent"
+                    AutomationProperties.AutomationId="Status_Engine" AutomationProperties.LiveSetting="Polite">
+          <ContentControl x:Name="EngineMark" VerticalAlignment="Center" />
+          <TextBlock x:Name="EngineText" Classes="caption" VerticalAlignment="Center"
+                     AutomationProperties.AutomationId="Status_Engine_Text" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

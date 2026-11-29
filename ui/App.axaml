@@ -1,0 +1,253 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Drivio.Desktop.App">
+  <!--
+    Design tokens of docs/UI.md ("Tokens"). Every colour of the Avalonia shell lives in this file: the <Token>Brush
+    keys of the table, then Fluent's own control keys mapped onto the same values, so that native controls (buttons,
+    inputs, combo boxes, menus, tool-tips) follow the theme without restyled templates.
+  -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Drivio.Desktop/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="ChromeBrush" Color="#F3F3F5" />
+          <SolidColorBrush x:Key="CanvasBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="PaneBrush" Color="#FAFAFB" />
+          <SolidColorBrush x:Key="LineBrush" Color="#E1E1E6" />
+          <SolidColorBrush x:Key="TextBrush" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5F5E66" />
+          <SolidColorBrush x:Key="TextDisabledBrush" Color="#9A99A1" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#4E3FA8" />
+          <SolidColorBrush x:Key="AccentHoverBrush" Color="#43358F" />
+          <SolidColorBrush x:Key="AccentPressedBrush" Color="#382C79" />
+          <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="SelectionBrush" Color="#E8E4F4" />
+          <SolidColorBrush x:Key="HoverBrush" Color="#F4F3F7" />
+          <SolidColorBrush x:Key="ControlBrush" Color="#FDFDFD" />
+          <SolidColorBrush x:Key="ControlBorderBrush" Color="#CFCED6" />
+          <SolidColorBrush x:Key="InputBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="SuccessBrush" Color="#2E7D32" />
+          <SolidColorBrush x:Key="WarningBrush" Color="#9D5D00" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#C42B1C" />
+
+          <!-- Fluent accent from Accent, AccentHover and AccentPressed (light Fluent fills use Dark1). -->
+          <Color x:Key="SystemAccentColor">#4E3FA8</Color>
+          <Color x:Key="SystemAccentColorDark1">#4E3FA8</Color>
+          <Color x:Key="SystemAccentColorDark2">#43358F</Color>
+          <Color x:Key="SystemAccentColorDark3">#382C79</Color>
+          <Color x:Key="SystemAccentColorLight1">#4E3FA8</Color>
+          <Color x:Key="SystemAccentColorLight2">#43358F</Color>
+          <Color x:Key="SystemAccentColorLight3">#382C79</Color>
+          <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#4E3FA8" />
+          <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush" Color="#FFFFFF" />
+
+          <!-- Fluent control keys on the tokens: Control, ControlBorder, Hover, Line, Input, Text, TextDisabled. -->
+          <SolidColorBrush x:Key="ButtonBackground" Color="#FDFDFD" />
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F4F3F7" />
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#E1E1E6" />
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#FDFDFD" />
+          <SolidColorBrush x:Key="ButtonForeground" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#9A99A1" />
+          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#CFCED6" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#CFCED6" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#CFCED6" />
+          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#E1E1E6" />
+          <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#FAFAFB" />
+          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#CFCED6" />
+          <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#9A99A1" />
+          <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#4E3FA8" />
+          <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#E1E1E6" />
+          <SolidColorBrush x:Key="TextControlForeground" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#9A99A1" />
+          <!-- Placeholders in TextSecondary (6:1 on Input): the search boxes have no other label. Disabled stays TextDisabled. -->
+          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#5F5E66" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#5F5E66" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#5F5E66" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundDisabled" Color="#9A99A1" />
+          <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#4E3FA8" />
+          <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#F4F3F7" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#E1E1E6" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#FAFAFB" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#CFCED6" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#9A99A1" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#9A99A1" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#E1E1E6" />
+          <SolidColorBrush x:Key="ComboBoxForeground" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#9A99A1" />
+          <!-- Keyboard focus on a combo box: Selection tone with an Accent border, not Fluent's accent fill. -->
+          <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#E8E4F4" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushUnfocused" Color="#CFCED6" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#4E3FA8" />
+          <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#5F5E66" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" Color="#5F5E66" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#5F5E66" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#CFCED6" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#F4F3F7" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#E8E4F4" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#E8E4F4" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#E8E4F4" />
+          <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUnchecked" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#9A99A1" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver" Color="#5F5E66" />
+          <SolidColorBrush x:Key="RadioButtonOuterEllipseStroke" Color="#9A99A1" />
+          <SolidColorBrush x:Key="RadioButtonOuterEllipseStrokePointerOver" Color="#5F5E66" />
+          <SolidColorBrush x:Key="ToolTipBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ToolTipForeground" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#CFCED6" />
+          <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#CFCED6" />
+          <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#F4F3F7" />
+          <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#E8E4F4" />
+          <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#1B1A1F" />
+          <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#9A99A1" />
+          <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" Color="#5F5E66" />
+          <SolidColorBrush x:Key="ProgressBarBackground" Color="#E1E1E6" />
+          <SolidColorBrush x:Key="ProgressBarForeground" Color="#4E3FA8" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="ChromeBrush" Color="#202023" />
+          <SolidColorBrush x:Key="CanvasBrush" Color="#1B1B1E" />
+          <SolidColorBrush x:Key="PaneBrush" Color="#222226" />
+          <SolidColorBrush x:Key="LineBrush" Color="#36363C" />
+          <SolidColorBrush x:Key="TextBrush" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A6A5AD" />
+          <SolidColorBrush x:Key="TextDisabledBrush" Color="#75747C" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#A898F0" />
+          <SolidColorBrush x:Key="AccentHoverBrush" Color="#B8AAF4" />
+          <SolidColorBrush x:Key="AccentPressedBrush" Color="#9584E6" />
+          <SolidColorBrush x:Key="OnAccentBrush" Color="#17141F" />
+          <SolidColorBrush x:Key="SelectionBrush" Color="#35314A" />
+          <SolidColorBrush x:Key="HoverBrush" Color="#28282D" />
+          <SolidColorBrush x:Key="ControlBrush" Color="#2A2A2F" />
+          <SolidColorBrush x:Key="ControlBorderBrush" Color="#45454C" />
+          <SolidColorBrush x:Key="InputBrush" Color="#1F1F23" />
+          <SolidColorBrush x:Key="SuccessBrush" Color="#6CCB7A" />
+          <SolidColorBrush x:Key="WarningBrush" Color="#F2C55C" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#FF99A4" />
+
+          <!-- Dark Fluent fills use Light2. -->
+          <Color x:Key="SystemAccentColor">#A898F0</Color>
+          <Color x:Key="SystemAccentColorDark1">#A898F0</Color>
+          <Color x:Key="SystemAccentColorDark2">#9584E6</Color>
+          <Color x:Key="SystemAccentColorDark3">#9584E6</Color>
+          <Color x:Key="SystemAccentColorLight1">#A898F0</Color>
+          <Color x:Key="SystemAccentColorLight2">#A898F0</Color>
+          <Color x:Key="SystemAccentColorLight3">#B8AAF4</Color>
+          <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#A898F0" />
+          <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush" Color="#1B1B1E" />
+
+          <SolidColorBrush x:Key="ButtonBackground" Color="#2A2A2F" />
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#36363C" />
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#28282D" />
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#222226" />
+          <SolidColorBrush x:Key="ButtonForeground" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#75747C" />
+          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#45454C" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#45454C" />
+          <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#45454C" />
+          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#36363C" />
+          <SolidColorBrush x:Key="TextControlBackground" Color="#1F1F23" />
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#1F1F23" />
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1F1F23" />
+          <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#222226" />
+          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#45454C" />
+          <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#75747C" />
+          <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#A898F0" />
+          <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#36363C" />
+          <SolidColorBrush x:Key="TextControlForeground" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#75747C" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#A6A5AD" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#A6A5AD" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#A6A5AD" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundDisabled" Color="#75747C" />
+          <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#9584E6" />
+          <SolidColorBrush x:Key="ComboBoxBackground" Color="#1F1F23" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#28282D" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#28282D" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#222226" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#1F1F23" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#45454C" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#75747C" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#75747C" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#36363C" />
+          <SolidColorBrush x:Key="ComboBoxForeground" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#75747C" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#35314A" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushUnfocused" Color="#45454C" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#A898F0" />
+          <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#A6A5AD" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" Color="#A6A5AD" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#A6A5AD" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#2A2A2F" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#45454C" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#36363C" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#35314A" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#35314A" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#35314A" />
+          <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUnchecked" Color="#1F1F23" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#75747C" />
+          <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver" Color="#A6A5AD" />
+          <SolidColorBrush x:Key="RadioButtonOuterEllipseStroke" Color="#75747C" />
+          <SolidColorBrush x:Key="RadioButtonOuterEllipseStrokePointerOver" Color="#A6A5AD" />
+          <SolidColorBrush x:Key="ToolTipBackground" Color="#2A2A2F" />
+          <SolidColorBrush x:Key="ToolTipForeground" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#45454C" />
+          <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#2A2A2F" />
+          <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#45454C" />
+          <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#36363C" />
+          <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#35314A" />
+          <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#EDEDF0" />
+          <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#75747C" />
+          <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" Color="#A6A5AD" />
+          <SolidColorBrush x:Key="ProgressBarBackground" Color="#36363C" />
+          <SolidColorBrush x:Key="ProgressBarForeground" Color="#A898F0" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <!-- Type and shape (docs/UI.md "Type", rule 7): body 13, radii 3 and 6, controls 28 DIP. -->
+      <x:Double x:Key="ControlContentThemeFontSize">13</x:Double>
+      <CornerRadius x:Key="ControlCornerRadius">3</CornerRadius>
+      <CornerRadius x:Key="OverlayCornerRadius">6</CornerRadius>
+      <x:Double x:Key="ComboBoxMinHeight">28</x:Double>
+      <Thickness x:Key="ComboBoxPadding">8,3,0,3</Thickness>
+      <Thickness x:Key="ListBoxItemPadding">8,0</Thickness>
+      <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace</FontFamily>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#4E3FA8" RegionColor="#FFFFFF" ErrorText="#C42B1C" />
+        <ColorPaletteResources x:Key="Dark" Accent="#A898F0" RegionColor="#1B1B1E" ErrorText="#FF99A4" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="avares://Drivio.Desktop/Theme.axaml" />
+  </Application.Styles>
+</Application>

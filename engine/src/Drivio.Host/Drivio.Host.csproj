@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The background process that owns the mounts: hosts the engine and serves the control pipe.
+       A Windows executable without a window and without a console. -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>Drivio.Host</RootNamespace>
+    <!-- An executable: nothing consumes its types, so its comments are not built into a documentation file. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- The portable package has one Windows Desktop runtime shared by the App, Host and CLI. -->
+  <ItemGroup Condition="'$(DrivioPortablePackage)' == 'true'">
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\..\assets\icons\drivio-drive.ico" Link="drivio-drive.ico"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
+    <ProjectReference Include="..\Drivio.Ipc\Drivio.Ipc.csproj" />
+    <ProjectReference Include="..\Drivio.Engine\Drivio.Engine.csproj" />
+    <!-- WP-SHELL: the Explorer integration's hosting hook (see HostEngineFactories.Default). -->
+    <ProjectReference Include="..\Drivio.Shell\Drivio.Shell.csproj" />
+    <!-- The console texts (help, command-line errors, maintenance outcomes) in the Windows display language. -->
+    <ProjectReference Include="..\Drivio.Localization\Drivio.Localization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Serilog with its logging-abstractions bridge (Serilog.Extensions.Hosting brings Serilog.Extensions.Logging). -->
+    <PackageReference Include="Serilog" />
+    <!-- Not used directly: it lifts the hosting and file-provider abstractions that Serilog.Extensions.Hosting
+         asks for at 10.0.0 to the pinned Microsoft.Extensions version, so that the Host ships the same
+         versions as Drivio.App and Drivio.Service, with which it is installed in one folder. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+
+</Project>

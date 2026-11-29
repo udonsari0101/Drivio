@@ -1,0 +1,63 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+
+  <!--
+    Drivio-<version>-<architecture>.msi: the per-machine Windows Installer package. build.ps1 publishes the
+    executables and stages the installed layout first (DrivioStagingPath); this project only packages it.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <DrivioArchitecture Condition="'$(DrivioArchitecture)' == ''">x64</DrivioArchitecture>
+    <Platform>$(DrivioArchitecture)</Platform>
+    <InstallerPlatform>$(DrivioArchitecture)</InstallerPlatform>
+    <OutputName>Drivio-$(DrivioVersion)-$(DrivioArchitecture)</OutputName>
+    <Cultures>en-US</Cultures>
+    <DefineConstants>
+      ProductVersion=$(DrivioVersion);
+      PackageArchitecture=$(DrivioArchitecture);
+      NativeMachine=$(DrivioNativeMachine);
+      StagingMain=$(DrivioStagingDir)main;
+      StagingService=$(DrivioStagingDir)service;
+      StagingShell=$(DrivioStagingDir)shell;
+      LicenseRtf=$(DrivioStagingDir)License.rtf
+    </DefineConstants>
+  </PropertyGroup>
+
+  <!-- The signed sparse package is optional. Ordinary builds keep the classic menu without a certificate. -->
+  <PropertyGroup Condition="'$(DrivioSparsePackage)' == 'true'">
+    <DefineConstants>$(DefineConstants);SparsePackage=1</DefineConstants>
+  </PropertyGroup>
+
+  <!--
+    Suppressed warnings, each with its reason (every other warning, ICE validation included, fails the build):
+
+    WIX1149  "ServiceConfig functionality is documented ... to not work as expected." The Windows Installer SDK says
+             that of the failure actions (MsiServiceConfigFailureActions) and names a custom action as the way
+             around it; the package sets the failure actions with util:ServiceConfig accordingly. The warning also
+             covers the MsiServiceConfig table, which the package still needs for the two settings no custom action
+             of the WiX extensions offers: the pre-shutdown time (the service saves pending uploads at shutdown,
+             EngineLimits.ShutdownFlushAllowanceMilliseconds) and the unrestricted service SID.
+
+    ICE43,   "Component AppExecutable has non-advertised shortcuts. It should use a registry key under HKCU as its
+    ICE57    KeyPath" / "has both per-user and per-machine data". Both ICEs take the Start-menu folder
+             (ProgramMenuFolder) for a per-user location by its name. The package is per-machine (Scope="perMachine",
+             ALLUSERS=1), so Windows Installer resolves that folder to the Start menu of all users and the shortcut is
+             per-machine data like the file it belongs to. The package writes no per-user data at all (no HKCU
+             registry, no profile folder), which is why the two ICEs have nothing else to find; a key path under HKCU
+             would write a value for the installing user only.
+
+    ICE61    "This product should remove only older versions of itself." The upgrade includes the same version on
+             purpose (MajorUpgrade AllowSameVersionUpgrades="yes"): a package rebuilt without a version change
+             replaces the installed one instead of being installed beside it as a second product.
+  -->
+  <PropertyGroup>
+    <SuppressSpecificWarnings>1149</SuppressSpecificWarnings>
+    <SuppressIces>ICE43;ICE57;ICE61</SuppressIces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+
+</Project>

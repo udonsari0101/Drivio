@@ -1,0 +1,12 @@
+# Prerequisite installers that build.ps1 downloads and verifies (WinFsp, .NET Desktop Runtime).
+# They are third-party binaries: never committed.
+prerequisites/
+
+# Build output, in case a build is pointed at this folder instead of engine/artifacts.
+artifacts/
+bin/
+obj/
+*.msi
+*.exe
+*.wixpdb
+*.cab
