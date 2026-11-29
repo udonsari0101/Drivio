@@ -107,6 +107,11 @@ internal static partial class SftpErrors
             OperationCanceledException => new StorageException(StorageErrorKind.Timeout, $"{operation} timed out.", exception),
             NotSupportedException => new StorageException(StorageErrorKind.NotSupported, $"{operation} is not supported by this server.", exception),
             _ when IsConnectionLoss(exception) => new StorageException(StorageErrorKind.Offline, $"{operation}: the connection to the server was lost.", exception),
+            SshException { Message: "Subsystem 'sftp' could not be executed." } =>
+                new StorageException(StorageErrorKind.NotSupported, "The SSH server refused to start the SFTP subsystem.", exception)
+                {
+                    DetailKey = StorageStringKeys.SftpSubsystemUnavailable,
+                },
             SshException => new StorageException(StorageErrorKind.Unknown, $"{operation} failed: {Trim(exception.Message)}", exception),
             _ => StorageException.From(exception, operation),
         };

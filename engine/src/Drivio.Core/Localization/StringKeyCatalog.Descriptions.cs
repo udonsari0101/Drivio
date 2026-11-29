@@ -437,6 +437,7 @@ public static partial class StringKeyCatalog
         ("error.storage.quota.exceeded", StorageErrors, "The store is full or the account's storage quota is used up.", []),
         ("error.storage.read.only", StorageErrors, "The store, the share or the credentials are read-only and a change was attempted.", []),
         ("error.storage.session.expired", StorageErrors, "The upload session no longer exists on the server; the upload has to restart from the first byte.", []),
+        ("error.storage.sftp.subsystem.unavailable", StorageErrors, "The SSH server refused to start the SFTP subsystem after authentication.", []),
         ("error.storage.throttled", StorageErrors, "The service asked the client to slow down.", []),
         ("error.storage.timeout", StorageErrors, "The server did not answer within the configured time.", []),
         ("error.storage.too.large", StorageErrors, "The file or the request body is larger than the store accepts.", []),

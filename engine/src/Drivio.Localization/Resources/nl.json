@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "De opslag is vol of het accountquotum is bereikt.",
     "error.storage.read.only": "De opslag, gedeelde map of het account is alleen-lezen.",
     "error.storage.session.expired": "De uploadsessie op de server is verlopen. De upload begint opnieuw.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "De opslag heeft gevraagd het tempo te verlagen. Probeer het later opnieuw.",
     "error.storage.timeout": "De server reageerde niet op tijd.",
     "error.storage.too.large": "Het bestand overschrijdt de door de opslag toegestane grootte.",

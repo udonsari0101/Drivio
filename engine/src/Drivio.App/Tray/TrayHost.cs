@@ -83,18 +83,12 @@ internal sealed class NotifyIconTrayHost : ITrayHost
             Name = "Tray_Menu",
             AccessibleName = Hosting.AppEnvironment.ProductName,
         };
-        _menu.Opening += (_, _) =>
+        _menu.Opening += (_, opening) =>
         {
             if (_menuDirty)
             {
                 RebuildMenu();
-            }
-        };
-        _menu.Closed += (_, _) =>
-        {
-            if (_menuDirty)
-            {
-                RebuildMenu();
+                opening.Cancel = _menu.Items.Count == 0;
             }
         };
 
@@ -128,7 +122,17 @@ internal sealed class NotifyIconTrayHost : ITrayHost
     public string Tooltip => _icon.Text;
 
     /// <summary>The menu control (the self-test opens and photographs it).</summary>
-    internal WinForms.ContextMenuStrip Menu => _menu;
+    internal WinForms.ContextMenuStrip Menu
+    {
+        get
+        {
+            if (_menuDirty && !_menu.Visible)
+            {
+                RebuildMenu();
+            }
+            return _menu;
+        }
+    }
 
     /// <summary>The icon shown in the notification area (from <see cref="AppIcon"/>).</summary>
     internal Drawing.Icon? Icon => _icon.Icon;
@@ -142,10 +146,6 @@ internal sealed class NotifyIconTrayHost : ITrayHost
         }
 
         _menuDirty = true;
-        if (!_menu.Visible)
-        {
-            RebuildMenu();
-        }
     }
 
     /// <summary>Puts the icon into the notification area.</summary>
@@ -169,11 +169,9 @@ internal sealed class NotifyIconTrayHost : ITrayHost
 
         _items = items;
         _icon.Text = AppText(tooltip);
+        // Drive status events may arrive continuously while the menu is closed.
+        // Recreate native controls once, using the newest model, when the user opens it.
         _menuDirty = true;
-        if (!_menu.Visible)
-        {
-            RebuildMenu();
-        }
     }
 
     /// <inheritdoc />
@@ -230,14 +228,7 @@ internal sealed class NotifyIconTrayHost : ITrayHost
     private static IEnumerable<TrayMenuItem> Flatten(IEnumerable<TrayMenuItem> items) =>
         items.SelectMany(item => new[] { item }.Concat(Flatten(item.Children)));
 
-    private void OnPresentationApplied(object? sender, EventArgs e)
-    {
-        _menuDirty = true;
-        if (!_menu.Visible)
-        {
-            RebuildMenu();
-        }
-    }
+    private void OnPresentationApplied(object? sender, EventArgs e) => RefreshTheme();
 
     private void RebuildMenu()
     {

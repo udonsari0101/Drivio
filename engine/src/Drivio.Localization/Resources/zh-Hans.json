@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "存储空间已满，或帐户配额已用尽。",
     "error.storage.read.only": "此存储、共享或帐户为只读。",
     "error.storage.session.expired": "服务器上的上传会话已过期。上传将从头开始。",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "存储服务要求降低请求频率。请稍后重试。",
     "error.storage.timeout": "服务器未及时响应。",
     "error.storage.too.large": "文件超过存储服务允许的大小。",

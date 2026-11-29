@@ -135,6 +135,15 @@ public static class ForwardedHandlers
             IDrivioEngine engine = await Items(runtime, c, onDrive, local, ct);
             return await engine.Items.RunOperationAsync(r, c.Progress(ControlEvents.ItemProgress), ct).ConfigureAwait(false);
         });
+        table.Add(ControlMethods.RunDriveSpeedTest, async (c, r, ct) =>
+            await (await Drive(runtime, c, r.DriveId, ct)).Workspace.Engine.Items
+                .RunSpeedTestAsync(r, c.Progress(ControlEvents.DriveSpeedTestProgress), ct).ConfigureAwait(false));
+        table.Add(ControlMethods.CancelDriveSpeedTest, async (c, r, ct) =>
+            await (await Drive(runtime, c, r.DriveId, ct)).Workspace.Engine.Items
+                .CancelSpeedTestAsync(r, ct).ConfigureAwait(false));
+        table.Add(ControlMethods.RetryDriveSpeedTestCleanup, async (c, r, ct) =>
+            await (await Drive(runtime, c, r.DriveId, ct)).Workspace.Engine.Items
+                .RetrySpeedTestCleanupAsync(r, ct).ConfigureAwait(false));
         table.Add(ControlMethods.RefreshFolder, async (c, r, ct) =>
             await (await Items(runtime, c, [r.Path], [], ct)).Items.RefreshFolderAsync(r.Path, ct).ConfigureAwait(false));
         table.Add(ControlMethods.ListTrash, async (c, r, ct) =>

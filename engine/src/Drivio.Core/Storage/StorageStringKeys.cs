@@ -15,6 +15,9 @@ public static class StorageStringKeys
     /// <summary>The prefix of every storage error key.</summary>
     public const string ErrorPrefix = "error.storage.";
 
+    /// <summary>The SSH server refused to start the SFTP subsystem.</summary>
+    public const string SftpSubsystemUnavailable = "error.storage.sftp.subsystem.unavailable";
+
     /// <summary>Every key the storage contracts produce, distinct, in ordinal order.</summary>
     public static IReadOnlyList<string> All { get; } = BuildAll();
 
@@ -30,6 +33,7 @@ public static class StorageStringKeys
         {
             keys.Add(kind.GetMessageKey());
         }
+        keys.Add(SftpSubsystemUnavailable);
 
         return Array.AsReadOnly(keys.ToArray());
     }

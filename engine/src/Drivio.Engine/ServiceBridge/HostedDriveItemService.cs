@@ -46,6 +46,24 @@ internal sealed class HostedDriveItemService(IDriveItemService local, DriveManag
             : local.RunOperationAsync(request, progress, cancellationToken);
     }
 
+    public ValueTask<DriveSpeedTestResult> RunSpeedTestAsync(DriveSpeedTestRequest request,
+        IProgress<DriveSpeedTestProgress>? progress, CancellationToken cancellationToken) =>
+        drives.IsServiceHosted(request.DriveId)
+            ? service.ForwardAsync(ControlMethods.RunDriveSpeedTest, request, progress is null ? null
+                : payload => progress.Report(IpcSerializer.FromPayload<DriveSpeedTestProgress>(IpcChannel.Control, payload)), cancellationToken)
+            : local.RunSpeedTestAsync(request, progress, cancellationToken);
+
+    public ValueTask<EngineResult> CancelSpeedTestAsync(DriveSpeedTestControlRequest request, CancellationToken cancellationToken) =>
+        drives.IsServiceHosted(request.DriveId)
+            ? Forward(ControlMethods.CancelDriveSpeedTest, request, cancellationToken)
+            : local.CancelSpeedTestAsync(request, cancellationToken);
+
+    public ValueTask<DriveSpeedTestResult> RetrySpeedTestCleanupAsync(DriveSpeedTestControlRequest request,
+        CancellationToken cancellationToken) =>
+        drives.IsServiceHosted(request.DriveId)
+            ? Forward(ControlMethods.RetryDriveSpeedTestCleanup, request, cancellationToken)
+            : local.RetrySpeedTestCleanupAsync(request, cancellationToken);
+
     public ValueTask<EngineResult> RefreshFolderAsync(string folderPath, CancellationToken cancellationToken) =>
         Hosted(folderPath)
             ? Forward(ControlMethods.RefreshFolder, new PathRequest(folderPath), cancellationToken)

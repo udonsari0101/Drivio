@@ -341,6 +341,15 @@ internal static class ControlHandlers
             (c, r, ct) => c.Engine.Items.RunOperationAsync(r, c.Progress(ControlEvents.ItemProgress), ct),
             (_, _, _) => ValueTask.FromResult(LockedItemOperation()));
         table.Add(
+            ControlMethods.RunDriveSpeedTest,
+            (c, r, ct) => c.Engine.Items.RunSpeedTestAsync(r, c.Progress(ControlEvents.DriveSpeedTestProgress), ct),
+            (_, _, _) => ValueTask.FromResult(new DriveSpeedTestResult { Error = LockAnswers.LockedError() }));
+        table.Add(ControlMethods.CancelDriveSpeedTest, (c, r, ct) => c.Engine.Items.CancelSpeedTestAsync(r, ct));
+        table.Add(
+            ControlMethods.RetryDriveSpeedTestCleanup,
+            (c, r, ct) => c.Engine.Items.RetrySpeedTestCleanupAsync(r, ct),
+            (_, _, _) => ValueTask.FromResult(new DriveSpeedTestResult { CleanupError = LockAnswers.LockedError() }));
+        table.Add(
             ControlMethods.RefreshFolder,
             (c, r, ct) => c.Engine.Items.RefreshFolderAsync(r.Path, ct),
             (_, _, _) => ValueTask.FromResult(LockAnswers.Result()));

@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "وحدة التخزين ممتلئة أو نفدت حصة الحساب.",
     "error.storage.read.only": "وحدة التخزين أو المشاركة أو الحساب للقراءة فقط.",
     "error.storage.session.expired": "انتهت صلاحية جلسة الرفع على الخادم. سيبدأ الرفع مجددًا من البداية.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "طلبت وحدة التخزين خفض معدل الطلبات. أعد المحاولة لاحقًا.",
     "error.storage.timeout": "لم يستجب الخادم في الوقت المحدد.",
     "error.storage.too.large": "الملف أكبر من الحجم الذي تقبله وحدة التخزين.",

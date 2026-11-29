@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Shramba je polna ali je bila kvota računa porabljena.",
     "error.storage.read.only": "Shramba, mapa v skupni rabi ali račun je na voljo samo za branje.",
     "error.storage.session.expired": "Seja nalaganja v strežniku je potekla. Nalaganje se začne od začetka.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Shramba je zahtevala zmanjšanje hitrosti. Poskusite znova pozneje.",
     "error.storage.timeout": "Strežnik se ni odzval pravočasno.",
     "error.storage.too.large": "Datoteka presega največjo velikost, ki jo dovoljuje shramba.",

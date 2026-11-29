@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "O armazenamento está cheio ou a cota da conta foi atingida.",
     "error.storage.read.only": "O armazenamento, o compartilhamento ou a conta é somente leitura.",
     "error.storage.session.expired": "A sessão de envio expirou no servidor. O envio será reiniciado desde o começo.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "O armazenamento solicitou reduzir o ritmo. Tente novamente mais tarde.",
     "error.storage.timeout": "O servidor não respondeu a tempo.",
     "error.storage.too.large": "O tamanho do arquivo excede o limite aceito pelo armazenamento.",

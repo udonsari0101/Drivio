@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "El almacenamiento está lleno o se alcanzó la cuota de la cuenta.",
     "error.storage.read.only": "El almacenamiento, el recurso compartido o la cuenta es de solo lectura.",
     "error.storage.session.expired": "La sesión de subida caducó en el servidor. La subida se reiniciará desde el principio.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "El almacenamiento solicitó reducir el ritmo. Vuelva a intentarlo más tarde.",
     "error.storage.timeout": "El servidor no respondió a tiempo.",
     "error.storage.too.large": "El tamaño del archivo supera el límite del almacenamiento.",

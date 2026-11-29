@@ -4,6 +4,7 @@ using MahApps.Metro.IconPacks;
 using Drivio.App.Shell;
 using Drivio.Core.Capabilities;
 using Drivio.Core.Drives;
+using Drivio.Core.Engine;
 using Drivio.Core.Providers;
 using Drivio.Localization;
 
@@ -203,6 +204,9 @@ internal sealed partial class DriveRowViewModel : ObservableObject
     /// <summary>True when the open button can be pressed.</summary>
     [ObservableProperty]
     public partial bool CanOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial bool CanSpeedTest { get; private set; }
 
     /// <summary>True when the delete button can be pressed.</summary>
     [ObservableProperty]
@@ -664,6 +668,7 @@ internal sealed partial class DriveRowViewModel : ObservableObject
         // Edit is always offered for a known storage kind: the form opens read-only while the drive is connected.
         CanEdit = ready && snapshot.Definition.FindDescriptor() is not null && !IsCommandRunning;
         CanOpen = allowed.HasFlag(DriveCommands.Open);
+        CanSpeedTest = CanOpen && DriveSpeedTestRequest.CanRun(snapshot);
         CanRemove = ready && allowed.HasFlag(DriveCommands.Remove) && !IsCommandRunning && !engineBusy;
         OpenTooltip = CanOpen ? text[DriveStringKeys.Commands.Open] : text[Drivio.Localization.UiStringKeys.Drives.RowOpenDisabledTooltip];
         RemoveTooltip = CanRemove || !status.IsMounted ? text[DriveStringKeys.Commands.Remove] : text[Drivio.Localization.UiStringKeys.Drives.RowRemoveDisabledTooltip];

@@ -80,9 +80,12 @@ When a system VPN is active, the operating system first chooses the route to the
 | **Background upload** | **Drive options → Transfers**. Keep working after closing a file while Drivio uploads the staged changes. Check **Activity → Pending uploads** for confirmation that they reached the storage. |
 | **Pending uploads and conflicts** | **Activity → Pending uploads**. Retry a failed transfer, save the local changes to another location, or resolve a conflict by uploading your version or keeping both files. |
 | **Transfer limits** | **Drive options → Transfers**. Set separate download and upload limits for mounted file transfers on a drive. |
+| **Speed test** | Open **Speed test** from a supported connected drive's menu. Choose a batch of small or large files, or set the file count and size. Upload and download results are measured separately. |
 | **Read and write cache** | **Settings → Cache**. Choose the cache folder and separate retention times. The Windows client also lets you set a size limit per drive, inspect cached files, and clear the cache. Resolve pending uploads before moving the profile. |
 | **Cache encryption** | **Settings → Cache** in the Windows client. On a cache disk that supports Windows file encryption (EFS), this encrypts newly cached files. |
 | **Previews and refresh** | **Drive options → Files**. Control file previews, preservation of supported metadata, and background refresh of remote listings. |
+
+Speed testing is available on writable SFTP and WebDAV drives that support permanent deletion. Confirm that the server's recycle bin is disabled at the test location. Drivio permanently removes its own temporary files and checks they are gone. The results show before and after space figures when the server supplies them. Snapshots, retention, or other activity on the server can affect these figures.
 
 ### File operations
 
@@ -141,7 +144,7 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 Build on the target OS with the .NET 10 SDK, Go 1.27.4 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
-sh packaging/unix/build.sh 0.1.4 artifacts/release
+sh packaging/unix/build.sh 0.1.5 artifacts/release
 ```
 
 ## License

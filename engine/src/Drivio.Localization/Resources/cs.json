@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Úložiště je plné nebo byla vyčerpána kvóta účtu.",
     "error.storage.read.only": "Úložiště, sdílená složka nebo účet jsou jen pro čtení.",
     "error.storage.session.expired": "Platnost relace odesílání na serveru vypršela. Odesílání začne od začátku.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Úložiště požádalo o zpomalení. Zkuste to později.",
     "error.storage.timeout": "Server neodpověděl včas.",
     "error.storage.too.large": "Soubor přesahuje maximální velikost povolenou úložištěm.",

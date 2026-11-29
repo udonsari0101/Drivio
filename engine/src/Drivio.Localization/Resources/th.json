@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "พื้นที่จัดเก็บเต็มหรือใช้โควตาบัญชีหมดแล้ว",
     "error.storage.read.only": "พื้นที่จัดเก็บ ทรัพยากรที่แชร์ หรือบัญชีเป็นแบบอ่านอย่างเดียว",
     "error.storage.session.expired": "เซสชันอัปโหลดบนเซิร์ฟเวอร์หมดอายุ การอัปโหลดจะเริ่มใหม่ตั้งแต่ต้น",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "บริการจัดเก็บข้อมูลขอให้ลดความถี่ในการส่งคำขอ ลองอีกครั้งในภายหลัง",
     "error.storage.timeout": "เซิร์ฟเวอร์ไม่ตอบกลับภายในเวลาที่กำหนด",
     "error.storage.too.large": "ไฟล์มีขนาดเกินกว่าที่บริการจัดเก็บข้อมูลอนุญาต",

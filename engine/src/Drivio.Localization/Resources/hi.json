@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "स्टोरेज भर गया है या खाते का कोटा समाप्त हो गया है।",
     "error.storage.read.only": "स्टोरेज, शेयर या खाता केवल पढ़ने के लिए है।",
     "error.storage.session.expired": "सर्वर पर अपलोड सत्र की समय-सीमा समाप्त हो गई। अपलोड शुरुआत से फिर शुरू होगा।",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "स्टोरेज ने अनुरोध धीमे करने को कहा। बाद में फिर कोशिश करें।",
     "error.storage.timeout": "सर्वर ने समय पर जवाब नहीं दिया।",
     "error.storage.too.large": "फ़ाइल स्टोरेज में स्वीकार किए जाने वाले आकार से बड़ी है।",

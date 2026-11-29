@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Magazyn jest pełny lub wyczerpano limit miejsca na koncie.",
     "error.storage.read.only": "Magazyn, udział lub konto są tylko do odczytu.",
     "error.storage.session.expired": "Sesja przesyłania na serwerze wygasła. Przesyłanie rozpocznie się od początku.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Magazyn zażądał ograniczenia szybkości. Spróbuj ponownie później.",
     "error.storage.timeout": "Serwer nie odpowiedział na czas.",
     "error.storage.too.large": "Plik jest większy, niż dopuszcza magazyn.",

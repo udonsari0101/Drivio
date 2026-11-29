@@ -131,6 +131,7 @@ public static class ServiceMethods
         ControlMethods.SaveUploadCopy, ControlMethods.GetSaveStatus, ControlMethods.ResolveSaving,
         ControlMethods.GetCacheStatistics, ControlMethods.ListCachedFiles, ControlMethods.DeleteCache,
         ControlMethods.GetItemState, ControlMethods.GetItemMenu, ControlMethods.RunItemOperation,
+        ControlMethods.RunDriveSpeedTest, ControlMethods.CancelDriveSpeedTest, ControlMethods.RetryDriveSpeedTestCleanup,
         ControlMethods.RefreshFolder, ControlMethods.ListTrash, ControlMethods.RunTrashAction,
         ControlMethods.ListRevisions, ControlMethods.GetObjectRetention, ControlMethods.RunRevisionAction, ControlMethods.GetItemLinks,
         ControlMethods.CreateShareLink, ControlMethods.RevokeShareLink, ControlMethods.LockItem,

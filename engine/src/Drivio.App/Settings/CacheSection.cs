@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -156,7 +156,9 @@ internal sealed partial class CacheSection : SettingsSection
     public partial Guid? SelectedDriveId { get; set; }
 
     /// <summary>The cached files of the selected drive, most recently closed first.</summary>
-    public ObservableCollection<CachedFileRow> Files { get; } = [];
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedCommand))]
+    public partial IReadOnlyList<CachedFileRow> Files { get; private set; } = [];
 
     /// <summary>Minimum age in whole days for deleting cached content across all drives.</summary>
     [ObservableProperty]
@@ -226,8 +228,7 @@ internal sealed partial class CacheSection : SettingsSection
     public async Task RefreshFilesAsync()
     {
         long request = ++_filesRequest;
-        Files.Clear();
-        DeleteSelectedCommand.NotifyCanExecuteChanged();
+        Files = [];
         if (Editor.Engine is not { } engine || SelectedDriveId is not { } driveId)
         {
             return;
@@ -241,11 +242,18 @@ internal sealed partial class CacheSection : SettingsSection
                 return;
             }
 
+            PropertyChangedEventHandler selectionChanged = (_, _) => DeleteSelectedCommand.NotifyCanExecuteChanged();
+            var rows = new List<CachedFileRow>(files.Count);
             foreach (CachedFileInfo file in files.Where(file => file.DriveId == driveId))
             {
                 var row = new CachedFileRow(file, Localizer);
-                row.PropertyChanged += (_, _) => DeleteSelectedCommand.NotifyCanExecuteChanged();
-                Files.Add(row);
+                row.PropertyChanged += selectionChanged;
+                rows.Add(row);
+            }
+
+            if (rows.Count > 0)
+            {
+                Files = rows;
             }
         }
         catch (EngineException exception)
@@ -255,8 +263,6 @@ internal sealed partial class CacheSection : SettingsSection
                 Editor.ReportUnreachable(exception);
             }
         }
-
-        DeleteSelectedCommand.NotifyCanExecuteChanged();
 
         bool IsCurrent() => _filesRequest == request && SelectedDriveId == driveId && ReferenceEquals(Editor.Engine, engine);
     }

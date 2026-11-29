@@ -1,0 +1,318 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Drivio.Core.Drives;
+using Drivio.Core.Engine;
+using Drivio.Core.FileSystem;
+using Drivio.Core.Storage;
+
+namespace Drivio.Engine.Runtime;
+
+internal sealed partial class DriveItemService
+{
+    private readonly ConcurrentDictionary<Guid, SpeedTestRun> _speedTests = new();
+
+    public async ValueTask<DriveSpeedTestResult> RunSpeedTestAsync(
+        DriveSpeedTestRequest request, IProgress<DriveSpeedTestProgress>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        Guid id = request.DriveId;
+        if (CheckLock() is { } locked)
+        {
+            return new DriveSpeedTestResult { Error = locked };
+        }
+        if (!ValidSpeedTestRequest(request))
+        {
+            return new DriveSpeedTestResult
+            {
+                Error = ToError(StorageException.InvalidConfiguration("speedTest", "Invalid speed test size or file count."), id),
+            };
+        }
+
+        using var active = new SpeedTestRun(request.RunId);
+        if (!_speedTests.TryAdd(id, active))
+        {
+            return new DriveSpeedTestResult { Error = SpeedTestBusy(id) };
+        }
+
+        try
+        {
+            if (await FindPendingSpeedTestAsync(id, cancellationToken).ConfigureAwait(false) is { } pending)
+            {
+                return NeedsSpeedTestCleanup(pending, EngineError.Create(EngineErrorKind.DriveBusy,
+                    "Remove the previous speed test files before starting another test.", id));
+            }
+
+            (DriveRuntime? drive, DriveConnection? connection, EngineError? unavailable) =
+                GetSpeedTestConnection(id, request.ServerTrashDisabled);
+            if (unavailable is not null)
+            {
+                return new DriveSpeedTestResult { Error = unavailable };
+            }
+            IStorageProvider provider = connection!.Provider;
+            ProviderLimits limits = provider.Info.Limits;
+            if (limits.MaxFileSize is { } maximum && request.FileSizeBytes > maximum
+                || limits.MaxSimpleUploadSize is { } simple && request.FileSizeBytes > simple)
+            {
+                return new DriveSpeedTestResult
+                {
+                    Error = ToError(new StorageException(StorageErrorKind.TooLarge,
+                        "The storage's direct upload limit is smaller than the selected test file size."), id),
+                };
+            }
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken, active.Cancellation.Token, connection.Lifetime.Token);
+            return await RunSpeedTestCoreAsync(request, drive!, connection, provider, progress, linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return new DriveSpeedTestResult { Cancelled = true };
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return new DriveSpeedTestResult { Error = ToError(exception, id, cancellationToken) };
+        }
+        finally
+        {
+            _speedTests.TryRemove(id, out _);
+        }
+    }
+
+    public async ValueTask<EngineResult> CancelSpeedTestAsync(DriveSpeedTestControlRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_speedTests.TryGetValue(request.DriveId, out SpeedTestRun? active) && active.Id == request.RunId)
+        {
+            try
+            {
+                await active.Cancellation.CancelAsync().ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+                // The operation already completed.
+            }
+        }
+        return EngineResult.Success;
+    }
+
+    private async Task<DriveSpeedTestResult> RunSpeedTestCoreAsync(DriveSpeedTestRequest request, DriveRuntime drive,
+        DriveConnection connection, IStorageProvider provider, IProgress<DriveSpeedTestProgress>? progress, CancellationToken token)
+    {
+        long total = request.FileSizeBytes * request.FileCount;
+        var report = new SpeedTestReporter(progress, total, request.FileCount);
+        report.Report(DriveSpeedTestPhase.Preparing, 0, 0, force: true);
+        StorageItem root = await provider.GetRootAsync(token).ConfigureAwait(false);
+        SpaceInfo? before = await ReadSpeedTestSpaceAsync(provider, token).ConfigureAwait(false);
+        if (before?.FreeBytes is { } free && total > free)
+        {
+            return new DriveSpeedTestResult
+            {
+                SpaceBefore = before,
+                Error = ToError(new StorageException(StorageErrorKind.QuotaExceeded,
+                    "The reported free space is smaller than the size of the test files."), request.DriveId),
+            };
+        }
+
+        SpeedTestRecovery recovery = SpeedTestRecovery.Create(request, SpeedTestDestination(drive, connection, provider, root.Id), before);
+        var result = new DriveSpeedTestResult { SpaceBefore = before };
+        var uploaded = new List<StorageItem>(request.FileCount);
+        var uploadOptions = new UploadOptions { Conflict = ConflictPolicy.Fail, AllowPartialNewFile = true };
+        try
+        {
+            TimeSpan uploadTime = TimeSpan.Zero;
+            report.Report(DriveSpeedTestPhase.Uploading, 0, 0, force: true);
+            for (int index = 0; index < request.FileCount; index++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (CheckLock() is { } locked)
+                {
+                    throw new EngineException(locked);
+                }
+                string name = recovery.GetFileName(index);
+                if (await provider.TryGetChildAsync(root.Id, name, token).ConfigureAwait(false) is not null)
+                {
+                    throw StorageException.AlreadyExists(root.Id, name);
+                }
+                // Persist the attempted index before a server can commit anything. Recovery can recognize the
+                // exact bytes even when the final upload response is lost or the host is restarted.
+                SpeedTestRecovery attempted = recovery with { Attempts = index + 1 };
+                await WriteSpeedTestRecoveryAsync(attempted, token).ConfigureAwait(false);
+                recovery = attempted;
+                using var data = new SpeedTestDataStream(recovery.GetFileKey(index), request.FileSizeBytes);
+                using var budgeted = new BudgetedReadStream(data, connection.Session);
+                long baseBytes = index * request.FileSizeBytes;
+                int completedFiles = index;
+                var transferred = new InlineProgress<long>(sent => report.Report(DriveSpeedTestPhase.Uploading,
+                    baseBytes + Math.Clamp(sent, 0, request.FileSizeBytes), completedFiles));
+                long started = Stopwatch.GetTimestamp();
+                StorageItem item = await provider.UploadAsync(UploadTarget.NewChild(root.Id, name), budgeted,
+                    request.FileSizeBytes, uploadOptions, transferred, token).ConfigureAwait(false);
+                uploadTime += Stopwatch.GetElapsedTime(started);
+                if (item.Kind != ItemKind.File || item.Name != name || item.Size is { } size && size != request.FileSizeBytes)
+                {
+                    throw new StorageException(StorageErrorKind.Integrity, "The server did not return the expected test file.");
+                }
+                uploaded.Add(item);
+                report.Report(DriveSpeedTestPhase.Uploading, baseBytes + request.FileSizeBytes, index + 1, force: true);
+            }
+            result = result with { Upload = new DriveSpeedTestMeasurement(total, uploadTime) };
+
+            report.Report(DriveSpeedTestPhase.Downloading, 0, 0, force: true);
+            var buffer = new byte[TransferBudgetChunkBytes];
+            long startedDownload = Stopwatch.GetTimestamp();
+            for (int index = 0; index < uploaded.Count; index++)
+            {
+                if (CheckLock() is { } locked)
+                {
+                    throw new EngineException(locked);
+                }
+                long baseBytes = index * request.FileSizeBytes;
+                await ReadSpeedTestFileAsync(provider, connection.Session, uploaded[index], request.FileSizeBytes,
+                    recovery.GetFileMarker(index), buffer, index, baseBytes, report, token).ConfigureAwait(false);
+                report.Report(DriveSpeedTestPhase.Downloading, baseBytes + request.FileSizeBytes, index + 1, force: true);
+            }
+            result = result with { Download = new DriveSpeedTestMeasurement(total, Stopwatch.GetElapsedTime(startedDownload)) };
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            result = result with { Cancelled = true };
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            result = result with { Error = ToError(exception, request.DriveId, token) };
+        }
+        finally
+        {
+            if (recovery.Attempts != 0)
+            {
+                report.Report(DriveSpeedTestPhase.CleaningUp, 0, 0, force: true);
+            }
+        }
+
+        if (recovery.Attempts > 0)
+        {
+            using var cleanupTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            DriveSpeedTestResult cleanup = await CompleteSpeedTestCleanupAsync(recovery, drive, connection, provider, root.Id,
+                cleanupTimeout.Token).ConfigureAwait(false);
+            result = result with
+            {
+                CleanupError = cleanup.CleanupError,
+                CleanupRunId = cleanup.CleanupRunId,
+                TemporaryLocation = cleanup.TemporaryLocation,
+                SpaceAfter = cleanup.SpaceAfter,
+            };
+        }
+        return result;
+    }
+
+    private static async Task ReadSpeedTestFileAsync(IStorageProvider provider, IVirtualVolumeSession session, StorageItem item,
+        long length, byte[] marker, byte[] buffer, int index, long baseBytes, SpeedTestReporter reporter, CancellationToken cancellationToken)
+    {
+        await using Stream source = await provider.OpenReadAsync(item.Id, 0, null,
+            new ReadOptions { Sequential = true, IfVersion = item.Version }, cancellationToken).ConfigureAwait(false);
+        await source.ReadExactlyAsync(buffer.AsMemory(0, marker.Length), cancellationToken).ConfigureAwait(false);
+        if (!buffer.AsSpan(0, marker.Length).SequenceEqual(marker))
+        {
+            throw new StorageException(StorageErrorKind.Integrity, "The downloaded test file does not match the generated data.");
+        }
+        await session.ReserveTransferAsync(TransferDirection.Download, marker.Length, cancellationToken).ConfigureAwait(false);
+        long count = marker.Length;
+        int read;
+        while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) != 0)
+        {
+            count += read;
+            if (count > length)
+            {
+                break;
+            }
+            await session.ReserveTransferAsync(TransferDirection.Download, read, cancellationToken).ConfigureAwait(false);
+            reporter.Report(DriveSpeedTestPhase.Downloading, baseBytes + count, index);
+        }
+        if (count != length)
+        {
+            throw new StorageException(StorageErrorKind.Integrity, "The downloaded test file has a different length.");
+        }
+    }
+
+    private (DriveRuntime? Drive, DriveConnection? Connection, EngineError? Error) GetSpeedTestConnection(Guid id, bool confirmed)
+    {
+        DriveRuntime? drive = _drives.Find(id);
+        if (drive is null)
+        {
+            return (null, null, EngineError.Create(EngineErrorKind.DriveNotFound, "The drive does not exist.", id));
+        }
+        DriveStatus status = drive.Status;
+        DriveConnection? connection = drive.Connection;
+        if (connection is not { IsLive: true } || !status.IsConnected || !status.IsMounted)
+        {
+            return (null, null, EngineError.Create(EngineErrorKind.NotConnected, "Connect the drive before running a speed test.", id));
+        }
+        if (status.Access != DriveAccessMode.ReadWrite || connection.Effective.IsReadOnly
+            || !DriveSpeedTestRequest.SupportsPermanentCleanup(drive.Definition, connection.Provider.Info.Capabilities))
+        {
+            return (null, null, EngineError.Create(EngineErrorKind.NotSupported, "This drive does not support safe speed test cleanup.", id));
+        }
+        if (DriveSpeedTestRequest.RequiresServerTrashConfirmation(drive.Definition) && !confirmed)
+        {
+            return (null, null, ToError(StorageException.InvalidConfiguration("speedTest",
+                "Confirm that the server's recycle bin is disabled at this test location."), id));
+        }
+        return (drive, connection, null);
+    }
+
+    private static bool ValidSpeedTestRequest(DriveSpeedTestRequest request) =>
+        request.DriveId != Guid.Empty && request.RunId != Guid.Empty
+        && request.FileCount is >= 1 and <= DriveSpeedTestRequest.MaxFileCount
+        && request.FileSizeBytes is >= DriveSpeedTestRequest.MinFileSizeBytes and <= DriveSpeedTestRequest.MaxFileSizeBytes
+        && request.FileSizeBytes * request.FileCount <= DriveSpeedTestRequest.MaxTotalBytes;
+
+    private static EngineError SpeedTestBusy(Guid id) =>
+        EngineError.Create(EngineErrorKind.DriveBusy, "A speed test or its cleanup is already running.", id);
+
+    private sealed class SpeedTestRun(Guid id) : IDisposable
+    {
+        public Guid Id { get; } = id;
+        public CancellationTokenSource Cancellation { get; } = new();
+        public void Dispose() => Cancellation.Dispose();
+    }
+
+    private sealed class SpeedTestReporter(IProgress<DriveSpeedTestProgress>? progress, long totalBytes, int totalFiles)
+    {
+        private readonly object _gate = new();
+        private long _reportedAt;
+        private DriveSpeedTestPhase _phase;
+        private long _completedBytes;
+
+        public void Report(DriveSpeedTestPhase phase, long bytes, int files, bool force = false)
+        {
+            if (progress is null)
+            {
+                return;
+            }
+            lock (_gate)
+            {
+                if (phase < _phase || phase == _phase && bytes < _completedBytes
+                    || !force && Stopwatch.GetElapsedTime(_reportedAt).TotalMilliseconds < 125)
+                {
+                    return;
+                }
+                _phase = phase;
+                _completedBytes = bytes;
+                _reportedAt = Stopwatch.GetTimestamp();
+                try
+                {
+                    progress.Report(new DriveSpeedTestProgress
+                    {
+                        Phase = phase, BytesCompleted = bytes, TotalBytes = totalBytes, FilesCompleted = files, TotalFiles = totalFiles,
+                    });
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException)
+                {
+                    // Loss of a progress recipient must not prevent cleanup.
+                }
+            }
+        }
+    }
+}

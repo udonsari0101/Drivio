@@ -433,6 +433,20 @@ public static class ControlMethods
     public static IpcMethod<ItemOperationRequest, ItemOperationResult> RunItemOperation { get; } = DefineItem<ItemOperationRequest, ItemOperationResult>(
         "items.operation", "IDriveItemService.RunOperationAsync", Long, ControlEvents.ItemProgress);
 
+    /// <summary>Runs and cleans up a drive speed test.</summary>
+    public static IpcMethod<DriveSpeedTestRequest, DriveSpeedTestResult> RunDriveSpeedTest { get; } =
+        DefineItem<DriveSpeedTestRequest, DriveSpeedTestResult>(
+            "items.speedtest.run", "IDriveItemService.RunSpeedTestAsync", Long, ControlEvents.DriveSpeedTestProgress);
+
+    /// <summary>Stops the transfers of a running speed test and lets it complete cleanup, even while locked.</summary>
+    public static IpcMethod<DriveSpeedTestControlRequest, EngineResult> CancelDriveSpeedTest { get; } =
+        Define<DriveSpeedTestControlRequest, EngineResult>("items.speedtest.cancel", "IDriveItemService.CancelSpeedTestAsync");
+
+    /// <summary>Retries cleanup of the named speed test only.</summary>
+    public static IpcMethod<DriveSpeedTestControlRequest, DriveSpeedTestResult> RetryDriveSpeedTestCleanup { get; } =
+        DefineItem<DriveSpeedTestControlRequest, DriveSpeedTestResult>(
+            "items.speedtest.cleanup", "IDriveItemService.RetrySpeedTestCleanupAsync", Long);
+
     /// <summary><c>items.refresh</c>: reads a folder's listing from the storage again.</summary>
     public static IpcMethod<PathRequest, EngineResult> RefreshFolder { get; } = DefineItem<PathRequest, EngineResult>(
         "items.refresh", "IDriveItemService.RefreshFolderAsync", Long);
@@ -524,7 +538,8 @@ public static class ControlMethods
         return definition;
     }
 
-    // Item operations asked for through the control channel are guarded as one operation of the lock.
+    // Item operations asked for through the control channel share one lock guard. Cancelling a running
+    // test uses Define directly so a workspace lock cannot keep that test transferring data.
     private static IpcMethod<TRequest, TResponse> DefineItem<TRequest, TResponse>(
         string name, string member, IpcMethodTraits traits, IpcEvent? progress = null) =>
         Define<TRequest, TResponse>(name, member, GuardedOperation.ItemOperations, traits, progress);

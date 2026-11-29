@@ -61,6 +61,9 @@ internal sealed class NativeNotifyIcon : IDisposable
         get => _text;
         set
         {
+            if (string.Equals(_text, value, StringComparison.Ordinal))
+                return;
+
             _text = value;
             if (_visible)
                 Modify(NifTip);

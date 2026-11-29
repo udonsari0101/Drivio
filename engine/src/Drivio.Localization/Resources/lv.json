@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Krātuve ir pilna vai ir izsmelta konta kvota.",
     "error.storage.read.only": "Krātuve, koplietojums vai konts ir tikai lasāms.",
     "error.storage.session.expired": "Augšupielādes sesija serverī ir beigusies. Augšupielāde sāksies no jauna.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Krātuve pieprasīja samazināt pieprasījumu biežumu. Mēģiniet vēlāk.",
     "error.storage.timeout": "Serveris neatbildēja laikus.",
     "error.storage.too.large": "Fails pārsniedz krātuves atļauto maksimālo lielumu.",

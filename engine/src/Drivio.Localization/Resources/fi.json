@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Tallennustila on täynnä tai tilin kiintiö on käytetty.",
     "error.storage.read.only": "Tallennustila, jaettu resurssi tai tili on vain luku -tilassa.",
     "error.storage.session.expired": "Palvelimen lähetysistunto vanhentui. Lähetys alkaa alusta.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Tallennuspalvelu pyysi vähentämään pyyntöjen määrää. Yritä myöhemmin uudelleen.",
     "error.storage.timeout": "Palvelin ei vastannut ajoissa.",
     "error.storage.too.large": "Tiedosto on suurempi kuin tallennuspalvelu sallii.",

@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Penyimpanan penuh atau kuota akun telah habis.",
     "error.storage.read.only": "Penyimpanan, lokasi berbagi, atau akun bersifat hanya-baca.",
     "error.storage.session.expired": "Sesi unggahan di server telah kedaluwarsa. Unggahan akan dimulai dari awal.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Penyimpanan meminta agar laju permintaan dikurangi. Coba lagi nanti.",
     "error.storage.timeout": "Server tidak merespons tepat waktu.",
     "error.storage.too.large": "Ukuran file melebihi batas penyimpanan.",

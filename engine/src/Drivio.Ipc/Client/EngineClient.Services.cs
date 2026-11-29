@@ -733,6 +733,18 @@ public sealed partial class EngineClient
             return client.InvokeAsync(ControlMethods.RunItemOperation, request, cancellationToken, progress: ProgressOf(ControlEvents.ItemProgress, progress));
         }
 
+        public ValueTask<DriveSpeedTestResult> RunSpeedTestAsync(DriveSpeedTestRequest request,
+            IProgress<DriveSpeedTestProgress>? progress, CancellationToken cancellationToken) =>
+            client.InvokeAsync(ControlMethods.RunDriveSpeedTest, request, cancellationToken,
+                progress: ProgressOf(ControlEvents.DriveSpeedTestProgress, progress));
+
+        public ValueTask<EngineResult> CancelSpeedTestAsync(DriveSpeedTestControlRequest request, CancellationToken cancellationToken) =>
+            client.InvokeAsync(ControlMethods.CancelDriveSpeedTest, request, cancellationToken);
+
+        public ValueTask<DriveSpeedTestResult> RetrySpeedTestCleanupAsync(DriveSpeedTestControlRequest request,
+            CancellationToken cancellationToken) =>
+            client.InvokeAsync(ControlMethods.RetryDriveSpeedTestCleanup, request, cancellationToken);
+
         public ValueTask<EngineResult> RefreshFolderAsync(string folderPath, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(folderPath);

@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "A tárhely megtelt, vagy a fiók kvótája kimerült.",
     "error.storage.read.only": "A tárhely, a megosztás vagy a fiók csak olvasható.",
     "error.storage.session.expired": "A feltöltési munkamenet lejárt a kiszolgálón. A feltöltés elölről kezdődik.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "A tárhely lassítást kért. Próbálja újra később.",
     "error.storage.timeout": "A kiszolgáló nem válaszolt időben.",
     "error.storage.too.large": "A fájl nagyobb a tárhely által engedélyezettnél.",

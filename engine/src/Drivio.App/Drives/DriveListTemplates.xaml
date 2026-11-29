@@ -86,6 +86,11 @@
                   CommandParameter="{Binding}"
                   IsEnabled="{Binding CanOpen}"
                   AutomationProperties.AutomationId="Drive_Menu_MoreActions" />
+        <MenuItem Header="{Binding PlacementTarget.Tag.SpeedTestLabel, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                  Command="{Binding PlacementTarget.Tag.SpeedTestCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                  CommandParameter="{Binding}"
+                  IsEnabled="{Binding CanSpeedTest}"
+                  AutomationProperties.AutomationId="Drive_Menu_SpeedTest" />
         <Separator />
         <MenuItem Header="{loc:Text drive.command.remove, Ellipsis=True}"
                   Command="{Binding PlacementTarget.Tag.RemoveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"

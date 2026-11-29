@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Saugykla pilna arba išnaudota paskyros kvota.",
     "error.storage.read.only": "Saugykla, bendrinamas išteklius arba paskyra yra tik skaitomi.",
     "error.storage.session.expired": "Siuntimo seansas serveryje baigėsi. Siuntimas bus pradėtas iš naujo.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Saugykla paprašė sulėtinti užklausas. Bandykite vėliau.",
     "error.storage.timeout": "Serveris laiku neatsakė.",
     "error.storage.too.large": "Failas viršija didžiausią saugyklos leidžiamą dydį.",

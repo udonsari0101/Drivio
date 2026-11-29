@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Lagringen är full eller kontots lagringskvot är förbrukad.",
     "error.storage.read.only": "Lagringen, den delade resursen eller kontot är skrivskyddat.",
     "error.storage.session.expired": "Uppladdningssessionen på servern har löpt ut. Uppladdningen börjar om från början.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Lagringen begärde färre anrop. Försök igen senare.",
     "error.storage.timeout": "Servern svarade inte i tid.",
     "error.storage.too.large": "Filen är större än vad lagringen tillåter.",

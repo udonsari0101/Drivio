@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Spremište je puno ili je kvota računa potrošena.",
     "error.storage.read.only": "Spremište, zajednička mapa ili račun dostupni su samo za čitanje.",
     "error.storage.session.expired": "Sesija slanja na poslužitelju istekla je. Slanje počinje iznova.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Spremište je zatražilo usporavanje. Pokušajte ponovo kasnije.",
     "error.storage.timeout": "Poslužitelj nije odgovorio na vrijeme.",
     "error.storage.too.large": "Datoteka je veća od dopuštene veličine u spremištu.",

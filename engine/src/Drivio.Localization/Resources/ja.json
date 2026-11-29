@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "ストレージに空きがないか、アカウントの容量上限に達しました。",
     "error.storage.read.only": "ストレージ、共有領域、またはアカウントは読み取り専用です。",
     "error.storage.session.expired": "サーバーでアップロードセッションの有効期限が切れました。最初からアップロードし直します。",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "ストレージから処理速度を落とすよう求められました。しばらくしてから再試行してください。",
     "error.storage.timeout": "制限時間内にサーバーから応答がありませんでした。",
     "error.storage.too.large": "ファイルのサイズがストレージの上限を超えています。",

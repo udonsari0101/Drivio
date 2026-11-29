@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Storan penuh atau kuota akaun telah habis.",
     "error.storage.read.only": "Storan, perkongsian, atau akaun baca sahaja.",
     "error.storage.session.expired": "Sesi muat naik di pelayan telah tamat tempoh. Muat naik akan dimulakan daripada awal.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Storan meminta agar laju permintaan dikurangi. Cuba lagi nanti.",
     "error.storage.timeout": "Pelayan tidak memberi respons dalam tempoh yang ditetapkan.",
     "error.storage.too.large": "Saiz fail melebihi had storan.",

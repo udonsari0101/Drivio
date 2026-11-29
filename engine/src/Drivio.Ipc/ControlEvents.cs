@@ -93,6 +93,9 @@ public static class ControlEvents
     /// <summary><c>items.progress</c>: progress of the item operations (<see cref="ControlMethods.RunItemOperation"/> and its siblings).</summary>
     public static IpcEvent<ItemOperationProgress> ItemProgress { get; } = DefineProgress<ItemOperationProgress>("items.progress");
 
+    /// <summary>Upload, download and cleanup progress for one drive speed test.</summary>
+    public static IpcEvent<DriveSpeedTestProgress> DriveSpeedTestProgress { get; } = DefineProgress<DriveSpeedTestProgress>("items.speedtest.progress");
+
     /// <summary>Every event of the control channel, in table order. The list is immutable.</summary>
     public static IReadOnlyList<IpcEvent> All { get; } = Registry.ToArray().AsReadOnly();
 

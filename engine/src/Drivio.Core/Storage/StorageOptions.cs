@@ -168,6 +168,13 @@ public sealed record UploadOptions
     public ConflictPolicy Conflict { get; init; } = ConflictPolicy.Replace;
 
     /// <summary>
+    /// A disposable test file may be written at its exclusive new name so recovery can find a partial file.
+    /// Providers that stage ordinary uploads may honor this only with <see cref="ConflictPolicy.Fail"/>
+    /// and <see cref="UploadTarget.NewChild"/>. The caller owns cleanup after failure.
+    /// </summary>
+    public bool AllowPartialNewFile { get; init; }
+
+    /// <summary>
     /// With <see cref="ProviderCapabilities.ConditionalWrite"/>: fail with <see cref="StorageErrorKind.Conflict"/>
     /// unless the item being replaced still has this <see cref="StorageItem.Version"/>. Ignored otherwise.
     /// </summary>

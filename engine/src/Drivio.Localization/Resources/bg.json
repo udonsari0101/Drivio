@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Хранилището е пълно или квотата на акаунта е изчерпана.",
     "error.storage.read.only": "Хранилището, споделеният ресурс или акаунтът е само за четене.",
     "error.storage.session.expired": "Сесията за качване на сървъра е изтекла. Качването започва отначало.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Хранилището поиска забавяне на заявките. Опитайте отново по-късно.",
     "error.storage.timeout": "Сървърът не отговори навреме.",
     "error.storage.too.large": "Файлът надвишава допустимия размер на хранилището.",

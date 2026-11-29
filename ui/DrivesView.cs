@@ -9,6 +9,8 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Drivio.Core.Drives;
+using Drivio.Core.Engine;
+using Drivio.Ui;
 
 namespace Drivio.Desktop;
 
@@ -673,6 +675,9 @@ internal sealed class DrivesView
             menu.Items.Add(Entry(prefix + "Open", owner.OpenLabel(), live && connected, () => owner.OpenDriveAsync(_drive0)));
             menu.Items.Add(Entry(prefix + "Edit", owner.T(DriveStringKeys.Commands.Edit, owner.U("Edit", "편집")) + "…",
                 live && DriveFacts.CanEdit(state), () => owner.EditDriveAsync(_drive0.Definition), "F2"));
+            menu.Items.Add(Entry(prefix + "SpeedTest", DriveSpeedTestModel.Title(owner.Localizer) + "…",
+                live && owner.Engine is not null && DriveSpeedTestRequest.CanRun(_drive0),
+                () => DriveSpeedTestDialog.ShowAsync(owner, _drive0)));
             if (_view._compact)
             {
                 menu.Items.Add(Entry(prefix + "Details", owner.T("ui.common.details", owner.U("Details", "세부 정보")), true, () =>

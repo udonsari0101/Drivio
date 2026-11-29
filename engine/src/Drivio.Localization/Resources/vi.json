@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "Bộ lưu trữ đã đầy hoặc đã hết hạn mức tài khoản.",
     "error.storage.read.only": "Bộ lưu trữ, tài nguyên chia sẻ hoặc tài khoản ở chế độ chỉ đọc.",
     "error.storage.session.expired": "Phiên tải lên đã hết hạn trên máy chủ. Quá trình tải lên sẽ bắt đầu lại từ đầu.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "Dịch vụ lưu trữ yêu cầu giảm tần suất gửi yêu cầu. Hãy thử lại sau.",
     "error.storage.timeout": "Máy chủ không phản hồi kịp thời.",
     "error.storage.too.large": "Tệp lớn hơn mức bộ lưu trữ cho phép.",

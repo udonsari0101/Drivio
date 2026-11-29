@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "The storage is full or the account's quota is used up.",
     "error.storage.read.only": "The storage, the share or the account is read-only.",
     "error.storage.session.expired": "The upload session expired on the server. The upload starts again from the beginning.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server’s SFTP service and this account’s access.",
     "error.storage.throttled": "The storage asked to slow down. Try again later.",
     "error.storage.timeout": "The server did not answer in time.",
     "error.storage.too.large": "The file is larger than the storage accepts.",

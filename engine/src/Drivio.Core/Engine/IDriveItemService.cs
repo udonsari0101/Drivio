@@ -829,6 +829,19 @@ public interface IDriveItemService
     /// <returns>The outcome with the counts of succeeded, failed and skipped items.</returns>
     ValueTask<ItemOperationResult> RunOperationAsync(ItemOperationRequest request, IProgress<ItemOperationProgress>? progress, CancellationToken cancellationToken);
 
+    /// <summary>Measures a temporary upload and download, then permanently deletes the test files.</summary>
+    ValueTask<DriveSpeedTestResult> RunSpeedTestAsync(DriveSpeedTestRequest request,
+        IProgress<DriveSpeedTestProgress>? progress, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new DriveSpeedTestResult { Error = EngineError.Create(EngineErrorKind.NotSupported) });
+
+    /// <summary>Requests cancellation while the original call remains open to report cleanup.</summary>
+    ValueTask<EngineResult> CancelSpeedTestAsync(DriveSpeedTestControlRequest request, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(EngineResult.Failure(EngineErrorKind.NotSupported));
+
+    /// <summary>Retries permanent deletion of this run's recorded test files only.</summary>
+    ValueTask<DriveSpeedTestResult> RetrySpeedTestCleanupAsync(DriveSpeedTestControlRequest request, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new DriveSpeedTestResult { CleanupError = EngineError.Create(EngineErrorKind.NotSupported) });
+
     /// <summary>Reads a folder's listing from the storage again and publishes what changed.</summary>
     /// <param name="folderPath">The folder, as a full Windows path on a drive; must not be <see langword="null"/>.</param>
     /// <param name="cancellationToken">Cancels the request.</param>

@@ -11,6 +11,7 @@ using Drivio.Core.Engine;
 using Drivio.Core.Security;
 using Drivio.Core.Settings;
 using Drivio.Localization;
+using Drivio.Ui;
 
 namespace Drivio.App.Drives;
 
@@ -318,6 +319,8 @@ internal sealed partial class DriveListViewModel : ObservableObject, IDriveListC
         && _services.Session.Status.IsStarted
         && !_services.Session.LockStatus.IsLocked;
 
+    public string SpeedTestLabel => DriveSpeedTestModel.Title(_services.Localizer) + "…";
+
     /// <summary>The visible label of the drive list: what a screen reader announces for a part that shows it (never the type name).</summary>
     /// <returns>The list's accessible name ("Drives").</returns>
     public override string ToString() => _services.Localizer[UiStringKeys.Accessibility.DriveList];
@@ -535,6 +538,20 @@ internal sealed partial class DriveListViewModel : ObservableObject, IDriveListC
 
         SelectedRow = row;
         await RunAsync(row, () => _itemBrowser.OpenAsync(row.Snapshot)).ConfigureAwait(true);
+    }
+
+    [RelayCommand]
+    private Task SpeedTestAsync(DriveRowViewModel? row)
+    {
+        if (row is not { CanSpeedTest: true } || !IsReady || _services.Session.Engine is not { } engine)
+            return Task.CompletedTask;
+
+        SelectedRow = row;
+        return RunAsync(row, () =>
+        {
+            new DriveSpeedTestDialog(row.Snapshot, engine.Items, _services.Session, _services.Localizer).ShowDialog();
+            return Task.CompletedTask;
+        });
     }
 
     /// <summary>Removes the drive after the confirmation that names it (DRV-013).</summary>
@@ -897,9 +914,9 @@ internal sealed partial class DriveListViewModel : ObservableObject, IDriveListC
 
     private void OnDriveChanged(object? sender, DriveChange change)
     {
-        // Live status cannot move a row in the unfiltered manual list.
+        // Status does not change the manual order, drive names or storage types.
         if (change is { Kind: DriveChangeKind.StatusChanged, Drive: { } drive }
-            && SortField == DriveSortField.Manual && !IsFiltered
+            && (SortField is DriveSortField.Manual or DriveSortField.Name or DriveSortField.StorageType) && !IsFiltered
             && Rows.FirstOrDefault(row => row.Id == change.DriveId) is { } changed)
         {
             changed.Update(drive, CreateContext());
@@ -949,5 +966,6 @@ internal sealed partial class DriveListViewModel : ObservableObject, IDriveListC
         Synchronize();
         OnPropertyChanged(nameof(CopyMountPointName));
         OnPropertyChanged(nameof(CopyAddressName));
+        OnPropertyChanged(nameof(SpeedTestLabel));
     }
 }

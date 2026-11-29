@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "فضای ذخیره‌سازی پر شده یا سهمیهٔ حساب به پایان رسیده است.",
     "error.storage.read.only": "فضای ذخیره‌سازی، اشتراک یا حساب فقط خواندنی است.",
     "error.storage.session.expired": "نشست بارگذاری روی سرور منقضی شد. بارگذاری از ابتدا آغاز می‌شود.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "فضای ذخیره‌سازی درخواست کرد سرعت درخواست‌ها کم شود. بعداً دوباره امتحان کنید.",
     "error.storage.timeout": "سرور در زمان تعیین‌شده پاسخ نداد.",
     "error.storage.too.large": "اندازهٔ پرونده بیش از اندازهٔ پذیرفتنی فضای ذخیره‌سازی است.",

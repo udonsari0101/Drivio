@@ -357,6 +357,7 @@
     "error.storage.quota.exceeded": "האחסון מלא או שמכסת החשבון נוצלה.",
     "error.storage.read.only": "האחסון, השיתוף או החשבון מוגדרים לקריאה בלבד.",
     "error.storage.session.expired": "תוקף הפעלת ההעלאה בשרת פג. ההעלאה תתחיל מההתחלה.",
+    "error.storage.sftp.subsystem.unavailable": "The SSH server could not start an SFTP session. Check the server SFTP service and the account permissions.",
     "error.storage.throttled": "האחסון ביקש להאט את קצב הבקשות. יש לנסות שוב מאוחר יותר.",
     "error.storage.timeout": "השרת לא הגיב בזמן.",
     "error.storage.too.large": "גודל הקובץ חורג מהמותר באחסון.",

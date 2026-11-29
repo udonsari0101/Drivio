@@ -110,6 +110,10 @@ public sealed partial class SftpStorageProvider
 
         cancellationToken.ThrowIfCancellationRequested();
         options ??= UploadOptions.Default;
+        if (options.AllowPartialNewFile && (target.IsReplace || options.Conflict != ConflictPolicy.Fail))
+        {
+            throw new ArgumentException("A partial upload must have an exclusive new name.", nameof(options));
+        }
         ItemId? subject = target.Existing ?? target.Parent;
         SftpLease lease = await AcquireAsync(state, "Uploading a file", cancellationToken).ConfigureAwait(false);
         try
@@ -118,6 +122,29 @@ public sealed partial class SftpStorageProvider
             if (destination.InPlace)
             {
                 return await WriteInPlaceAsync(lease.Connection, state, destination, content, length, progress, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (options.AllowPartialNewFile)
+            {
+                // The speed test records the destination before any transfer. EXCL prevents replacing a file
+                // another client may have created after the destination lookup.
+                byte[] probe = await OpenNewFileAsync(lease.Connection, destination, destination.Path, cancellationToken).ConfigureAwait(false);
+                bool probeOpen = true;
+                try
+                {
+                    await SftpWriter.WriteAsync(lease.Connection.Raw, probe, 0, content, length, progress, _clock, cancellationToken).ConfigureAwait(false);
+                    SftpFileAttributes attributes = await lease.Connection.Raw.FStatAsync(probe, cancellationToken).ConfigureAwait(false);
+                    await lease.Connection.Raw.CloseAsync(probe, cancellationToken).ConfigureAwait(false);
+                    probeOpen = false;
+                    return ToItem(destination.Id, destination.Name, destination.ParentId, attributes, null);
+                }
+                finally
+                {
+                    if (probeOpen)
+                    {
+                        await CloseQuietlyAsync(lease.Connection, probe).ConfigureAwait(false);
+                    }
+                }
             }
 
             string temporary = RemotePath.Child(destination.ParentPath, RemotePath.TemporaryName("part"));
