@@ -23,7 +23,7 @@ The script writes the MSI and setup EXE to `<ArtifactsPath>\installer\out` and p
 
 ## Install and remove
 
-The MSI installs Drivio, its WireGuard component, and the classic Explorer menu. The optional **Drivio Service** enables public mounts and connections before sign-in. Settings and drives are kept during upgrades.
+The MSI installs Drivio, its WireGuard and Tailscale components, and the classic Explorer menu. The optional **Drivio Service** enables public mounts and connections before sign-in. Settings and drives are kept during upgrades.
 
 Open **Options** to choose the installation folder, Start menu and desktop shortcuts, automatic launch at Windows sign-in, and the optional service. The Start menu shortcut is selected by default. The service requires the default Drivio folder in Program Files. Review the license and check the agreement box before choosing **Install**.
 
@@ -39,7 +39,7 @@ Open **Options** to choose the installation folder, Start menu and desktop short
 
 ## Publishing updates
 
-Set `Version` in `Version.props` before building. For version `0.1.3`, publish a GitHub Release tagged `v0.1.3` and upload the setup EXEs with their generated names, such as `Drivio-Setup-0.1.3-x64.exe`. Drivio uses the matching native architecture and the SHA-256 digest provided by GitHub.
+Set `Version` in `Version.props` before building. For version `0.1.4`, publish a GitHub Release tagged `v0.1.4` and upload the setup EXEs with their generated names, such as `Drivio-Setup-0.1.4-x64.exe`. Drivio uses the matching native architecture and the SHA-256 digest provided by GitHub.
 
 ## Windows 11 context menu
 
