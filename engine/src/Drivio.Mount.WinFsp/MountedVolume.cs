@@ -117,6 +117,13 @@ internal sealed class MountedVolume : IMountedVolume
     /// <inheritdoc/>
     public DateTimeOffset MountedAt { get; private set; }
 
+    /// <inheritdoc/>
+    public void NotifyCapacityChanged()
+    {
+        if (State == MountState.Mounted)
+            _shell.RefreshMountProperties(MountPoint.RootPath);
+    }
+
     /// <summary>The adapter (tests and diagnostics).</summary>
     internal VolumeAdapter Adapter => _adapter;
 

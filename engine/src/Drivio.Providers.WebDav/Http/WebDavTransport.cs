@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Security;
+using Drivio.Core.Storage;
 using Drivio.Providers.WebDav.Configuration;
 
 namespace Drivio.Providers.WebDav.Http;
@@ -73,7 +74,7 @@ internal sealed class WebDavTransport
             sockets.SslOptions = new SslClientAuthenticationOptions
             {
                 EnabledSslProtocols = settings.TlsProtocols,
-                RemoteCertificateValidationCallback = trust.CreateCallback(address.Host),
+                RemoteCertificateValidationCallback = settings.AuthorizeHttpRequest is null ? trust.CreateCallback(address.Host) : null,
             };
         }
 
@@ -82,7 +83,9 @@ internal sealed class WebDavTransport
             sockets.Credentials = SplitDomain(credential);
         }
 
-        var authentication = new WebDavAuthenticationHandler(credentials, platformAuthentication, sockets);
+        HttpMessageHandler handler = settings.AuthorizeHttpRequest is { } authorize
+            ? new AccessGatewayHandler(authorize, sockets) : sockets;
+        var authentication = new WebDavAuthenticationHandler(credentials, platformAuthentication, handler);
         var client = new HttpClient(authentication, disposeHandler: true)
         {
             Timeout = Timeout.InfiniteTimeSpan,
@@ -96,6 +99,26 @@ internal sealed class WebDavTransport
         }
 
         return new WebDavTransport(client, authentication, address);
+    }
+
+    internal sealed class AccessGatewayHandler(Action<HttpRequestMessage> authorize, HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            authorize(request);
+            HttpResponseMessage response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if ((int)response.StatusCode is >= 300 and < 400
+                && response.Headers.Location is { } location && request.RequestUri is { } origin
+                && Uri.TryCreate(origin, location, out Uri? target) && target.Scheme == Uri.UriSchemeHttps
+                && target.AbsolutePath.StartsWith("/cdn-cgi/access/", StringComparison.Ordinal)
+                && (string.Equals(origin.IdnHost, target.IdnHost, StringComparison.OrdinalIgnoreCase)
+                    || target.IdnHost.EndsWith(".cloudflareaccess.com", StringComparison.OrdinalIgnoreCase)))
+            {
+                response.Dispose();
+                throw StorageException.InteractionRequired("Cloudflare Access sign-in for the published WebDAV application");
+            }
+            return response;
+        }
     }
 
     /// <summary>Takes a lease; <c>false</c> when the transport is already disposed.</summary>

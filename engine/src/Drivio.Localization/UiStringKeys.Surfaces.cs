@@ -596,10 +596,10 @@ public static partial class UiStringKeys
         /// <summary>Enable Cloudflare Access for a published private SFTP endpoint.</summary>
         public const string CloudflareAccess = "ui.driveform.vpn.cloudflare";
 
-        /// <summary>Explains the published SFTP hostname required for Cloudflare Access.</summary>
+        /// <summary>Explains the published hostname and HTTPS requirements for Cloudflare Access.</summary>
         public const string CloudflareAccessHint = "ui.driveform.vpn.cloudflare.hint";
 
-        /// <summary>Cloudflare Access requires exactly one published SFTP hostname.</summary>
+        /// <summary>Cloudflare Access requires exactly one published hostname.</summary>
         public const string CloudflareHostRequired = "ui.driveform.vpn.cloudflare.host.required";
 
         /// <summary>Enable Tailscale for a private drive.</summary>

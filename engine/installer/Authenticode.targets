@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup Condition="'$(DrivioSignTool)' != ''">
+    <DrivioSignCommand>&quot;$(DrivioSignTool)&quot; sign /fd SHA256 /s My /sha1 $(DrivioSigningThumbprint) /tr $(DrivioTimestampUrl) /td SHA256</DrivioSignCommand>
+    <DrivioVerifyCommand>&quot;$(DrivioSignTool)&quot; verify /pa /tw</DrivioVerifyCommand>
+  </PropertyGroup>
+
+  <Target Name="SignMsi" Condition="'$(DrivioSignTool)' != ''">
+    <Exec Command="$(DrivioSignCommand) &quot;%(SignMsi.FullPath)&quot;" />
+    <Exec Command="$(DrivioVerifyCommand) &quot;%(SignMsi.FullPath)&quot;" />
+  </Target>
+
+  <Target Name="SignBundleEngine" Condition="'$(DrivioSignTool)' != ''">
+    <Exec Command="$(DrivioSignCommand) &quot;%(SignBundleEngine.FullPath)&quot;" />
+    <Exec Command="$(DrivioVerifyCommand) &quot;%(SignBundleEngine.FullPath)&quot;" />
+  </Target>
+
+  <Target Name="SignBundle" Condition="'$(DrivioSignTool)' != ''">
+    <Exec Command="$(DrivioSignCommand) &quot;%(SignBundle.FullPath)&quot;" />
+    <Exec Command="$(DrivioVerifyCommand) &quot;%(SignBundle.FullPath)&quot;" />
+  </Target>
+</Project>

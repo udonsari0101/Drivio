@@ -148,8 +148,17 @@ public sealed record DriveStatus
     /// </summary>
     public EngineError? Error { get; init; }
 
-    /// <summary>The storage's capacity figures as last read; <see langword="null"/> before the first successful read. A value whose members are all unknown means "unknown capacity".</summary>
+    /// <summary>The storage's last definitive result; <see langword="null"/> while a read is pending or retryable.</summary>
     public SpaceInfo? Space { get; init; }
+
+    /// <summary>A pending read, available figures, or a storage that cannot provide them.</summary>
+    [JsonIgnore]
+    public CapacityState Capacity => Space switch
+    {
+        null => CapacityState.Pending,
+        { IsUnknown: true } => CapacityState.Unavailable,
+        _ => CapacityState.Available,
+    };
 
     /// <summary>When <see cref="Space"/> was read; <see langword="null"/> when it never was.</summary>
     public DateTimeOffset? SpaceAsOfUtc { get; init; }

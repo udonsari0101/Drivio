@@ -610,8 +610,17 @@ public static class DriveStringKeys
     /// <summary>Texts of the drive row that are computed from the status.</summary>
     public static class Row
     {
+        /// <summary>Capacity sentence when only free space is known. Argument: free size.</summary>
+        public const string CapacityFree = "drive.row.capacity.free";
+
         /// <summary>Capacity sentence. Arguments: free size, total size.</summary>
         public const string CapacityFreeOfTotal = "drive.row.capacity.free.of.total";
+
+        /// <summary>Capacity sentence while the first query has no definitive result.</summary>
+        public const string CapacityPending = "drive.row.capacity.pending";
+
+        /// <summary>Capacity sentence when only the total size is known. Argument: total size.</summary>
+        public const string CapacityTotal = "drive.row.capacity.total";
 
         /// <summary>Capacity sentence when only the used size is known. Argument: used size.</summary>
         public const string CapacityUsed = "drive.row.capacity.used";
@@ -627,7 +636,7 @@ public static class DriveStringKeys
 
         internal static IReadOnlyList<string> All { get; } =
         [
-            CapacityFreeOfTotal, CapacityUsed, CapacityUnknown, AccountAtHost, StorageUnavailable,
+            CapacityFree, CapacityFreeOfTotal, CapacityPending, CapacityTotal, CapacityUsed, CapacityUnknown, AccountAtHost, StorageUnavailable,
         ];
     }
 

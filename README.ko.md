@@ -48,6 +48,7 @@
 | **연결할 때마다 로그인 요청** | 드라이브를 연결할 때 저장소 로그인을 다시 요청합니다. 호환되는 저장소와 네트워크 경로에서 사용할 수 있습니다. |
 | **읽기 전용** | **마운트 → 접근**에서 켜면 이 드라이브를 통해 파일을 읽거나 다른 곳으로 복사할 수 있고 쓰기는 차단됩니다. 보관 자료나 참조 파일에 쓸 수 있습니다. |
 | **파일 잠금** | **마운트 → 접근**에서 **파일 잠금**을 켜면 잠금을 지원하는 저장소에 파일을 열어 둔 동안 잠금을 요청합니다. 여러 사람이 같은 저장소에서 파일을 편집할 때 쓸 수 있습니다. |
+| **드라이브 아이콘** | **드라이브 옵션 → 아이콘**에서 라이트·다크 테마에 사용할 로컬 `.ico` 파일을 고르거나 저장소 기본 아이콘으로 복원합니다. Windows 탐색기에는 다음 마운트 때 적용됩니다. |
 
 ### 저장소와 로그인
 
@@ -64,7 +65,7 @@ Windows에서 **Google Drive**를 연결할 때 **등록하고 로그인**을 �
 - **앱 프록시**. 설정에서 HTTP 또는 SOCKS5 프록시를 등록하고 필요한 드라이브에서 켭니다.
 - **드라이브별 WireGuard**. 연결 화면에서 **WireGuard VPN**을 켜고 클라이언트 `.conf`를 가져옵니다. 프로필은 드라이브의 비밀 저장소에 보관됩니다. Drivio가 드라이브에 지정한 터널을 사용하며 운영체제의 라우팅 테이블은 그대로 둡니다.
 - **그 밖의 VPN**. OpenVPN이나 IKEv2는 해당 클라이언트에서 연결해 시스템 경로로 사용합니다. Windows의 **외부 VPN 게이트웨이(SOCKS5)**에 VPN 게이트웨이의 주소와 포트를 입력하면 해당 드라이브에만 적용됩니다.
-- **Cloudflare Access**. SFTP에서 **Cloudflare Access**를 고르고 게시한 SSH 호스트를 입력합니다. 처음 연결할 때 Drivio가 공식 `cloudflared` 실행 파일을 내려받아 검증하고, Access 인증이 필요하면 브라우저를 엽니다. SFTP 로그인에는 SSH 서버의 계정과 비밀번호 또는 키를 사용합니다. [Cloudflare Access에 SSH 게시](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/use-cases/ssh/ssh-cloudflared-authentication/)
+- **Cloudflare Access**. **Cloudflare Access**를 고르고 게시한 호스트를 입력합니다. Drivio가 공식 `cloudflared`를 검증하고 브라우저 인증을 시작합니다. SFTP는 게시된 SSH 경로로 연결합니다. Synology 등 WebDAV는 HTTPS와 공개 포트(일반적으로 `443`)를 사용하며, Cloudflare의 대상 서비스는 NAS의 WebDAV로 설정합니다. Access 인증 후 저장소에 접속할 때는 NAS 또는 SSH 서버의 계정을 사용합니다. [Cloudflare Access CLI 안내](https://developers.cloudflare.com/cloudflare-one/tutorials/cli/)
 - **Tailscale**. **Tailscale**을 고르고 tailnet 장치 이름 또는 IP를 입력합니다. Drivio가 처음 tailnet에 참여할 때 브라우저에서 로그인합니다. Tailscale을 선택한 드라이브는 Drivio 노드를 공유합니다. `nas.example-tailnet.ts.net`처럼 입력하면 Tailscale을 제안하고, 사용자가 적용할 수 있습니다. [Tailscale MagicDNS](https://tailscale.com/docs/features/magicdns)
 
 Cloudflare Access와 Tailscale은 **나만 사용** 드라이브에서 사용할 수 있습니다. Tailscale 구성 요소는 Windows 설치·포터블과 Linux·macOS 패키지에 포함됩니다. 패키지에는 WireGuard와 Tailscale 라이선스가 각각 들어 있습니다. Tailscale 감사 로그를 의무화한 tailnet은 지원하지 않습니다.
@@ -86,6 +87,8 @@ WireGuard는 WebDAV, SFTP, 호환되는 클라우드·오브젝트 저장소의 
 | **미리 보기와 새로 고침** | **드라이브 옵션 → 파일**에서 미리 보기, 지원되는 파일 메타데이터 유지, 원격 목록의 백그라운드 갱신을 설정합니다. |
 
 영구 삭제를 지원하는 쓰기 가능한 SFTP와 WebDAV 드라이브에서 속도 테스트를 사용할 수 있습니다. 테스트 위치의 서버 휴지통을 끈 상태에서 실행합니다. Drivio는 직접 만든 임시 파일만 영구 삭제하고 사라졌는지 확인합니다. 서버가 용량 정보를 제공하면 테스트 전후 수치를 표시합니다. 스냅샷, 보존 정책, 서버의 다른 작업에 따라 수치가 달라질 수 있습니다.
+
+Drivio는 용량 응답을 받기 전에는 **용량 조회 대기 중**, 저장소에서 수치를 제공하지 않으면 **서버 용량 확인 불가**를 표시합니다. 원격 전체 용량이 확인되기 전까지 파일 관리자는 설정된 예비 공간을 제외한 캐시 디스크 용량을 사용합니다. 캐시 디스크도 측정할 수 없는 경우에만 마운트 호환을 위해 1 TiB를 표시합니다. 드라이브에서 용량을 직접 지정한 경우 그 값이 우선합니다.
 
 ### 파일 작업
 
@@ -144,7 +147,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\engine\installer\build.ps1
 대상 OS에서 .NET 10 SDK, Go 1.27.4 이상, C 도구로 빌드합니다. Linux는 FUSE 3 개발 헤더와 `pkg-config`가 필요하며 macOS는 macFUSE SDK가 필요합니다. 포터블만 빌드하려면 `--portable-only`를 추가합니다.
 
 ```sh
-sh packaging/unix/build.sh 0.1.5 artifacts/release
+sh packaging/unix/build.sh 0.1.6 artifacts/release
 ```
 
 ## 라이선스

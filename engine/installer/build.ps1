@@ -50,6 +50,10 @@
     subject becomes the package publisher and the App's embedded identity metadata. No certificate is created
     or trusted by this script. Without this parameter, the MSI includes only the classic shell extension.
 
+.PARAMETER CodeSigningCertificateThumbprint
+    Thumbprint of the publisher's code-signing certificate in Cert:\CurrentUser\My. Authenticode-signs
+    the Drivio EXEs and DLLs, MSI, and both the Burn engine and the final setup bundle.
+
 .PARAMETER UseNativeAotEnvironment
     Use link.exe and lib.exe from PATH and the target libraries from LIB for the shell extension's NativeAOT
     step. Set up a matching MSVC and Windows SDK command environment first. Otherwise the build locates the
@@ -70,6 +74,7 @@ param(
     [switch] $EmbedDotNetRuntime,
     [switch] $AllowMissingIcon,
     [string] $PackageSigningCertificateThumbprint,
+    [string] $CodeSigningCertificateThumbprint = $env:DRIVIO_CODE_SIGNING_CERTIFICATE_THUMBPRINT,
     [switch] $UseNativeAotEnvironment
 )
 
@@ -81,6 +86,8 @@ $ProgressPreference = 'SilentlyContinue'
 $InstallerRoot = $PSScriptRoot
 $DrivioRoot = Split-Path -Parent $InstallerRoot
 $RepositoryRoot = Split-Path -Parent $DrivioRoot
+. (Join-Path $RepositoryRoot 'packaging/windows/CodeSigning.ps1')
+$codeSigning = Get-DrivioSigningContext $CodeSigningCertificateThumbprint
 $runtimeId = "win-$Architecture"
 $nativeMachine = @{ x86 = 332; x64 = 34404; arm64 = 43620 }[$Architecture]
 
@@ -388,6 +395,11 @@ Copy-Item -LiteralPath $shellDll -Destination $stagingShell
 Write-Step 'Building the network helpers'
 & (Join-Path $RepositoryRoot 'packaging/windows/Build-NetworkHelpers.ps1') -Architecture $Architecture -OutputDirectory $stagingMain
 
+if ($codeSigning) {
+    Write-Step 'Signing the Drivio binaries'
+    Protect-DrivioWindowsBinaries $codeSigning $StagingRoot
+}
+
 $sparsePackage = $null
 if ($sparseCertificate) {
     Write-Step 'Building the signed Windows 11 sparse package'
@@ -617,6 +629,14 @@ $wixProperties = @(
 )
 if ($AllowMissingIcon) { $wixProperties += '-p:DrivioAllowMissingIcon=true' }
 if ($sparsePackage) { $wixProperties += '-p:DrivioSparsePackage=true' }
+if ($codeSigning) {
+    $wixProperties += @(
+        '-p:SignOutput=true',
+        "-p:DrivioSignTool=$($codeSigning.Tool)",
+        "-p:DrivioSigningThumbprint=$($codeSigning.Thumbprint)",
+        "-p:DrivioTimestampUrl=$($codeSigning.TimestampUrl)"
+    )
+}
 $buildOptions = @('-c', 'Release', '-nologo', '-nodeReuse:false', '-v', 'minimal')
 
 Reset-Folder $OutputRoot

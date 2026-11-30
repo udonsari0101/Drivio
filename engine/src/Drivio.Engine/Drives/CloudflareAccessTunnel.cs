@@ -46,19 +46,26 @@ internal sealed class CloudflareAccessTunnel : IDriveTunnelLease
 
     /// <summary>Prepares the cached Access session using Cloudflare's interactive browser sign-in.</summary>
     public static async Task SignInAsync(string executable, string host, CancellationToken cancellationToken)
+        => await RunSignInAsync(executable, "https://" + host, captureToken: false, cancellationToken).ConfigureAwait(false);
+
+    public static async Task<string> GetWebTokenAsync(string executable, Uri application, CancellationToken cancellationToken)
+        => (await RunSignInAsync(executable, application.AbsoluteUri, captureToken: true, cancellationToken).ConfigureAwait(false)).Trim();
+
+    private static async Task<string> RunSignInAsync(string executable, string application, bool captureToken, CancellationToken cancellationToken)
     {
         using var signIn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         signIn.CancelAfter(TimeSpan.FromMinutes(5));
-        using Process child = Start(executable, "access", "login", "--quiet", "https://" + host);
-        Task output = child.StandardOutput.BaseStream.CopyToAsync(Stream.Null, signIn.Token);
+        using Process child = Start(executable, "access", "login", captureToken ? "--no-verbose" : "--quiet", application);
+        Task<string> output = ReadSignInOutputAsync(child, captureToken, signIn.Token);
         Task errors = child.StandardError.BaseStream.CopyToAsync(Stream.Null, signIn.Token);
         try
         {
             await child.WaitForExitAsync(signIn.Token).ConfigureAwait(false);
             if (child.ExitCode != 0)
             {
-                throw StorageException.InteractionRequired("Cloudflare Access sign-in for the published SFTP hostname");
+                throw StorageException.InteractionRequired("Cloudflare Access sign-in for the published application");
             }
+            return await output.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -69,6 +76,24 @@ internal sealed class CloudflareAccessTunnel : IDriveTunnelLease
             Stop(child);
             await IgnorePipeEndAsync(output, errors).ConfigureAwait(false);
         }
+    }
+
+    private static async Task<string> ReadSignInOutputAsync(Process child, bool captureToken, CancellationToken cancellationToken)
+    {
+        if (!captureToken)
+        {
+            await child.StandardOutput.BaseStream.CopyToAsync(Stream.Null, cancellationToken).ConfigureAwait(false);
+            return string.Empty;
+        }
+
+        char[] buffer = new char[16 * 1024 + 1];
+        int read = await child.StandardOutput.ReadBlockAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
+        if (read == buffer.Length)
+        {
+            await child.StandardOutput.BaseStream.CopyToAsync(Stream.Null, cancellationToken).ConfigureAwait(false);
+            return string.Empty;
+        }
+        return new string(buffer, 0, read);
     }
 
     public async ValueTask DisposeAsync()

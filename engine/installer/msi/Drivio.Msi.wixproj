@@ -56,4 +56,6 @@
     <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
   </ItemGroup>
 
+  <Import Project="..\Authenticode.targets" />
+
 </Project>

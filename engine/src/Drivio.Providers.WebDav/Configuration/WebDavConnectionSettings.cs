@@ -75,6 +75,8 @@ internal sealed class WebDavConnectionSettings
     /// <summary>The proxy for all traffic; <c>null</c> for a direct connection.</summary>
     public required IWebProxy? Proxy { get; init; }
 
+    public Action<HttpRequestMessage>? AuthorizeHttpRequest { get; init; }
+
     /// <summary>The user-agent text.</summary>
     public required string UserAgent { get; init; }
 
@@ -150,6 +152,7 @@ internal sealed class WebDavConnectionSettings
         return new WebDavConnectionSettings
         {
             Brand = preset.ServerBrand,
+            AuthorizeHttpRequest = context.AuthorizeHttpRequest,
             Addresses = addresses.AsReadOnly(),
             RootPath = rootPath is null
                 ? WebDavConventions.NormalizeRootPath(context.GetString(FieldKeys.Path))

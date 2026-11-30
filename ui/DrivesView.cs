@@ -574,7 +574,7 @@ internal sealed class DrivesView
     private sealed class DriveRow
     {
         private readonly DrivesView _view;
-        private readonly Glyph _glyph = new("CloudOutline", 16) { Classes = { "secondary" } };
+        private readonly StorageIconBadge _glyph = new(16);
         private readonly TextBlock _name = Ui.Text(string.Empty, null, wrap: false);
         private readonly TextBlock _drive = Ui.Text(string.Empty, "mono", wrap: false);
         private readonly TextBlock _storage = Ui.Text(string.Empty, null, wrap: false);
@@ -630,7 +630,7 @@ internal sealed class DrivesView
             _drive0 = drive;
             MainWindow owner = _view._owner;
             DriveState state = drive.Status.State;
-            _glyph.Icon = DriveFacts.StorageGlyph(drive.Definition.StorageKey);
+            _glyph.Update(drive.Definition.StorageKey, drive.Definition.Advanced.Icon);
             _name.Text = drive.Definition.Name;
             ToolTip.SetTip(_name, drive.Definition.Name);
             _drive.Text = DriveFacts.DriveColumn(owner, drive);

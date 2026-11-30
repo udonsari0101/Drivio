@@ -517,6 +517,11 @@ public interface IMountedVolume : IAsyncDisposable
     /// <returns>A snapshot.</returns>
     MountStatistics GetStatistics();
 
+    /// <summary>Asks the platform shell to reread this mount's capacity.</summary>
+    void NotifyCapacityChanged()
+    {
+    }
+
     /// <summary>Unmounts the volume.</summary>
     /// <remarks>
     /// Steps: optional flush; the in-use check unless forced; removal of the network share; announcement

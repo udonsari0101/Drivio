@@ -21,6 +21,7 @@ internal sealed class DriveDetailView
 {
     private readonly MainWindow _owner;
     private readonly TextBlock _name = Ui.Text(string.Empty, "title");
+    private readonly StorageIconBadge _storageIcon = new(20);
     private readonly TextBlock _subtitle = Ui.Text(string.Empty, "caption");
     private readonly StatusMark _mark = new(12);
     private readonly TextBlock _state = Ui.Text(string.Empty);
@@ -90,11 +91,13 @@ internal sealed class DriveDetailView
 
         var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Margin = new Thickness(0, 12, 0, 0), Children = { _toggle, _open } };
         var links = new StackPanel { Spacing = 6, Margin = new Thickness(0, 10, 0, 0), Children = { _edit, _remove } };
+        var title = new Grid { ColumnDefinitions = ColumnDefinitions.Parse("Auto,*"), ColumnSpacing = 8, Children = { _storageIcon, _name } };
+        Grid.SetColumn(_name, 1);
         Root = new StackPanel
         {
             Children =
             {
-                _name,
+                title,
                 _subtitle,
                 _statusLine,
                 _error,
@@ -118,6 +121,7 @@ internal sealed class DriveDetailView
         DriveState state = status.State;
 
         _name.Text = definition.Name;
+        _storageIcon.Update(definition.StorageKey, definition.Advanced.Icon);
         string storage = DriveFacts.ProviderName(definition.StorageKey);
         string account = DriveFacts.Account(definition, status);
         _subtitle.Text = account.Length > 0 ? $"{storage} · {account}" : storage;

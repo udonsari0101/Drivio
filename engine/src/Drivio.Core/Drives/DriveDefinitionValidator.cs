@@ -280,6 +280,11 @@ public static class DriveDefinitionValidator
             {
                 Add(issues, FieldKeys.Host, DriveValidationCode.InvalidValue, DriveStringKeys.Validation.InvalidValue);
             }
+            if (route == DriveProxyMode.CloudflareAccess && descriptor?.Family == ProviderFamilies.WebDav
+                && bool.TryParse(definition.GetSetting(FieldKeys.Secure), out bool secure) && !secure)
+            {
+                Add(issues, FieldKeys.Secure, DriveValidationCode.Conflict, DriveStringKeys.Validation.InvalidValue);
+            }
         }
         if (definition.Network?.ProxyMode is DriveProxyMode.WireGuard or DriveProxyMode.VpnGateway
             && definition.Behavior?.SignInOnEachConnection == true)
@@ -552,11 +557,12 @@ public static class DriveDefinitionValidator
         CheckEnum(issues, DriveOptionKeys.Icon, icon.Mode);
         if (icon.Mode == DriveIconMode.Custom)
         {
-            if (string.IsNullOrWhiteSpace(icon.IconPath))
+            if (string.IsNullOrWhiteSpace(icon.IconPath) && string.IsNullOrWhiteSpace(icon.DarkIconPath))
             {
                 Add(issues, DriveOptionKeys.Icon, DriveValidationCode.Required, DriveStringKeys.Validation.Required);
             }
-            else if (!AppSettingsValidator.IsLocalAbsolutePath(icon.IconPath))
+            else if ((!string.IsNullOrWhiteSpace(icon.IconPath) && !DriveIconFile.IsIconPath(icon.IconPath, allowLegacyResource: true))
+                || (!string.IsNullOrWhiteSpace(icon.DarkIconPath) && !DriveIconFile.IsIconPath(icon.DarkIconPath)))
             {
                 Add(issues, DriveOptionKeys.Icon, DriveValidationCode.InvalidPath, DriveStringKeys.Validation.InvalidPath);
             }

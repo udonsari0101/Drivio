@@ -360,7 +360,12 @@ internal static class DrivePresentation
             };
         }
 
-        return new CapacityPresentation(null, CapacityLevel.Unknown, localizer[DriveStringKeys.Row.CapacityUnknown], null);
+        string label = free is { } onlyFree
+            ? localizer.Format(DriveStringKeys.Row.CapacityFree, localizer.FormatSize(onlyFree))
+            : space?.TotalBytes is { } onlyTotal
+                ? localizer.Format(DriveStringKeys.Row.CapacityTotal, localizer.FormatSize(onlyTotal))
+                : localizer[status.Capacity == CapacityState.Pending ? DriveStringKeys.Row.CapacityPending : DriveStringKeys.Row.CapacityUnknown];
+        return new CapacityPresentation(null, CapacityLevel.Unknown, label, label) { Amount = label };
     }
 
     /// <summary>The account text of a row: the signed-in account of a cloud drive, <c>user@host</c> of a server drive.</summary>

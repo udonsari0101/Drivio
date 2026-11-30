@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MahApps.Metro.IconPacks;
 using Drivio.Core.Capabilities;
@@ -709,6 +710,28 @@ internal sealed partial class AdvancedOptionsViewModel : ObservableObject, Syste
     [ObservableProperty]
     public partial string? UploadError { get; private set; }
 
+    /// <summary>The icon configuration shown in the editor.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIconOverride), nameof(LightIconName), nameof(DarkIconName))]
+    public partial DriveIconOptions Icon { get; private set; } = new();
+
+    public bool HasIconOverride => Icon.Mode != DriveIconMode.FollowApplication || Icon.IconPath is not null || Icon.DarkIconPath is not null;
+
+    public string? LightIconName => Icon.Mode == DriveIconMode.Custom ? Path.GetFileName(Icon.IconPath) : null;
+
+    public string? DarkIconName => Icon.Mode == DriveIconMode.Custom ? Path.GetFileName(Icon.DarkIconPath) : null;
+
+    internal void SetIcon(string path, bool dark)
+    {
+        Icon = dark
+            ? Icon with { Mode = DriveIconMode.Custom, DarkIconPath = path }
+            : Icon with { Mode = DriveIconMode.Custom, IconPath = path, IconIndex = 0 };
+    }
+
+    internal void ResetIcon() => Icon = new DriveIconOptions();
+
+    partial void OnIconChanged(DriveIconOptions value) => Edited();
+
     /// <summary>Takes the options of a drive.</summary>
     /// <param name="options">The options.</param>
     public void Load(DriveAdvancedOptions options)
@@ -734,6 +757,7 @@ internal sealed partial class AdvancedOptionsViewModel : ObservableObject, Syste
             DeferredUpload = options.UploadMode == UploadMode.Deferred;
             QuickOperations = options.QuickOperations;
             Conflict = options.QuickOperationConflict;
+            Icon = options.Icon;
         }
         finally
         {
@@ -847,6 +871,7 @@ internal sealed partial class AdvancedOptionsViewModel : ObservableObject, Syste
             UploadMode = CanDeferredUpload ? (DeferredUpload ? UploadMode.Deferred : UploadMode.Synchronous) : original.UploadMode,
             QuickOperations = QuickOperations,
             QuickOperationConflict = Conflict,
+            Icon = Icon,
         };
     }
 

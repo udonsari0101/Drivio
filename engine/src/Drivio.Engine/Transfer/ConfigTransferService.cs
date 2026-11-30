@@ -361,7 +361,8 @@ public sealed class ConfigTransferService : IConfigTransferService, IConfigurati
 
                     // The engine's own bookkeeping in the drive's scope (held server-side locks) is not a credential of the drive.
                     var values = _secrets.GetAll(SecretScope.ForDrive(drive.Id))
-                        .Where(entry => !Runtime.SecretHeldLockStore.IsEngineKey(entry.Key))
+                        .Where(entry => !Runtime.SecretHeldLockStore.IsEngineKey(entry.Key)
+                            && entry.Key != Runtime.CloudflareWebAccessSession.SecretKey)
                         .ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal);
                     if (values.Count > 0)
                     {
@@ -705,7 +706,8 @@ public sealed class ConfigTransferService : IConfigTransferService, IConfigurati
             if (!memoryOnly && driveSecrets.TryGetValue(planned.SourceId, out IReadOnlyDictionary<string, string>? values) && values.Count > 0)
             {
                 Dictionary<string, string?> credentials = values
-                    .Where(pair => !Runtime.SecretHeldLockStore.IsEngineKey(pair.Key))
+                    .Where(pair => !Runtime.SecretHeldLockStore.IsEngineKey(pair.Key)
+                        && pair.Key != Runtime.CloudflareWebAccessSession.SecretKey)
                     .ToDictionary(pair => pair.Key, pair => (string?)pair.Value, StringComparer.Ordinal);
                 if (credentials.Count > 0)
                 {

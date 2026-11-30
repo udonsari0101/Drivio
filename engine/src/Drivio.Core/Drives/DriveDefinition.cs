@@ -302,8 +302,11 @@ public sealed record DriveIconOptions
     /// <summary>Where the icon comes from. Default <see cref="DriveIconMode.FollowApplication"/>.</summary>
     public DriveIconMode Mode { get; init; } = DriveIconMode.FollowApplication;
 
-    /// <summary>For <see cref="DriveIconMode.Custom"/>: absolute path of an <c>.ico</c>, <c>.exe</c> or <c>.dll</c> file; otherwise ignored (and kept).</summary>
+    /// <summary>The light or shared icon path. Existing Windows executable icon references are also preserved.</summary>
     public string? IconPath { get; init; }
+
+    /// <summary>An optional local <c>.ico</c> file preferred in dark mode.</summary>
+    public string? DarkIconPath { get; init; }
 
     /// <summary>For <see cref="DriveIconMode.Custom"/>: zero-based icon index inside the file, or a negative resource id. Default 0.</summary>
     public int IconIndex { get; init; }

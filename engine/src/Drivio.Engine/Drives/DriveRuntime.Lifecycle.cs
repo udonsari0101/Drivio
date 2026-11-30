@@ -287,8 +287,7 @@ internal sealed partial class DriveRuntime
             return EngineResult<SpaceInfo>.Failure(FromVolumeStatus(result.Status, "The capacity could not be read: " + result.Status + "."));
         }
 
-        DateTimeOffset now = _engine.Time.GetUtcNow();
-        UpdateStatus(status => status with { Space = space, SpaceAsOfUtc = now });
+        UpdateSpaceFromVolume(connection);
         return EngineResult<SpaceInfo>.Success(space);
     }
 
@@ -951,22 +950,28 @@ internal sealed partial class DriveRuntime
         }
     }
 
+    internal void ApplyCapacitySnapshot()
+    {
+        if (Connection is { IsLive: true } connection)
+            UpdateSpaceFromVolume(connection);
+    }
+
     private void UpdateSpaceFromVolume(DriveConnection connection)
     {
-        VolumeSpace space = connection.Session.Volume.GetSpace();
-        if (space.AsOf is null)
-        {
-            return;
-        }
-
-        SpaceInfo? info = ToSpaceInfo(space);
         bool changed;
         DriveState previous;
         lock (_sync)
         {
+            if (!ReferenceEquals(_connection, connection))
+                return;
+
+            VolumeSpace space = connection.Session.Volume.GetSpace();
+            if (space.AsOf is null)
+                return;
+            SpaceInfo? info = ToSpaceInfo(space);
             previous = _status.State;
-            changed = ReferenceEquals(_connection, connection) && info != _status.Space;
-            if (changed)
+            changed = info != _status.Space;
+            if (changed || space.AsOf != _status.SpaceAsOfUtc)
             {
                 _status = _status with { Space = info, SpaceAsOfUtc = space.AsOf };
             }
@@ -974,6 +979,7 @@ internal sealed partial class DriveRuntime
 
         if (changed)
         {
+            connection.Mounted.NotifyCapacityChanged();
             Publish(previous);
         }
     }

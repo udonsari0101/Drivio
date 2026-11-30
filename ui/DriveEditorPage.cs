@@ -462,11 +462,13 @@ internal sealed partial class DriveEditorPage
             var detail = Ui.Text(audience ?? string.Empty, "caption", wrap: false);
             detail.VerticalAlignment = VerticalAlignment.Center;
             detail.IsVisible = audience is not null;
+            var mark = new StorageIconBadge(16);
+            mark.Update(descriptor.Key);
             var row = new Grid
             {
                 ColumnDefinitions = ColumnDefinitions.Parse("Auto,Auto,*"),
                 ColumnSpacing = 8,
-                Children = { new Glyph(DriveFacts.StorageGlyph(descriptor.Key), 16) { Classes = { "secondary" } }, name, detail },
+                Children = { mark, name, detail },
             };
             Grid.SetColumn(name, 1);
             Grid.SetColumn(detail, 2);
@@ -1567,9 +1569,15 @@ internal sealed partial class DriveEditorPage
         if (validation is not { IsValid: false }) return;
         foreach (var issue in validation.Errors)
         {
-            if (issue.Key is { } key && _fields.TryGetValue(key, out FieldInput? input))
+            string? key = issue.Key;
+            string? fieldKey = key?.StartsWith(DriveOptionKeys.SettingPrefix, StringComparison.Ordinal) == true
+                ? key[DriveOptionKeys.SettingPrefix.Length..] : key;
+            if (fieldKey is not null && _fields.TryGetValue(fieldKey, out FieldInput? input))
                 _problems.Add(input.Advanced ? EditorStep.Options : EditorStep.Connection);
-            else if (issue.Key?.StartsWith("adv.", StringComparison.Ordinal) == true && _steps.Contains(EditorStep.Options))
+            else if (key?.StartsWith(DriveOptionKeys.SettingPrefix, StringComparison.Ordinal) == true
+                || key?.StartsWith("proxy.", StringComparison.Ordinal) == true || key == DriveOptionKeys.UseProxy)
+                _problems.Add(EditorStep.Connection);
+            else if (key?.StartsWith("adv.", StringComparison.Ordinal) == true && _steps.Contains(EditorStep.Options))
                 _problems.Add(EditorStep.Options);
             else _problems.Add(EditorStep.Mount);
         }

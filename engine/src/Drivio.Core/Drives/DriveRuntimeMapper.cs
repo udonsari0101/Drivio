@@ -41,6 +41,9 @@ public sealed record DriveRuntimeContext
     /// <see cref="ProviderDescriptor.Icon"/>; <see langword="null"/> (the default) when it has none.
     /// </summary>
     public DriveIcon? StorageIcon { get; init; }
+
+    /// <summary>The mount's resolved colour scheme, when available from the platform.</summary>
+    public bool? UseDarkIconVariant { get; init; }
 }
 
 /// <summary>
@@ -157,7 +160,7 @@ public static class DriveRuntimeMapper
             },
             Shell = new ShellPresentation
             {
-                Icon = ResolveIcon(definition, context.Settings, context.StorageIcon),
+                Icon = ResolveIcon(definition, context.Settings, context.StorageIcon, context.UseDarkIconVariant),
                 DisplayLabel = string.IsNullOrWhiteSpace(definition.LabelAlias) ? null : definition.LabelAlias,
             },
             LanShare = lanShare,
@@ -389,13 +392,14 @@ public static class DriveRuntimeMapper
     /// <param name="definition">The drive; must not be <see langword="null"/>.</param>
     /// <param name="settings">The application settings; must not be <see langword="null"/>.</param>
     /// <param name="storageIcon">The icon of the drive's storage kind, when the application has one.</param>
+    /// <param name="useDarkIconVariant">The platform's resolved colour scheme, or <see langword="null"/> to use the application preference.</param>
     /// <returns>
     /// The custom icon for <see cref="DriveIconMode.Custom"/> with a path; the storage icon for
     /// <see cref="DriveIconMode.StorageIcon"/>, and for <see cref="DriveIconMode.FollowApplication"/> while
     /// the application setting is on; otherwise <see langword="null"/> (no icon is registered).
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> or <paramref name="settings"/> is <see langword="null"/>.</exception>
-    public static DriveIcon? ResolveIcon(DriveDefinition definition, AppSettings settings, DriveIcon? storageIcon)
+    public static DriveIcon? ResolveIcon(DriveDefinition definition, AppSettings settings, DriveIcon? storageIcon, bool? useDarkIconVariant = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(settings);
@@ -403,7 +407,7 @@ public static class DriveRuntimeMapper
         DriveIconOptions icon = definition.Advanced.Icon;
         return icon.Mode switch
         {
-            DriveIconMode.Custom => string.IsNullOrWhiteSpace(icon.IconPath) ? null : new DriveIcon(icon.IconPath.Trim(), icon.IconIndex),
+            DriveIconMode.Custom => DriveIconFile.GetCustomMountIcon(icon, useDarkIconVariant ?? settings.Appearance.Theme == AppTheme.Dark),
             DriveIconMode.StorageIcon => storageIcon,
             DriveIconMode.FollowApplication => settings.General.UseStorageDriveIcons ? storageIcon : null,
             _ => null,

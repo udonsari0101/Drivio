@@ -775,7 +775,8 @@ internal sealed partial class DriveFormViewModel
         {
             try
             {
-                IReadOnlyList<DriveLetterDescription> described = await engine.Drives.GetDriveLettersAsync(IsNew ? null : DriveId, _lifetime.Token).ConfigureAwait(true);
+                // The add form already has its final id. Its own reservation can appear before the first connection returns.
+                IReadOnlyList<DriveLetterDescription> described = await engine.Drives.GetDriveLettersAsync(DriveId, _lifetime.Token).ConfigureAwait(true);
                 letters = DriveLetterOption.FromEngine(described, Localizer);
             }
             catch (EngineException exception)

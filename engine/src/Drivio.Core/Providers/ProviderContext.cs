@@ -286,6 +286,9 @@ public sealed class ProviderContext
     /// <summary>The proxy to route all connections through; <c>null</c> for a direct connection.</summary>
     public ProviderProxy? Proxy { get; init; }
 
+    /// <summary>Applies a drive's HTTP access gateway credential to eligible requests.</summary>
+    public Action<System.Net.Http.HttpRequestMessage>? AuthorizeHttpRequest { get; init; }
+
     /// <summary>Time limits for the provider's own network calls.</summary>
     public ProviderTimeouts Timeouts { get; init; } = ProviderTimeouts.Default;
 

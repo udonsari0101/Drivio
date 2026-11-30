@@ -54,6 +54,7 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
     private readonly Lock _stateGate = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly SemaphoreSlim _replayGate = new(1, 1);
+    private readonly SemaphoreSlim _spaceReadGate = new(1, 1);
     private readonly Action<VfsVolume>? _onDisposed;
     private readonly IDisposable? _initialSinkRegistration;
 
@@ -211,33 +212,77 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
 
     public VolumeSpace GetSpace() => Volatile.Read(ref _space);
 
+    public ReportedVolumeSpace GetReportedSpace(long? capacityOverrideBytes, int allocationUnitSize)
+    {
+        ReportedVolumeSpace? cache = _disk.CachedUsableSpace is { } usable
+            ? new ReportedVolumeSpace(usable.Total, usable.Free)
+            : null;
+        return GetSpace().ToReported(capacityOverrideBytes, allocationUnitSize, cache);
+    }
+
     public async ValueTask<VfsResult<VolumeSpace>> RefreshSpaceAsync(CancellationToken cancellationToken)
     {
         if (IsDisposed)
             return VfsStatus.VolumeDismounted;
-        if (!ProviderInfo.Can(ProviderCapabilities.SpaceInfo))
-            return VfsStatus.NotSupported;
-
+        VolumeSpace before = GetSpace();
+        bool entered = false;
         try
         {
-            SpaceInfo? info = await CallAsync((p, ct) => p.GetSpaceAsync(ct), StorageContext.Lookup, cancellationToken).ConfigureAwait(false);
-            if (info is null || info.IsUnknown)
-                return VfsStatus.NotSupported;
+            await _spaceReadGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            entered = true;
+            if (IsDisposed || cancellationToken.IsCancellationRequested)
+                return IsDisposed ? VfsStatus.VolumeDismounted : VfsStatus.Cancelled;
+            VolumeSpace current = GetSpace();
+            if (!ReferenceEquals(before, current))
+                return current.State == CapacityState.Unavailable ? VfsStatus.NotSupported : current;
 
+            Volatile.Write(ref _lastSpaceRefresh, _time.GetTimestamp());
+            if (!ProviderInfo.Can(ProviderCapabilities.SpaceInfo))
+                return MarkSpaceUnavailable();
+
+            SpaceInfo? info = await CallAsync((p, ct) => p.GetSpaceAsync(ct), StorageContext.Lookup, cancellationToken).ConfigureAwait(false);
             var space = new VolumeSpace
             {
-                TotalBytes = info.TotalBytes,
-                UsedBytes = info.UsedBytes,
-                FreeBytes = info.FreeBytes,
+                TotalBytes = KnownCapacityFigure(info?.TotalBytes),
+                UsedBytes = KnownCapacityFigure(info?.UsedBytes),
+                FreeBytes = KnownCapacityFigure(info?.FreeBytes),
                 AsOf = _time.GetUtcNow(),
             };
-            Volatile.Write(ref _space, space);
-            Volatile.Write(ref _lastSpaceRefresh, _time.GetTimestamp());
+            if (space.State == CapacityState.Unavailable)
+                return MarkSpaceUnavailable();
+            UpdateSpace(space);
             return space;
         }
         catch (Exception ex)
         {
-            return Fail(ex, StorageContext.Lookup);
+            VfsStatus failure = Fail(ex, StorageContext.Lookup);
+            return failure == VfsStatus.NotSupported ? MarkSpaceUnavailable() : failure;
+        }
+        finally
+        {
+            if (entered)
+            {
+                Volatile.Write(ref _lastSpaceRefresh, _time.GetTimestamp());
+                _spaceReadGate.Release();
+            }
+        }
+    }
+
+    private static long? KnownCapacityFigure(long? value) => value is >= 0 and < long.MaxValue ? value : null;
+
+    private VfsStatus MarkSpaceUnavailable()
+    {
+        UpdateSpace(new VolumeSpace { AsOf = _time.GetUtcNow() });
+        return VfsStatus.NotSupported;
+    }
+
+    private void UpdateSpace(VolumeSpace space)
+    {
+        VolumeSpace previous = Interlocked.Exchange(ref _space, space);
+        if (previous.State != space.State || previous.TotalBytes != space.TotalBytes
+            || previous.UsedBytes != space.UsedBytes || previous.FreeBytes != space.FreeBytes)
+        {
+            _hub.SpaceChanged(space);
         }
     }
 

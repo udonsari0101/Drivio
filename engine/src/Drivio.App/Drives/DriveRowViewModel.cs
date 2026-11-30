@@ -125,6 +125,14 @@ internal sealed partial class DriveRowViewModel : ObservableObject
     [ObservableProperty]
     public partial PackIconMaterialKind Glyph { get; private set; }
 
+    /// <summary>The storage identity used by the themed drive mark.</summary>
+    [ObservableProperty]
+    public partial string? StorageIconKey { get; private set; }
+
+    /// <summary>The drive's icon choice. Live traffic changes do not reload the selected file.</summary>
+    [ObservableProperty]
+    public partial DriveIconOptions? IconOptions { get; private set; }
+
     /// <summary>The mount point in the chip: <c>R:</c>, the folder, or "Auto" for a drive that takes a free letter.</summary>
     [ObservableProperty]
     public partial string MountText { get; private set; } = string.Empty;
@@ -370,6 +378,8 @@ internal sealed partial class DriveRowViewModel : ObservableObject
         ProviderDescriptor? descriptor = definition.FindDescriptor();
 
         Glyph = DrivePresentation.GetStorageGlyph(descriptor);
+        StorageIconKey = definition.StorageKey;
+        IconOptions = definition.Advanced.Icon;
         Name = definition.DisplayLabel;
         string mount = Drivio.App.Tray.TrayMenuBuilder.GetMountText(snapshot);
         MountText = mount.Length > 0 ? mount : text[Drivio.Localization.UiStringKeys.Drives.RowLetterAutomatic];

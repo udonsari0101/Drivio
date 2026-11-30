@@ -16,6 +16,7 @@ internal sealed partial class VfsVolume
     private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan MaintenanceInterval = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan SpaceRefreshInterval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan PendingSpaceRetryInterval = TimeSpan.FromSeconds(10);
 
     private readonly Lock _backgroundGate = new();
     private readonly HashSet<Task> _backgroundTasks = [];
@@ -164,8 +165,9 @@ internal sealed partial class VfsVolume
         lock (_stateGate)
             mounted = _mount is not null && _pause is null;
         long lastSpace = Volatile.Read(ref _lastSpaceRefresh);
+        TimeSpan spaceInterval = GetSpace().State == CapacityState.Pending ? PendingSpaceRetryInterval : SpaceRefreshInterval;
         if (mounted && ProviderInfo.Can(ProviderCapabilities.SpaceInfo)
-            && (lastSpace == long.MinValue || _time.GetElapsedTime(lastSpace, now) >= SpaceRefreshInterval))
+            && (lastSpace == long.MinValue || _time.GetElapsedTime(lastSpace, now) >= spaceInterval))
             RequestSpaceRefresh();
 
         TimeSpan health = Options.HealthCheckInterval;

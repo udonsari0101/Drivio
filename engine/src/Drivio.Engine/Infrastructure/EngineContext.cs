@@ -59,8 +59,11 @@ internal sealed record EngineTuning
     /// <summary>The re-probe interval of the network while it is unavailable.</summary>
     public TimeSpan ConnectivityReprobeInterval { get; init; } = TimeSpan.FromSeconds(EngineLimits.ConnectivityReprobeIntervalSeconds);
 
-    /// <summary>The longest wait for the capacity figures at the end of a connect.</summary>
+    /// <summary>The deadline of an initial capacity query.</summary>
     public TimeSpan SpaceReadTimeout { get; init; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>How long mounting waits for that query before proceeding while it finishes in the background.</summary>
+    public TimeSpan SpaceInitialWait { get; init; } = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// How long after a finished upload the capacity figures are read again (CR-126): uploads in a row share
@@ -102,7 +105,7 @@ internal sealed class EngineContext
         DriveProxyMode mode = DriveNetworkRoutes.IsAuthenticatedTunnel(definition.Network.ProxyMode)
             ? definition.Network.ProxyMode : effective?.ProxyMode ?? DriveProxyMode.None;
         return DriveNetworkRoutes.IsAuthenticatedTunnel(mode)
-            ? await AuthenticatedRoutes.AcquireAsync(this, mode, definition, descriptor, effective, subject, interactive, cancellationToken).ConfigureAwait(false)
+            ? await AuthenticatedRoutes.AcquireAsync(this, mode, definition, descriptor, secrets, effective, subject, interactive, cancellationToken).ConfigureAwait(false)
             : null;
     }
 
@@ -196,25 +199,62 @@ internal sealed class EngineContext
     public CacheSettings GetCacheSettings() => CurrentSettings.Cache.ToCacheSettings(Paths.DefaultCacheRoot);
 
     /// <summary>The context of the runtime mapper for one drive.</summary>
-    public DriveRuntimeContext CreateRuntimeContext(ProviderDescriptor? descriptor, Drivio.Core.Storage.ProviderInfo? provider, EffectiveDriveOptions? effective) => new()
+    public DriveRuntimeContext CreateRuntimeContext(ProviderDescriptor? descriptor, Drivio.Core.Storage.ProviderInfo? provider, EffectiveDriveOptions? effective)
     {
-        Settings = CurrentSettings,
-        CacheRootDirectory = Paths.GetCacheRoot(CurrentSettings.Cache.Folder),
-        WindowsUserName = Environment.UserName,
-        Descriptor = descriptor,
-        Provider = provider,
-        Effective = effective,
-        StorageIcon = DefaultMountedIcon(),
-    };
+        AppSettings settings = CurrentSettings;
+        bool darkIcon = UseDarkIconVariant(settings.Appearance.Theme);
+        return new DriveRuntimeContext
+        {
+            Settings = settings,
+            CacheRootDirectory = Paths.GetCacheRoot(settings.Cache.Folder),
+            WindowsUserName = Environment.UserName,
+            Descriptor = descriptor,
+            Provider = provider,
+            Effective = effective,
+            StorageIcon = DefaultMountedIcon(descriptor, darkIcon),
+            UseDarkIconVariant = darkIcon,
+        };
+    }
 
-    internal static DriveIcon? DefaultMountedIcon()
+    internal static bool UseDarkIconVariant(AppTheme theme)
+    {
+        if (theme != AppTheme.System)
+        {
+            return theme == AppTheme.Dark;
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        try
+        {
+            using Microsoft.Win32.RegistryKey? key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is not int value || value == 0;
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return true;
+        }
+    }
+
+    internal static DriveIcon? DefaultMountedIcon(ProviderDescriptor? descriptor, bool dark)
     {
         if (!OperatingSystem.IsWindows())
         {
             return null;
         }
 
-        string path = Path.Combine(AppContext.BaseDirectory, "drivio-drive.ico");
+        string key = StorageIconCatalog.GetKey(descriptor);
+        string path = Path.Combine(AppContext.BaseDirectory, "storage-icons", dark ? "dark" : "light", key + ".ico");
+        if (File.Exists(path))
+        {
+            return new DriveIcon(path);
+        }
+
+        path = Path.Combine(AppContext.BaseDirectory, "drivio-drive.ico");
         return File.Exists(path) ? new DriveIcon(path) : null;
     }
 

@@ -3,11 +3,15 @@ param(
     [ValidateSet('x64', 'arm64', 'x86')]
     [string] $Architecture = 'x64',
     [string] $ArtifactsPath,
-    [string] $OutputPath
+    [string] $OutputPath,
+    [string] $CodeSigningCertificateThumbprint = $env:DRIVIO_CODE_SIGNING_CERTIFICATE_THUMBPRINT
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+. (Join-Path $PSScriptRoot 'CodeSigning.ps1')
+$codeSigning = Get-DrivioSigningContext $CodeSigningCertificateThumbprint
 
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $engine = Join-Path $repository 'engine'
@@ -92,6 +96,7 @@ try {
     }
 
     & (Join-Path $PSScriptRoot 'Build-NetworkHelpers.ps1') -Architecture $Architecture -OutputDirectory $bundle
+    if ($codeSigning) { Protect-DrivioWindowsBinaries $codeSigning $bundle }
 
     foreach ($required in 'Drivio.App.exe', 'Drivio.Host.exe', 'Drivio.Cli.exe', 'Drivio.WireGuard.exe', 'Drivio.Tailscale.exe', 'coreclr.dll', 'drivio-drive.ico') {
         if (-not (Test-Path -LiteralPath (Join-Path $bundle $required) -PathType Leaf)) {

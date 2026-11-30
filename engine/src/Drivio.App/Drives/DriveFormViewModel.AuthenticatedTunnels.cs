@@ -7,7 +7,7 @@ namespace Drivio.App.Drives;
 
 internal sealed partial class DriveFormViewModel
 {
-    /// <summary>Use Cloudflare Access for this drive's published SFTP host.</summary>
+    /// <summary>Use Cloudflare Access for this drive's published endpoint.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUseCloudflareAccess), nameof(ShowTailscaleSuggestion))]
     public partial bool UseCloudflareAccess { get; set; }
@@ -17,7 +17,7 @@ internal sealed partial class DriveFormViewModel
     [NotifyPropertyChangedFor(nameof(CanUseTailscale), nameof(ShowTailscaleSuggestion))]
     public partial bool UseTailscale { get; set; }
 
-    /// <summary>Cloudflare Access is supported only for private SFTP drives.</summary>
+    /// <summary>Cloudflare Access is supported for private SFTP and WebDAV drives.</summary>
     public bool CanUseCloudflareAccess => UseCloudflareAccess || !IsPublic && Descriptor is { } descriptor
         && DriveNetworkRoutes.SupportsAuthenticatedTunnel(DriveProxyMode.CloudflareAccess, descriptor);
 
@@ -53,6 +53,15 @@ internal sealed partial class DriveFormViewModel
             UseWireGuard = false;
             UseVpnGateway = false;
             UseProxy = false;
+            if (!_loading && Descriptor is { Family: ProviderFamilies.WebDav } descriptor)
+            {
+                FormFieldViewModel? port = _fields.FirstOrDefault(field => field.Key == FieldKeys.Port);
+                _fields.FirstOrDefault(field => field.Key == FieldKeys.Secure)?.Load("true", edited: true);
+                if (port is not null && DriveNetworkRoutes.IsPresetWebDavPort(descriptor, port.Value))
+                {
+                    port.Load("443", edited: true);
+                }
+            }
         }
         OnCommonEdited();
     }

@@ -12,7 +12,7 @@ public static class DriveNetworkRoutes
     /// <summary>Whether the authenticated transport can carry this storage protocol.</summary>
     public static bool SupportsAuthenticatedTunnel(DriveProxyMode mode, ProviderDescriptor descriptor) => mode switch
     {
-        DriveProxyMode.CloudflareAccess => descriptor.Family == ProviderFamilies.Sftp,
+        DriveProxyMode.CloudflareAccess => descriptor.Family is ProviderFamilies.Sftp or ProviderFamilies.WebDav,
         DriveProxyMode.Tailscale => SupportsIsolatedSocks(descriptor.Family)
             && descriptor.Fields.Any(field => !field.IsReadOnly && field.Key is FieldKeys.Host or FieldKeys.Endpoint),
         _ => false,
@@ -22,6 +22,11 @@ public static class DriveNetworkRoutes
     public static bool IsCloudflareHost(string? host) => host is { Length: > 0 and <= 253 }
         && host.Contains('.') && Uri.CheckHostName(host) == UriHostNameType.Dns
         && host.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '-');
+
+    /// <summary>Whether the WebDAV port still matches the storage preset.</summary>
+    public static bool IsPresetWebDavPort(ProviderDescriptor descriptor, string? port) =>
+        string.IsNullOrWhiteSpace(port) || int.TryParse(port, out int number)
+            && (number == descriptor.Preset.GetPort(secure: true) || number == descriptor.Preset.GetPort(secure: false));
 
     /// <summary>Recognizes a fully qualified Tailscale MagicDNS name as a route suggestion.</summary>
     public static bool LooksLikeTailscaleHost(string? host)

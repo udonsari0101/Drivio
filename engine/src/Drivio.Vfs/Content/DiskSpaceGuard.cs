@@ -12,17 +12,18 @@ internal sealed class DiskSpaceGuard
 
     private readonly string _directory;
     private readonly TimeProvider _time;
-    private readonly Func<string, long?> _probe;
+    private readonly Func<string, long?>? _probe;
     private readonly Lock _gate = new();
     private long _measuredAt;
-    private long? _free;
+    private long _free = -1;
+    private long _total = -1;
     private bool _warned;
 
     public DiskSpaceGuard(string directory, TimeProvider time, Func<string, long?>? probe = null)
     {
         _directory = directory;
         _time = time;
-        _probe = probe ?? ProbeFreeSpace;
+        _probe = probe;
     }
 
     public long MinFreeBytes { get; set; }
@@ -40,8 +41,22 @@ internal sealed class DiskSpaceGuard
             lock (_gate)
             {
                 Refresh(force: false);
-                return _free;
+                return _free >= 0 ? _free : null;
             }
+        }
+    }
+
+    /// <summary>The measured cache budget available to the volume, without probing the disk.</summary>
+    public (long Total, long Free)? CachedUsableSpace
+    {
+        get
+        {
+            long free = Volatile.Read(ref _free);
+            if (free < 0)
+                return null;
+            long total = Volatile.Read(ref _total);
+            long reserve = Math.Max(0, MinFreeBytes);
+            return (Math.Max(0, Math.Max(total, free) - reserve), Math.Max(0, free - reserve));
         }
     }
 
@@ -53,11 +68,12 @@ internal sealed class DiskSpaceGuard
         lock (_gate)
         {
             Refresh(force: false);
-            if (_free is not { } free)
+            long free = _free;
+            if (free < 0)
                 return true;
             allowed = free - bytes >= MinFreeBytes;
             if (allowed)
-                _free = free - bytes;
+                Volatile.Write(ref _free, free - bytes);
             afterwards = _free;
         }
 
@@ -72,7 +88,7 @@ internal sealed class DiskSpaceGuard
         lock (_gate)
         {
             Refresh(force: true);
-            free = _free;
+            free = _free >= 0 ? _free : null;
         }
 
         CheckWarning(free);
@@ -107,21 +123,30 @@ internal sealed class DiskSpaceGuard
         if (!force && _measuredAt != 0 && _time.GetElapsedTime(_measuredAt, now) < MeasureInterval)
             return;
         _measuredAt = now;
-        _free = _probe(_directory);
+        if (_probe is not null)
+        {
+            Volatile.Write(ref _free, _probe(_directory) ?? -1);
+            return;
+        }
+        (long? total, long? free) = ProbeSpace(_directory);
+        Volatile.Write(ref _total, total ?? -1);
+        Volatile.Write(ref _free, free ?? -1);
     }
 
-    private static long? ProbeFreeSpace(string directory)
+    private static (long? Total, long? Free) ProbeSpace(string directory)
     {
         try
         {
-            string? root = Path.GetPathRoot(Path.GetFullPath(directory));
-            if (string.IsNullOrEmpty(root))
-                return null;
-            return new DriveInfo(root).AvailableFreeSpace;
+            string path = Path.GetFullPath(directory);
+            string? drivePath = OperatingSystem.IsWindows() ? Path.GetPathRoot(path) : path;
+            if (string.IsNullOrEmpty(drivePath))
+                return default;
+            var drive = new DriveInfo(drivePath);
+            return (drive.TotalSize, drive.AvailableFreeSpace);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or OverflowException)
         {
-            return null;
+            return default;
         }
     }
 }

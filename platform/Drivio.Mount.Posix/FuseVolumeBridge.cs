@@ -125,7 +125,7 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
                         file => Translate(Wait(file.SetBasicInfoAsync(info, budget.Token), budget).Status));
                 case Operation.Space:
                     VolumeFacts facts = volume.Facts;
-                    ReportedVolumeSpace space = volume.GetSpace().ToReported(options.CapacityOverrideBytes, facts.AllocationUnitSize);
+                    ReportedVolumeSpace space = volume.GetReportedSpace(options.CapacityOverrideBytes, facts.AllocationUnitSize);
                     *(Space*)request.Data = new Space
                     {
                         Total = space.TotalBytes,

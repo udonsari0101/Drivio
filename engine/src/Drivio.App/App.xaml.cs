@@ -279,6 +279,7 @@ internal partial class App : Application
         bool light = preference == AppTheme.Light || preference == AppTheme.System && WindowsUsesLightApps();
         ThemePalette.Apply(Resources, TryFindResource, light);
         IsLightTheme = light;
+        Resources[Drives.StorageIconBadge.DarkResourceKey] = !light;
         if (GetControlKitTheme(light) is { } theme)
         {
             ThemeManager.Current.ChangeTheme(this, theme);

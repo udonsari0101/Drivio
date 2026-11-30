@@ -413,17 +413,16 @@ internal sealed partial class DriveRuntime
             await DisposeQuietlyAsync(old, _logger, "previous provider").ConfigureAwait(false);
             await DisposeQuietlyAsync(oldTunnel, _logger, "previous drive tunnel").ConfigureAwait(false);
             connection = existing;
+            await ReadInitialSpaceAsync(connection.Session.Volume, attempt, token).ConfigureAwait(false);
         }
         else
         {
             connection = await CreateAndMountAsync(definition, descriptor, provider, info, effective, subject, attempt, token).ConfigureAwait(false);
         }
 
-        SetStage(attempt, DriveConnectStage.ReadingSpace);
-        SpaceInfo? space = await ReadSpaceAsync(connection.Session.Volume, token).ConfigureAwait(false);
         account ??= await ReadAccountAsync(provider, token).ConfigureAwait(false);
 
-        Complete(attempt, connection, existing is null, definition, info, effective, space, account);
+        Complete(attempt, connection, existing is null, definition, info, effective, account);
     }
 
     private ProviderContext CreateConnectContext(
@@ -595,7 +594,9 @@ internal sealed partial class DriveRuntime
                 Id, replay.RecoveredUploads, replay.RecoveredBytes, replay.DamagedRecords);
         }
 
+        await ReadInitialSpaceAsync(session.Volume, attempt, token).ConfigureAwait(false);
         SetStage(attempt, DriveConnectStage.Mounting);
+        attempt.CapacityPendingAtMount = session.Volume.GetSpace().State == CapacityState.Pending;
         MountRequest mountRequest = DriveRuntimeMapper.ToMountRequest(definition, runtimeContext);
         MountResult mount = await _engine.Mounter.MountAsync(
             session.Volume,
@@ -632,23 +633,34 @@ internal sealed partial class DriveRuntime
         }
     }
 
-    private async Task<SpaceInfo?> ReadSpaceAsync(IVirtualVolume volume, CancellationToken token)
+    private async Task ReadInitialSpaceAsync(IVirtualVolume volume, ConnectAttempt attempt, CancellationToken token)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
-        limit.CancelAfter(_engine.Tuning.SpaceReadTimeout);
+        SetStage(attempt, DriveConnectStage.ReadingSpace);
+        Task read = ReadVolumeSpaceAsync(volume, token);
         try
         {
-            VfsResult<VolumeSpace> result = await volume.RefreshSpaceAsync(limit.Token).ConfigureAwait(false);
-            if (result.IsSuccess)
-            {
-                return ToSpaceInfo(result.Value);
-            }
-
-            return result.Status == VfsStatus.NotSupported ? SpaceInfo.Unknown : ToSpaceInfo(volume.GetSpace());
+            await read.WaitAsync(_engine.Tuning.SpaceInitialWait, _engine.Time, token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        catch (TimeoutException)
         {
-            return ToSpaceInfo(volume.GetSpace());
+            // The volume publishes the result as soon as the provider answers.
+        }
+    }
+
+    private async Task ReadVolumeSpaceAsync(IVirtualVolume volume, CancellationToken token)
+    {
+        using var timeout = new CancellationTokenSource(_engine.Tuning.SpaceReadTimeout, _engine.Time);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token);
+        try
+        {
+            await volume.RefreshSpaceAsync(cancellation.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogDebug(exception, "The initial capacity read of drive {DriveId} failed.", Id);
         }
     }
 
@@ -726,13 +738,13 @@ internal sealed partial class DriveRuntime
     }
 
     internal static SpaceInfo? ToSpaceInfo(VolumeSpace space) =>
-        space.AsOf is null && space.TotalBytes is null && space.UsedBytes is null && space.FreeBytes is null
-            ? SpaceInfo.Unknown
+        space.State == CapacityState.Pending
+            ? null
             : new SpaceInfo(space.TotalBytes, space.UsedBytes, space.FreeBytes);
 
     private void Complete(
         ConnectAttempt attempt, DriveConnection connection, bool mountedNow, DriveDefinition definition, ProviderInfo info,
-        EffectiveDriveOptions effective, SpaceInfo? space, AccountInfo? account)
+        EffectiveDriveOptions effective, AccountInfo? account)
     {
         DriveState previous;
         ReconnectLoop? finishedLoop;
@@ -768,11 +780,12 @@ internal sealed partial class DriveRuntime
                 TransitionLocked(DriveTrigger.SignInCompleted, null, out _);
             }
 
+            VolumeSpace space = connection.Session.Volume.GetSpace();
             TransitionLocked(DriveTrigger.ConnectSucceeded, status => status with
             {
                 Mount = DriveMountInfo.From(connection.Mounted.MountPoint, connection.Mounted.MountedAt),
-                Space = space ?? status.Space,
-                SpaceAsOfUtc = space is null ? status.SpaceAsOfUtc : now,
+                Space = ToSpaceInfo(space),
+                SpaceAsOfUtc = space.AsOf,
                 Account = account,
                 AddressIndex = info.AddressIndex,
                 Address = info.Address,
@@ -799,6 +812,8 @@ internal sealed partial class DriveRuntime
             connection.Subscriptions.Add(new EventSubscription(
                 () => connection.Mounted.DisplayLabelChanged += OnDisplayLabelChanged,
                 () => connection.Mounted.DisplayLabelChanged -= OnDisplayLabelChanged));
+            if (attempt.CapacityPendingAtMount && connection.Session.Volume.GetSpace().State == CapacityState.Available)
+                connection.Mounted.NotifyCapacityChanged();
         }
 
         StartHealthCheck(connection);

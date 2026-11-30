@@ -54,6 +54,7 @@ internal sealed class ObserverHub
     public void TransferChanged(TransferInfo transfer) => Raise(o => o.OnTransferChanged(transfer));
 
     public void PendingUploadChanged(PendingUpload upload) => Raise(o => o.OnPendingUploadChanged(upload));
+    public void SpaceChanged(VolumeSpace space) => Raise(o => o.OnSpaceChanged(space));
 
     public void IoIndicators(Guid driveId, bool reading, bool writing) => Raise(o => o.OnIoIndicatorsChanged(driveId, reading, writing));
 

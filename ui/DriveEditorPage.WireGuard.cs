@@ -54,14 +54,19 @@ internal sealed partial class DriveEditorPage
         _tunnelHint.IsVisible = false;
         _driveTunnel.SelectionChanged += (_, _) =>
         {
-            if (!_updatingTunnelChoices) _changed = true;
+            if (!_updatingTunnelChoices)
+            {
+                _changed = true;
+                if (TunnelMode == DriveProxyMode.CloudflareAccess)
+                    SelectCloudflareWebDefaults();
+            }
             profile.IsVisible = UsesWireGuard;
             _openAddress.IsEnabled = !UsesIsolatedTunnel;
             _tunnelHint.Text = TunnelMode switch
             {
                 DriveProxyMode.CloudflareAccess => _owner.T(UiStringKeys.DriveForm.CloudflareAccessHint, _owner.U(
-                    "Enter the published SSH hostname. The connection opens the Cloudflare Access sign-in when needed.",
-                    "Cloudflare에 게시한 SSH 호스트를 입력하세요. 인증이 필요하면 연결할 때 브라우저가 열립니다.")),
+                    "Enter the published hostname. For WebDAV or NAS, use HTTPS and the public port, usually 443.",
+                    "게시한 호스트를 입력하십시오. WebDAV나 NAS에는 HTTPS와 공개 포트를 사용하십시오. 기본 포트는 443입니다.")),
                 DriveProxyMode.Tailscale => _owner.T(UiStringKeys.DriveForm.TailscaleHint, _owner.U(
                     "Enter the tailnet device name or IP address. Join the tailnet in your browser on first connection.",
                     "Tailscale 장치 이름이나 IP 주소를 입력하세요. 첫 연결에서 브라우저로 tailnet에 로그인합니다.")),
@@ -78,6 +83,33 @@ internal sealed partial class DriveEditorPage
             IsVisible = _initialFacts?.Policy?.ShowProxySettings != false,
             Children = { Ui.Text(tunnelLabel, "caption"), _driveTunnel, _suggestTailscale, _tunnelHint, profile },
         };
+    }
+
+    private void SelectCloudflareWebDefaults()
+    {
+        if (_descriptor is not { Family: Drivio.Core.Providers.ProviderFamilies.WebDav } descriptor)
+            return;
+
+        _updating = true;
+        try
+        {
+            if (_fields.TryGetValue(ProviderKeys.Secure, out FieldInput? secure))
+            {
+                secure.Write("true");
+                secure.Edited = true;
+            }
+            if (_fields.TryGetValue(ProviderKeys.Port, out FieldInput? port)
+                && DriveNetworkRoutes.IsPresetWebDavPort(descriptor, port.Read()))
+            {
+                port.Write("443");
+                port.Edited = true;
+            }
+        }
+        finally
+        {
+            _updating = false;
+        }
+        RefreshFieldStates();
     }
 
     private void UpdateTunnelChoices()

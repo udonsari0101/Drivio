@@ -69,4 +69,6 @@
            Text="The .NET Desktop Runtime installer to embed is missing (DrivioDotNetRuntimeExe='$(DrivioDotNetRuntimeExe)'). Build with installer\build.ps1 -EmbedDotNetRuntime." />
   </Target>
 
+  <Import Project="..\Authenticode.targets" />
+
 </Project>

@@ -190,13 +190,14 @@
     <!-- Name: the storage's glyph (16 DIP, secondary text) and the drive's name. -->
     <DataTemplate x:Key="Drives.Cell.Name" DataType="{x:Type drives:DriveRowViewModel}">
         <DockPanel LastChildFill="True">
-            <iconPacks:PackIconMaterial DockPanel.Dock="Left"
-                                        Width="16"
-                                        Height="16"
-                                        Margin="0,0,8,0"
-                                        VerticalAlignment="Center"
-                                        Kind="{Binding Glyph}"
-                                        Foreground="{DynamicResource Drivio.Brushes.TextSecondary}" />
+            <drives:StorageIconBadge DockPanel.Dock="Left"
+                                      Width="16"
+                                      Height="16"
+                                      Margin="0,0,8,0"
+                                      VerticalAlignment="Center"
+                                      StorageKey="{Binding StorageIconKey}"
+                                      IconOptions="{Binding IconOptions}"
+                                      FallbackGlyph="{Binding Glyph}" />
             <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Name}" ToolTip="{Binding Name}" />
         </DockPanel>
     </DataTemplate>
@@ -348,7 +349,17 @@
 
                 <!-- One drive. -->
                 <StackPanel Visibility="{Binding DetailMode, Converter={x:Static shell:NameVisibilityConverter.Instance}, ConverterParameter=Single}">
-                    <TextBlock Style="{StaticResource Drivio.Text.Name}" Text="{Binding DetailRow.Name}" AutomationProperties.AutomationId="DriveDetail_Name" />
+                    <DockPanel>
+                        <drives:StorageIconBadge DockPanel.Dock="Left"
+                                                  Width="20"
+                                                  Height="20"
+                                                  Margin="0,0,8,0"
+                                                  VerticalAlignment="Center"
+                                                  StorageKey="{Binding DetailRow.StorageIconKey}"
+                                                  IconOptions="{Binding DetailRow.IconOptions}"
+                                                  FallbackGlyph="{Binding DetailRow.Glyph}" />
+                        <TextBlock Style="{StaticResource Drivio.Text.Name}" Text="{Binding DetailRow.Name}" AutomationProperties.AutomationId="DriveDetail_Name" />
+                    </DockPanel>
                     <TextBlock Margin="0,2,0,0"
                                Style="{StaticResource Drivio.Text.Secondary}"
                                Text="{Binding DetailRow.SubtitleText}"

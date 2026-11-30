@@ -27,6 +27,10 @@ internal interface IShellNotifier
     /// <param name="folderPath">A Windows path of a folder.</param>
     void RefreshFolder(string folderPath);
 
+    /// <summary>Asks the shell to reread the properties of the mounted drive or folder.</summary>
+    /// <param name="rootPath">The mount path.</param>
+    void RefreshMountProperties(string rootPath) => RefreshFolder(rootPath);
+
     /// <summary>Closes the file-manager windows that show a location below a root.</summary>
     /// <param name="rootPath">The root with a trailing backslash.</param>
     /// <param name="cancellationToken">Bounds the operation.</param>
@@ -88,6 +92,10 @@ internal sealed class ShellNotifier : IShellNotifier
     /// <inheritdoc/>
     public void RefreshFolder(string folderPath) =>
         NativeMethods.SHChangeNotify(NativeMethods.SHCNE_UPDATEDIR, NativeMethods.SHCNF_PATHW | NativeMethods.SHCNF_FLUSHNOWAIT, folderPath, null);
+
+    /// <inheritdoc/>
+    public void RefreshMountProperties(string rootPath) =>
+        NativeMethods.SHChangeNotify(NativeMethods.SHCNE_UPDATEITEM, NativeMethods.SHCNF_PATHW | NativeMethods.SHCNF_FLUSHNOWAIT, rootPath, null);
 
     /// <inheritdoc/>
     public Task<int> CloseWindowsBelowAsync(string rootPath, CancellationToken cancellationToken) =>

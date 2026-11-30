@@ -48,6 +48,7 @@ A **private** drive belongs to the current Windows session. A **public** drive i
 | **Ask for sign-in on every connection** | Ask for storage sign-in again when connecting. The option is available with compatible storage and network routes. |
 | **Read-only** | Turn this on under **Mount → Access** to browse and copy files out of the drive while preventing writes through the mount. Useful for archives or reference files. |
 | **File lock** | Enable **File lock** under **Mount → Access** to request a lock while a file is open when the provider supports locking. Useful when several people edit files in the same storage. |
+| **Drive icon** | Under **Drive options → Icon**, select local `.ico` files for the light and dark themes or restore the storage icon. Windows Explorer applies the selected icon the next time the drive mounts. |
 
 ### Storage and sign-in
 
@@ -64,7 +65,7 @@ For **Google Drive** on Windows, choose **Register and sign in**. Enable the Dri
 - **Application proxy**. Configure an HTTP or SOCKS5 proxy under Settings and enable it for the drives that need it.
 - **WireGuard per drive**. Turn on **WireGuard VPN** in the connection form and import a client `.conf`. Drivio stores the profile with the drive's secrets and uses the tunnel assigned to that drive.
 - **Other VPNs**. Connect OpenVPN, IKEv2, or another VPN in its own client to use the system route. On Windows, choose **External VPN gateway (SOCKS5)** and enter the VPN gateway's address and port to apply it to one drive.
-- **Cloudflare Access**. For SFTP, select **Cloudflare Access** and enter the published SSH hostname. Drivio downloads and verifies the official `cloudflared` executable on first use and opens the Access sign-in if needed. Use the SSH server's account and password or key for the SFTP login. [Publish SSH with Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/use-cases/ssh/ssh-cloudflared-authentication/)
+- **Cloudflare Access**. Select **Cloudflare Access** and enter the published hostname. Drivio verifies and starts the official `cloudflared` client for browser sign-in. SFTP uses the published SSH route. Synology and other WebDAV drives use HTTPS, usually public port `443`. Configure the Cloudflare route to forward to the WebDAV service on the NAS. Use the NAS or SSH server's credentials for storage access after Access sign-in. [Cloudflare Access CLI guide](https://developers.cloudflare.com/cloudflare-one/tutorials/cli/)
 - **Tailscale**. Select **Tailscale** and enter the tailnet device's name or IP address. Sign in with your browser when Drivio first joins the tailnet. Drives configured for Tailscale share the Drivio node. An address such as `nas.example-tailnet.ts.net` prompts a Tailscale suggestion that you can accept. [Tailscale MagicDNS](https://tailscale.com/docs/features/magicdns)
 
 Cloudflare Access and Tailscale are available for **Only me** drives. Windows setup and portable packages and the Linux and macOS builds include the Tailscale component. The package includes separate WireGuard and Tailscale license files. Tailnets that require Tailscale audit logs are unsupported.
@@ -86,6 +87,8 @@ When a system VPN is active, the operating system first chooses the route to the
 | **Previews and refresh** | **Drive options → Files**. Control file previews, preservation of supported metadata, and background refresh of remote listings. |
 
 Speed testing is available on writable SFTP and WebDAV drives that support permanent deletion. Confirm that the server's recycle bin is disabled at the test location. Drivio permanently removes its own temporary files and checks they are gone. The results show before and after space figures when the server supplies them. Snapshots, retention, or other activity on the server can affect these figures.
+
+Drivio shows **Capacity check pending** until it receives a usable answer and **Remote capacity unavailable** when the provider has no space figures. In the file manager, a mount without a remote total uses the measured space on its cache disk after the configured reserve. The native mount uses a 1 TiB compatibility figure only if the cache disk cannot be measured. A drive's capacity override takes precedence.
 
 ### File operations
 
@@ -144,7 +147,7 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 Build on the target OS with the .NET 10 SDK, Go 1.27.4 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
-sh packaging/unix/build.sh 0.1.5 artifacts/release
+sh packaging/unix/build.sh 0.1.6 artifacts/release
 ```
 
 ## License

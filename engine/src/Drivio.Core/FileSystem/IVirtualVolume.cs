@@ -110,9 +110,18 @@ public sealed record VolumeFacts
     }
 }
 
-/// <summary>
-/// The storage's capacity figures as the volume last learned them. Any figure may be unknown.
-/// </summary>
+/// <summary>The outcome of reading a drive's capacity.</summary>
+public enum CapacityState
+{
+    /// <summary>The read is pending or can be retried.</summary>
+    Pending,
+    /// <summary>At least one remote capacity figure is known.</summary>
+    Available,
+    /// <summary>The storage cannot provide a capacity figure.</summary>
+    Unavailable,
+}
+
+/// <summary>The storage's capacity figures as the volume last learned them. Any figure may be unknown.</summary>
 /// <remarks>
 /// A snapshot, immutable. Use <see cref="ToReported"/> to turn it into the two numbers Windows wants.
 /// </remarks>
@@ -130,49 +139,54 @@ public sealed record VolumeSpace
     /// </summary>
     public long? FreeBytes { get; init; }
 
-    /// <summary>When the figures were obtained; <see langword="null"/> when the storage was never asked successfully.</summary>
+    /// <summary>When a definitive response or unsupported capability was observed.</summary>
     public DateTimeOffset? AsOf { get; init; }
 
-    /// <summary>A value with no figure known.</summary>
+    /// <summary>Whether capacity was reported, unavailable, or still pending.</summary>
+    public CapacityState State => TotalBytes is not null || UsedBytes is not null || FreeBytes is not null
+        ? CapacityState.Available : AsOf is null ? CapacityState.Pending : CapacityState.Unavailable;
+
+    /// <summary>The initial value before a definitive response.</summary>
     public static VolumeSpace Unknown { get; } = new();
 
     /// <summary>
-    /// Computes the total and free sizes to report to Windows.
+    /// Computes the total and free sizes to report to a mounted filesystem.
     /// </summary>
     /// <remarks>
-    /// <list type="number">
-    /// <item><description>Total = <paramref name="capacityOverrideBytes"/> when given, else <see cref="TotalBytes"/> when
-    /// known, else the placeholder <see cref="EngineLimits.PlaceholderCapacityBytes"/>.</description></item>
-    /// <item><description>Free = <see cref="FreeBytes"/> when known and no override is given; else total minus
-    /// <see cref="UsedBytes"/> when used is known; else total. Never below 0 and never above total.</description></item>
-    /// <item><description>Both numbers are rounded <b>down</b> to a multiple of <paramref name="allocationUnitSize"/>.</description></item>
-    /// </list>
-    /// So a storage without quota information reports the placeholder as both total and free.
+    /// A user capacity override or the remote total takes precedence. Without a total the driver uses the
+    /// backing cache's measured capacity. Partial remote figures can still bound available space.
+    /// Results are rounded down to the volume's allocation unit.
     /// </remarks>
     /// <param name="capacityOverrideBytes">
     /// The user-declared capacity (<see cref="MountOptions.CapacityOverrideBytes"/>); <see langword="null"/>
     /// or a value not above 0 means "no override".
     /// </param>
     /// <param name="allocationUnitSize">The volume's allocation unit in bytes, positive.</param>
+    /// <param name="cacheSpace">The backing cache's measured capacity after its free-space reserve.</param>
     /// <returns>The figures to report.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="allocationUnitSize"/> is not positive.</exception>
-    public ReportedVolumeSpace ToReported(long? capacityOverrideBytes, int allocationUnitSize)
+    public ReportedVolumeSpace ToReported(long? capacityOverrideBytes, int allocationUnitSize, ReportedVolumeSpace? cacheSpace = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(allocationUnitSize);
 
         bool overridden = capacityOverrideBytes is > 0;
-        long total = overridden
-            ? capacityOverrideBytes!.Value
-            : TotalBytes is > 0 ? TotalBytes.Value : EngineLimits.PlaceholderCapacityBytes;
+        long? reportedTotal = TotalBytes is >= 0 ? TotalBytes : null;
+        if (reportedTotal is null && UsedBytes is >= 0 and var used && FreeBytes is >= 0 and var available
+            && used <= long.MaxValue - available)
+        {
+            reportedTotal = used + available;
+        }
 
-        long free;
-        if (!overridden && FreeBytes is >= 0)
-            free = FreeBytes.Value;
-        else if (UsedBytes is >= 0)
-            free = total - UsedBytes.Value;
-        else
-            free = total;
-
+        long cacheTotal = cacheSpace?.TotalBytes ?? EngineLimits.PlaceholderCapacityBytes;
+        long cacheFree = cacheSpace?.FreeBytes ?? cacheTotal;
+        long total = overridden ? capacityOverrideBytes!.Value : reportedTotal ?? cacheTotal;
+        long free = cacheFree;
+        if (overridden)
+            free = UsedBytes is >= 0 ? total - UsedBytes.Value : total;
+        else if (FreeBytes is >= 0 and var remoteFree)
+            free = reportedTotal is null ? Math.Min(remoteFree, cacheFree) : remoteFree;
+        else if (reportedTotal is not null && UsedBytes is >= 0 and var remoteUsed)
+            free = total - remoteUsed;
         free = Math.Clamp(free, 0, total);
         return new ReportedVolumeSpace(RoundDown(total, allocationUnitSize), RoundDown(free, allocationUnitSize));
 
@@ -314,6 +328,13 @@ public interface IVirtualVolume : IAsyncDisposable
     /// </summary>
     /// <returns>The last known figures; <see cref="VolumeSpace.Unknown"/> before the first answer.</returns>
     VolumeSpace GetSpace();
+
+    /// <summary>Returns the capacity figures for the native mount from local snapshots.</summary>
+    /// <param name="capacityOverrideBytes">The user-declared capacity, if applicable.</param>
+    /// <param name="allocationUnitSize">The volume's allocation unit in bytes, positive.</param>
+    /// <returns>The figures for the native mount.</returns>
+    ReportedVolumeSpace GetReportedSpace(long? capacityOverrideBytes, int allocationUnitSize) =>
+        GetSpace().ToReported(capacityOverrideBytes, allocationUnitSize);
 
     /// <summary>Asks the storage for current capacity figures and returns them.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>

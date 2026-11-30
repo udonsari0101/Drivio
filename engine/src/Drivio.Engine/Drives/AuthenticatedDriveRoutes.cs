@@ -13,7 +13,8 @@ internal sealed class AuthenticatedDriveRoutes
     private Tailnet? _tailnet;
 
     public async Task<IDriveTunnelLease> AcquireAsync(EngineContext engine, DriveProxyMode mode, DriveDefinition definition,
-        ProviderDescriptor descriptor, EffectiveDriveOptions? effective, InteractionSubject subject, bool interactive, CancellationToken cancellationToken)
+        ProviderDescriptor descriptor, ISecretAccessor secrets, EffectiveDriveOptions? effective, InteractionSubject subject,
+        bool interactive, CancellationToken cancellationToken)
     {
         if (engine.ServiceWorkspace || definition.Mount.Scope == MountScope.Public || effective?.Mount.Scope == MountScope.Public)
         {
@@ -29,14 +30,35 @@ internal sealed class AuthenticatedDriveRoutes
             return await AcquireTailscaleAsync(engine, subject, interactive, cancellationToken).ConfigureAwait(false);
         }
 
+        bool web = descriptor.Family == ProviderFamilies.WebDav;
         string? host = definition.GetSetting(FieldKeys.Host);
         string? portText = definition.GetSetting(FieldKeys.Port);
-        int port = string.IsNullOrEmpty(portText) ? 22
+        int port = string.IsNullOrEmpty(portText) ? (web ? 443 : 22)
             : int.TryParse(portText, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed) ? parsed : 0;
-        if (!DriveNetworkRoutes.IsCloudflareHost(host) || port is < 1 or > 65535
-            || definition.GetAlternateAddresses().Count != 0)
+        if (!DriveNetworkRoutes.IsCloudflareHost(host) || definition.GetAlternateAddresses().Count != 0)
         {
-            throw StorageException.InvalidConfiguration(FieldKeys.Host, "Cloudflare Access requires one published SFTP hostname");
+            throw StorageException.InvalidConfiguration(FieldKeys.Host, "Cloudflare Access requires one published hostname");
+        }
+        if (port is < 1 or > 65535)
+        {
+            throw StorageException.InvalidConfiguration(FieldKeys.Port, "Enter the published port for Cloudflare Access");
+        }
+
+        if (web)
+        {
+            if (bool.TryParse(definition.GetSetting(FieldKeys.Secure), out bool secure) && !secure)
+            {
+                throw StorageException.InvalidConfiguration(FieldKeys.Secure, "Cloudflare Access requires HTTPS for WebDAV");
+            }
+            var application = new UriBuilder("https", host!, port, definition.GetSetting(FieldKeys.Path) ?? "/").Uri;
+            if (!interactive)
+            {
+                return CloudflareWebAccessSession.FromCache(application, secrets, engine.Time)
+                    ?? throw StorageException.InteractionRequired("Cloudflare Access sign-in for the published WebDAV application");
+            }
+            string executable = await _cloudflared.GetAsync(Path.Combine(engine.Paths.DataRoot, "tunnels"), cancellationToken).ConfigureAwait(false);
+            string token = await CloudflareAccessTunnel.GetWebTokenAsync(executable, application, cancellationToken).ConfigureAwait(false);
+            return CloudflareWebAccessSession.FromSignIn(application, token, secrets, engine.Time);
         }
 
         string helper = await _cloudflared.GetAsync(Path.Combine(engine.Paths.DataRoot, "tunnels"), cancellationToken).ConfigureAwait(false);

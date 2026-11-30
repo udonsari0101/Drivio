@@ -78,10 +78,10 @@ public static class EngineLimits
     public const int DefaultAllocationUnitBytes = DefaultSectorSize * DefaultSectorsPerAllocationUnit;
 
     /// <summary>
-    /// Fixed by convention. Capacity reported as both total and free when the storage states no quota and
-    /// the user declared none: 2^63 - 512 bytes (9,223,372,036,854,775,296).
+    /// Native compatibility limit when neither the remote storage nor the backing cache reports space.
+    /// A mounted volume uses the measured cache budget when it is available.
     /// </summary>
-    public const long PlaceholderCapacityBytes = long.MaxValue - 511;
+    public const long PlaceholderCapacityBytes = 1L << 40;
 
     /// <summary>Fixed by the drive form's contract. Smallest user-declared capacity: 1 GiB.</summary>
     public const int MinCapacityOverrideGigabytes = 1;

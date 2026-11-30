@@ -1,0 +1,123 @@
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Drivio.Core.Drives;
+using Drivio.Core.Providers;
+
+namespace Drivio.Desktop;
+
+/// <summary>A themed storage mark. Decoded built-in marks are shared across drive rows and tiles.</summary>
+internal sealed class StorageIconBadge : Grid
+{
+    private static readonly Dictionary<(string Key, bool Dark), Bitmap> BuiltIn = [];
+    private readonly Image _image = new() { Stretch = Stretch.Uniform };
+    private readonly Glyph _glyph;
+    private string? _storageKey;
+    private DriveIconOptions? _options;
+    private Bitmap? _custom;
+    private CancellationTokenSource? _loading;
+    private bool _attached;
+
+    public StorageIconBadge(double size)
+    {
+        Width = Height = size;
+        VerticalAlignment = VerticalAlignment.Center;
+        IsHitTestVisible = false;
+        _glyph = new Glyph("HelpCircleOutline", size) { Classes = { "secondary" } };
+        Children.Add(_image);
+        Children.Add(_glyph);
+        ActualThemeVariantChanged += (_, _) => RefreshIcon();
+        AttachedToVisualTree += (_, _) =>
+        {
+            _attached = true;
+            RefreshIcon();
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            _attached = false;
+            CancelLoad();
+            SetSource(null);
+        };
+    }
+
+    public void Update(string storageKey, DriveIconOptions? options = null)
+    {
+        if (_storageKey != storageKey || _options != options)
+        {
+            _storageKey = storageKey;
+            _options = options;
+            _glyph.Icon = DriveFacts.StorageGlyph(storageKey);
+            RefreshIcon();
+        }
+    }
+
+    private void RefreshIcon()
+    {
+        CancelLoad();
+        if (!_attached)
+        {
+            return;
+        }
+
+        bool dark = ActualThemeVariant == ThemeVariant.Dark;
+        string key = StorageIconCatalog.GetKey(StorageCatalog.Find(_storageKey));
+        SetSource(BuiltIn.TryGetValue((key, dark), out Bitmap? cached) ? cached : ReadBuiltIn(key, dark));
+        if (_options is { } options && DriveIconFile.GetCustomPath(options, dark) is { } path)
+        {
+            _loading = new CancellationTokenSource();
+            _ = LoadCustomAsync(path, _loading.Token);
+        }
+    }
+
+    private static Bitmap? ReadBuiltIn(string key, bool dark)
+    {
+        using Stream? stream = StorageIconCatalog.OpenPng(key, dark);
+        if (stream is null)
+        {
+            return null;
+        }
+        var bitmap = new Bitmap(stream);
+        BuiltIn[(key, dark)] = bitmap;
+        return bitmap;
+    }
+
+    private async Task LoadCustomAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (await DriveIconFile.ReadAsync(path, cancellationToken) is not { } bytes || cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            using var stream = new MemoryStream(bytes, writable: false);
+            SetSource(new Bitmap(stream), custom: true);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+            or FormatException or ArgumentException or NotSupportedException or InvalidOperationException)
+        {
+            // Keep the built-in mark if the selected file cannot be decoded in this UI.
+        }
+    }
+
+    private void SetSource(Bitmap? source, bool custom = false)
+    {
+        Bitmap? previous = _custom;
+        _image.Source = source;
+        _image.IsVisible = source is not null;
+        _glyph.IsVisible = source is null;
+        _custom = custom ? source : null;
+        previous?.Dispose();
+    }
+
+    private void CancelLoad()
+    {
+        _loading?.Cancel();
+        _loading?.Dispose();
+        _loading = null;
+    }
+}

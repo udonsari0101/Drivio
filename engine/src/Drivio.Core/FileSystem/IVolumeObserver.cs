@@ -49,6 +49,12 @@ public interface IVolumeObserver
     {
     }
 
+    /// <summary>The result of a remote capacity read changed.</summary>
+    /// <param name="space">The latest remote capacity snapshot.</param>
+    void OnSpaceChanged(VolumeSpace space)
+    {
+    }
+
     /// <summary>
     /// The drive-level read / write indicators changed (see <see cref="DriveActivitySnapshot.IsReading"/>
     /// and <see cref="DriveActivitySnapshot.IsWriting"/>). Always raised, independent of process monitoring.

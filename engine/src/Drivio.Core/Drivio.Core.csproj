@@ -6,6 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../../../assets/icons/storage/light/*.png" LogicalName="Drivio.Core.StorageIcons.Light.%(Filename).png" />
+    <EmbeddedResource Include="../../../assets/icons/storage/dark/*.png" LogicalName="Drivio.Core.StorageIcons.Dark.%(Filename).png" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 

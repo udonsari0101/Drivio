@@ -151,6 +151,8 @@ internal sealed class ConnectAttempt : IDisposable
 
     public IMountedVolume? Mounted { get; set; }
 
+    public bool CapacityPendingAtMount { get; set; }
+
     public void Dispose()
     {
         Watchdog?.Dispose();

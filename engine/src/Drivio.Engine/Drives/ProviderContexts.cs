@@ -114,7 +114,7 @@ internal static class ProviderContexts
             || effective is { } options && DriveNetworkRoutes.IsAuthenticatedTunnel(options.ProxyMode))
         {
             proxy = tunnel?.Proxy;
-            if (proxy is null && !metadataOnly)
+            if (proxy is null && tunnel?.AuthorizeHttpRequest is null && !metadataOnly)
             {
                 throw StorageException.Offline("The drive's tunnel is unavailable.");
             }
@@ -134,14 +134,26 @@ internal static class ProviderContexts
         }
         ProviderApplicationSettings? application = DriveRuntimeMapper.ResolveApplication(descriptor, settings, engine.Secrets);
 
+        IReadOnlyDictionary<string, string> connectionSettings = definition.Settings;
+        if (tunnel?.AuthorizeHttpRequest is not null)
+        {
+            var scoped = new Dictionary<string, string>(connectionSettings, StringComparer.Ordinal)
+            {
+                [FieldKeys.Secure] = bool.TrueString,
+                [FieldKeys.Port] = definition.GetSetting(FieldKeys.Port) is { Length: > 0 } port ? port : "443",
+            };
+            connectionSettings = scoped;
+        }
+
         return new ProviderContext
         {
             DriveId = definition.Id,
             Descriptor = descriptor,
-            Settings = definition.Settings,
+            Settings = connectionSettings,
             Secrets = secrets,
             LoggerFactory = engine.LoggerFactory,
             Proxy = proxy,
+            AuthorizeHttpRequest = tunnel?.AuthorizeHttpRequest,
             Timeouts = timeouts ?? DriveRuntimeMapper.ToProviderTimeouts(definition, descriptor),
             UserAgent = "Drivio/" + engine.ProductVersion,
             Application = application,

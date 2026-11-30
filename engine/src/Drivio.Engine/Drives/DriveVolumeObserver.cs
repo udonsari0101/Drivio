@@ -39,6 +39,9 @@ internal sealed class DriveVolumeObserver : IVolumeObserver
 
     public void OnIoIndicatorsChanged(Guid driveId, bool isReading, bool isWriting) => _drive.SetIndicators(isReading, isWriting);
 
+    public void OnSpaceChanged(VolumeSpace space) =>
+        ThreadPool.QueueUserWorkItem(static drive => drive.ApplyCapacitySnapshot(), _drive, preferLocal: false);
+
     public void OnNotification(EngineNotification notification)
     {
         // Connection problems arrive through the connection listener; the notice is still shown.

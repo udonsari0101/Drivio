@@ -18,6 +18,7 @@ The script writes the MSI and setup EXE to `<ArtifactsPath>\installer\out` and p
 | `-MsiOnly` | Build only the MSI. |
 | `-EmbedDotNetRuntime` | Include the .NET Desktop Runtime installer for offline setup. |
 | `-PackageSigningCertificateThumbprint <thumbprint>` | Include the signed Windows 11 context-menu package. |
+| `-CodeSigningCertificateThumbprint <thumbprint>` | Sign and timestamp the Drivio binaries and Windows installers with the publisher's code-signing certificate. |
 | `-UseNativeAotEnvironment` | Use the MSVC tools and target libraries from the current build environment. |
 | `-AllowMissingIcon` | Use the default installer icon when the product icon is unavailable. |
 
@@ -39,7 +40,9 @@ Open **Options** to choose the installation folder, Start menu and desktop short
 
 ## Publishing updates
 
-Set `Version` in `Version.props` before building. For version `0.1.5`, publish a GitHub Release tagged `v0.1.5` and upload the setup EXEs with their generated names, such as `Drivio-Setup-0.1.5-x64.exe`. Drivio uses the matching native architecture and the SHA-256 digest provided by GitHub.
+Set `Version` in `Version.props` before building. For version `0.1.6`, publish a GitHub Release tagged `v0.1.6` and upload the setup EXEs with their generated names, such as `Drivio-Setup-0.1.6-x64.exe`. Drivio uses the matching native architecture and the SHA-256 digest provided by GitHub.
+
+Both Windows build scripts accept `-CodeSigningCertificateThumbprint` or the `DRIVIO_CODE_SIGNING_CERTIFICATE_THUMBPRINT` environment variable. Use a valid code-signing certificate with its private key available in `Cert:\CurrentUser\My`. The build verifies the timestamped Authenticode signatures. The certificate for the optional Explorer context-menu package is selected separately. [SignTool documentation](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool)
 
 ## Windows 11 context menu
 

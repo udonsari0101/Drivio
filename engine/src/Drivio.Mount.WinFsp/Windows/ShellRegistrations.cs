@@ -2,6 +2,7 @@ using System.Security;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
+using Drivio.Core.Drives;
 using Drivio.Core.FileSystem;
 using Drivio.Mount.WinFsp.Interop;
 
@@ -86,6 +87,11 @@ internal static class ShellRegistrations
     /// <exception cref="IOException">The registry refused the change.</exception>
     public static ShellRegistrationRecord RegisterIcon(ShellRegistrationRecord record, char letter, DriveIcon icon)
     {
+        if (!DriveIconFile.IsLocalResource(icon.ResourcePath))
+        {
+            return record;
+        }
+
         string value = FormatIcon(icon);
         var created = new List<string>();
         string iconKey = IconKey(letter);

@@ -180,8 +180,8 @@ internal sealed class VolumeAdapter : FileSystemBase
         fileSystemHost.FileInfoTimeout = FileInfoConverter.ToDriverMilliseconds(cache.FileInfoTimeout);
         if (cache.DirectoryInfoTimeout is { } directoryTimeout)
             fileSystemHost.DirInfoTimeout = FileInfoConverter.ToDriverMilliseconds(directoryTimeout);
-        if (cache.VolumeInfoTimeout is { } volumeTimeout)
-            fileSystemHost.VolumeInfoTimeout = FileInfoConverter.ToDriverMilliseconds(volumeTimeout);
+        // Capacity reads use memory snapshots. Let the shell's change notification see new values immediately.
+        fileSystemHost.VolumeInfoTimeout = FileInfoConverter.ToDriverMilliseconds(cache.VolumeInfoTimeout ?? TimeSpan.Zero);
         if (cache.SecurityTimeout is { } securityTimeout)
             fileSystemHost.SecurityTimeout = FileInfoConverter.ToDriverMilliseconds(securityTimeout);
         fileSystemHost.FlushAndPurgeOnCleanup = cache.FlushAndPurgeOnCleanup;
@@ -395,7 +395,7 @@ internal sealed class VolumeAdapter : FileSystemBase
     private FspVolumeInfo DescribeVolume()
     {
         VolumeFacts facts = _volume.Facts ?? _facts;
-        ReportedVolumeSpace space = _volume.GetSpace().ToReported(_options.CapacityOverrideBytes, _allocationUnit);
+        ReportedVolumeSpace space = _volume.GetReportedSpace(_options.CapacityOverrideBytes, _allocationUnit);
         FspVolumeInfo info = default;
         info.TotalSize = (ulong)space.TotalBytes;
         info.FreeSize = (ulong)space.FreeBytes;

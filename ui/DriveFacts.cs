@@ -383,8 +383,12 @@ internal static class DriveFacts
             string line = text.Format(DriveStringKeys.Row.CapacityUsed, text.FormatSize(onlyUsed));
             return (null, line, line);
         }
-        string unknown = window.T(DriveStringKeys.Row.CapacityUnknown, window.U("Capacity unknown", "용량 알 수 없음"));
-        return (null, string.Empty, unknown);
+        string label = free is { } onlyFree
+            ? text.Format(DriveStringKeys.Row.CapacityFree, text.FormatSize(onlyFree))
+            : space?.TotalBytes is { } onlyTotal
+                ? text.Format(DriveStringKeys.Row.CapacityTotal, text.FormatSize(onlyTotal))
+                : text[status.Capacity == CapacityState.Pending ? DriveStringKeys.Row.CapacityPending : DriveStringKeys.Row.CapacityUnknown];
+        return (null, label, label);
     }
 
     /// <summary>

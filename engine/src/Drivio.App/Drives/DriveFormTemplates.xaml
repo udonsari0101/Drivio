@@ -726,7 +726,7 @@
 
     <DataTemplate x:Key="Drives.TileTemplate" DataType="{x:Type drives:StorageTileViewModel}">
         <StackPanel Orientation="Horizontal">
-            <iconPacks:PackIconMaterial Kind="{Binding Glyph}" Width="16" Height="16" VerticalAlignment="Center" Foreground="{DynamicResource Drivio.Brushes.TextSecondary}" />
+            <drives:StorageIconBadge StorageKey="{Binding Key}" FallbackGlyph="{Binding Glyph}" Width="16" Height="16" VerticalAlignment="Center" />
             <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
             <TextBlock Margin="8,0,0,0"
                        VerticalAlignment="Center"
@@ -1347,6 +1347,43 @@
                                      AutomationProperties.Name="{loc:Text field.advanced.capacity}" />
                             <TextBlock Margin="0,4,0,0" Style="{StaticResource Drives.Error}" Text="{Binding Advanced.CapacityError}" Visibility="{Binding Advanced.CapacityError, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}}" />
                         </StackPanel>
+
+                        <ContentControl Style="{StaticResource Drives.OptionsHeading}" Content="{loc:Text field.advanced.icon}" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text settings.appearance.theme.light}" />
+                            <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Style="{StaticResource Drivio.Text.Secondary}" Text="{Binding Advanced.LightIconName}"
+                                       ToolTip="{Binding Advanced.Icon.IconPath}" />
+                            <Button Grid.Column="2" Style="{StaticResource Drives.Button}" Content="{loc:Text ui.common.browse}"
+                                    Command="{Binding PickDriveIconCommand}" CommandParameter="light"
+                                    AutomationProperties.Name="{loc:Text settings.appearance.theme.light}"
+                                    AutomationProperties.AutomationId="DriveForm_LightIconBrowse" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" Style="{StaticResource Drivio.FieldLabel}" Text="{loc:Text settings.appearance.theme.dark}" />
+                            <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Style="{StaticResource Drivio.Text.Secondary}" Text="{Binding Advanced.DarkIconName}"
+                                       ToolTip="{Binding Advanced.Icon.DarkIconPath}" />
+                            <Button Grid.Column="2" Style="{StaticResource Drives.Button}" Content="{loc:Text ui.common.browse}"
+                                    Command="{Binding PickDriveIconCommand}" CommandParameter="dark"
+                                    AutomationProperties.Name="{loc:Text settings.appearance.theme.dark}"
+                                    AutomationProperties.AutomationId="DriveForm_DarkIconBrowse" />
+                        </Grid>
+                        <Button HorizontalAlignment="Left" Style="{StaticResource Drives.Button}" Content="{loc:Text choice.icon.follow.application}"
+                                Command="{Binding ResetDriveIconCommand}" IsEnabled="{Binding Advanced.HasIconOverride}"
+                                AutomationProperties.AutomationId="DriveForm_ResetIcon" />
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Drives.Error}" TextWrapping="Wrap"
+                                   Text="{Binding IconImportError}" Visibility="{Binding IconImportError, Converter={x:Static drives:PresenceToVisibilityConverter.Instance}}" />
 
                         <!-- Files: the options that may slow the drive down say so in their tool-tip (once, not after each). -->
                         <ContentControl Style="{StaticResource Drives.OptionsHeading}" Content="{loc:Text ui.driveform.options.files}" />

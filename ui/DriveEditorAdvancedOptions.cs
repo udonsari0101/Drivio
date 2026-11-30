@@ -15,7 +15,7 @@ using Drivio.Localization;
 namespace Drivio.Desktop;
 
 /// <summary>Advanced drive options. Capability and policy rules determine which values can be changed.</summary>
-internal sealed class DriveEditorAdvancedOptions
+internal sealed partial class DriveEditorAdvancedOptions
 {
     private readonly MainWindow _owner;
     private readonly Action _edited;
@@ -146,7 +146,7 @@ internal sealed class DriveEditorAdvancedOptions
             AddRule(entry, _denied, _deniedRows);
         StackPanel programs = Section(T("ui.driveform.options.programs", "Programs", "프로그램"), _monitor, _processAccess, _processOptions);
 
-        Root = new StackPanel { Spacing = 14, Children = { transfers, files, quick, programs } };
+        Root = new StackPanel { Spacing = 14, Children = { transfers, BuildIconPicker(options.Icon), files, quick, programs } };
         _applyingRules = false;
         UpdateDependencies();
     }
@@ -223,6 +223,7 @@ internal sealed class DriveEditorAdvancedOptions
         } : original.ProcessAccess;
         value = original with
         {
+            Icon = _icon,
             CapacityGigabytes = _canCapacity ? Parse(_capacity.Text) : original.CapacityGigabytes,
             Bandwidth = _canBandwidth ? original.Bandwidth with
             {
