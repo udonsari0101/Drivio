@@ -8,10 +8,13 @@ using Drivio.Core.Providers;
 
 namespace Drivio.Desktop;
 
-/// <summary>A themed storage mark. Decoded built-in marks are shared across drive rows and tiles.</summary>
+/// <summary>
+/// A themed storage mark. Decoded built-in marks are shared across drive rows and tiles; at 32 device pixels or less
+/// the mark's small drawing is shown, so rows and pickers keep a legible silhouette.
+/// </summary>
 internal sealed class StorageIconBadge : Grid
 {
-    private static readonly Dictionary<(string Key, bool Dark), Bitmap> BuiltIn = [];
+    private static readonly Dictionary<(string Key, bool Dark, bool Small), Bitmap> BuiltIn = [];
     private readonly Image _image = new() { Stretch = Stretch.Uniform };
     private readonly Glyph _glyph;
     private string? _storageKey;
@@ -62,8 +65,9 @@ internal sealed class StorageIconBadge : Grid
         }
 
         bool dark = ActualThemeVariant == ThemeVariant.Dark;
+        bool small = StorageIconCatalog.UsesSmallVariant(Width, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
         string key = StorageIconCatalog.GetKey(StorageCatalog.Find(_storageKey));
-        SetSource(BuiltIn.TryGetValue((key, dark), out Bitmap? cached) ? cached : ReadBuiltIn(key, dark));
+        SetSource(BuiltIn.TryGetValue((key, dark, small), out Bitmap? cached) ? cached : ReadBuiltIn(key, dark, small));
         if (_options is { } options && DriveIconFile.GetCustomPath(options, dark) is { } path)
         {
             _loading = new CancellationTokenSource();
@@ -71,15 +75,15 @@ internal sealed class StorageIconBadge : Grid
         }
     }
 
-    private static Bitmap? ReadBuiltIn(string key, bool dark)
+    private static Bitmap? ReadBuiltIn(string key, bool dark, bool small)
     {
-        using Stream? stream = StorageIconCatalog.OpenPng(key, dark);
+        using Stream? stream = StorageIconCatalog.OpenPng(key, dark, small);
         if (stream is null)
         {
             return null;
         }
         var bitmap = new Bitmap(stream);
-        BuiltIn[(key, dark)] = bitmap;
+        BuiltIn[(key, dark, small)] = bitmap;
         return bitmap;
     }
 

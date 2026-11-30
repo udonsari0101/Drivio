@@ -29,17 +29,60 @@ internal sealed class WpfApplicationLifetime(Application application) : IApplica
     public void Shutdown(int exitCode) => application.Shutdown(exitCode);
 }
 
-/// <summary>Tells the user about recoverable errors in the window and about fatal ones in a message box.</summary>
+/// <summary>
+/// Tells the user about recoverable errors in the window and about fatal ones in a message box. One notice at a time:
+/// an error that repeats (a layout pass that keeps failing) does not stack a dialog per occurrence, which left the
+/// window covered by notices that no longer had the keyboard focus. Before the notice appears the window's pointer
+/// state is repaired (<see cref="InputStateRecovery"/>).
+/// </summary>
 /// <param name="dialogs">The dialogs of the window.</param>
 /// <param name="localizer">The texts.</param>
-internal sealed class WindowCrashNotifier(IDialogService dialogs, ILocalizer localizer) : ICrashNotifier
+/// <param name="logger">Where the repaired input state is recorded; <see langword="null"/> for none.</param>
+/// <param name="recoverInput">Repairs the pointer state; <see langword="null"/> uses <see cref="InputStateRecovery"/> (tests pass a stub).</param>
+internal sealed class WindowCrashNotifier(
+    IDialogService dialogs,
+    ILocalizer localizer,
+    ILogger? logger = null,
+    Action? recoverInput = null) : ICrashNotifier
 {
+    private Task? _open;
+
+    /// <summary>How many errors arrived while a notice was already open (they are only logged).</summary>
+    internal int Coalesced { get; private set; }
+
     /// <inheritdoc />
-    public void ShowRecoverable(Exception exception) => _ = dialogs.ShowMessageAsync(new MessageRequest
+    public void ShowRecoverable(Exception exception)
     {
-        Message = localizer[UiStringKeys.Dialog.UnexpectedText],
-        Severity = DialogSeverity.Error,
-    });
+        if (_open is { IsCompleted: false })
+        {
+            Coalesced++;
+            return;
+        }
+
+        if (recoverInput is not null)
+        {
+            recoverInput();
+        }
+        else
+        {
+            InputStateRecovery.Recover(logger);
+        }
+
+        _open = ShowAsync();
+    }
+
+    private async Task ShowAsync()
+    {
+        await dialogs.ShowMessageAsync(new MessageRequest
+        {
+            Message = localizer[UiStringKeys.Dialog.UnexpectedText],
+            Severity = DialogSeverity.Error,
+        }).ConfigureAwait(true);
+        if (recoverInput is null)
+        {
+            InputStateRecovery.Refresh();
+        }
+    }
 
     /// <inheritdoc />
     public void ShowFatal(Exception exception) => MessageBox.Show(

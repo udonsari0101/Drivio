@@ -1,285 +1,539 @@
-"""Render Drivio's own flat storage marks as matched PNG and Windows ICO assets."""
+"""Render Drivio's storage marks: the Drivio tile with each service's own symbol.
 
+Every mark sits on the Drivio product tile (deep violet with a violet rim) and is drawn in lilac, with gold for one
+part where the service's logo is made of several parts, so the marks read as one family next to the Drivio icon.
+The symbol is the service's logo in simplified form. Letters are used only where the service's logo is itself a
+wordmark (set in Segoe UI Black); where the logo could not be confirmed, the mark is a neutral sign for the kind of
+storage (cloud, bucket, NAS). Light and dark use the same drawing: the tile works on both, as the product icon does.
+
+Small sizes (16-24 px) have their own drawing: the symbol is enlarged and its strokes are heavier.
+
+Outputs (storage/light and storage/dark):
+  <key>.png (128 px, detailed), <key>.small.png (32 px, small drawing), <key>.ico (16-24 small, 32-256 detailed)
+Run:  python render_storage.py   (needs Pillow and the Windows Segoe UI Black font)
+"""
+
+import math
 from pathlib import Path
 
-from PIL import Image, ImageColor, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = Path(__file__).resolve().parent
+OUTPUT = HERE / "storage"
+FONT = Path("C:/Windows/Fonts/seguibl.ttf")
+SUPER = 8
+TILE = "#2a2146"     # the product tile
+RIM = "#4a3d78"      # its rim, which keeps it visible on dark surfaces
+LILAC = "#c3b2ff"    # the mark
+DIM = "#8f7fd0"      # a second lilac for depth (back shapes)
+GOLD = "#ffc865"     # the product mark's accent
 
 
-OUTPUT = Path(__file__).resolve().parent / "storage"
-SCALE = 6
+class Canvas:
+    """A 64-unit square drawn at SUPER x the pixel size. Mark coordinates are zoomed for the small drawing."""
 
-# Original shapes and service initials. The colors identify storage services at a glance.
-ART = {
-    "akamai-linode": ("#187a70", "nodes"),
-    "alibaba-oss": ("#ce591e", "AL"),
-    "amazon-s3": ("#a84435", "bucket"),
-    "asustor-webdav": ("#3e982e", "AS"),
-    "azure-storage": ("#1472c9", "azure"),
-    "backblaze-b2": ("#c63344", "B2"),
-    "box": ("#256bc4", "box"),
-    "ceph": ("#c64250", "CP"),
-    "cloudflare-r2": ("#db742f", "sun-cloud"),
-    "cloudian": ("#426ca8", "CI"),
-    "digitalocean-spaces": ("#286fda", "orbit"),
-    "directcloud": ("#16816d", "DC"),
-    "dreamhost": ("#3789a9", "moon"),
-    "dropbox": ("#3c66dd", "tiles"),
-    "filebase": ("#468d6a", "FB"),
-    "filen": ("#4870a3", "file"),
-    "ftp": ("#af6c2d", "arrows"),
-    "garage": ("#556992", "GR"),
-    "google-cloud-storage": ("#2b75c6", "cloud-nodes"),
-    "google-drive": ("#257a63", "folds"),
-    "google-photos": ("#b96528", "spark"),
-    "google-workspace": ("#547ac7", "workspace"),
-    "ibm-cloud": ("#346bbb", "IC"),
-    "idrive-e2": ("#377ec3", "E2"),
-    "ionos": ("#425ea6", "IO"),
-    "iptime-webdav": ("#447eab", "IP"),
-    "koofr": ("#417858", "KF"),
-    "leviia": ("#705092", "LV"),
-    "local-folder": ("#7460af", "folder"),
-    "mailru-cloud": ("#4257c4", "MR"),
-    "mega": ("#c73948", "M"),
-    "mega-s4": ("#a34059", "S4"),
-    "minio": ("#a93761", "MI"),
-    "naver-cloud": ("#21825d", "NC"),
-    "naver-mybox": ("#28917a", "NB"),
-    "naver-works": ("#2b836b", "NW"),
-    "nextcloud": ("#198ac8", "network"),
-    "nhn-cloud": ("#5373b5", "NH"),
-    "onedrive": ("#3271c7", "cloud"),
-    "opendrive": ("#515ea9", "OD"),
-    "oracle-cloud": ("#b8493a", "OC"),
-    "owncloud-webdav": ("#55749b", "OW"),
-    "pcloud": ("#168092", "PC"),
-    "premiumize": ("#2e787f", "PM"),
-    "qnap-webdav": ("#235c9e", "QN"),
-    "s3-compatible": ("#8b673b", "S3"),
-    "sas-lsaf": ("#416aa6", "SA"),
-    "sftp": ("#418566", "lock"),
-    "sharepoint": ("#178573", "SP"),
-    "storj": ("#4972b7", "nodes"),
-    "sugarsync": ("#528b49", "SS"),
-    "synology-c2": ("#4c69b8", "C2"),
-    "synology-webdav": ("#5a667f", "bays"),
-    "tencent-cos": ("#267eab", "TC"),
-    "uloz-to": ("#aa5571", "UT"),
-    "wasabi": ("#4b8748", "leaf"),
-    "wd-webdav": ("#416f9d", "WD"),
-    "webdav": ("#6855a8", "web"),
-    "yandex-disk": ("#c17728", "YD"),
+    def __init__(self, pixels, small):
+        self.size = pixels * SUPER
+        self.unit = self.size / 64
+        self.small = small
+        self.zoom = 1.14 if small else 1.0
+        self.weight = 1.3 if small else 1.0
+        self.image = Image.new("RGBA", (self.size, self.size))
+        self.draw = ImageDraw.Draw(self.image)
+
+    def p(self, x, y):
+        return ((32 + (x - 32) * self.zoom) * self.unit, (32 + (y - 32) * self.zoom) * self.unit)
+
+    def r(self, value):
+        return value * self.zoom * self.unit
+
+    def w(self, value):
+        return max(1, round(value * self.weight * self.zoom * self.unit))
+
+    def box(self, x0, y0, x1, y1):
+        return (*self.p(x0, y0), *self.p(x1, y1))
+
+    def tile(self):
+        u = self.unit
+        box = (1 * u, 1 * u, 63 * u, 63 * u) if self.small else (3 * u, 3 * u, 61 * u, 61 * u)
+        self.draw.rounded_rectangle(box, radius=(13 if self.small else 14) * u, fill=TILE, outline=RIM,
+                                    width=round((3.4 if self.small else 2.2) * u))
+
+    def disc(self, cx, cy, radius, colour=LILAC):
+        x, y = self.p(cx, cy)
+        r = self.r(radius)
+        self.draw.ellipse((x - r, y - r, x + r, y + r), fill=colour)
+
+    def oval(self, x0, y0, x1, y1, colour=LILAC, outline=None, width=0):
+        self.draw.ellipse(self.box(x0, y0, x1, y1), fill=None if outline else colour, outline=outline,
+                          width=self.w(width) if outline else 0)
+
+    def ring(self, cx, cy, radius, width, colour=LILAC):
+        x, y = self.p(cx, cy)
+        r = self.r(radius)
+        self.draw.ellipse((x - r, y - r, x + r, y + r), outline=colour, width=self.w(width))
+
+    def arc(self, cx, cy, radius, start, end, width, colour=LILAC):
+        """A stroke along a circular arc whose centre line has the given radius, with round ends."""
+        self.line(arc_points(cx, cy, radius, start, end), width, colour)
+
+    def outline(self, points, width, colour=LILAC):
+        """A closed stroke of even width."""
+        scaled = [self.p(*point) for point in points]
+        self.draw.line(scaled + scaled[:2], fill=colour, width=self.w(width), joint="curve")
+
+    def line(self, points, width, colour=LILAC):
+        scaled = [self.p(*point) for point in points]
+        stroke = self.w(width)
+        self.draw.line(scaled, fill=colour, width=stroke, joint="curve")
+        for x, y in scaled:
+            self.draw.ellipse((x - stroke / 2, y - stroke / 2, x + stroke / 2, y + stroke / 2), fill=colour)
+
+    def poly(self, points, colour=LILAC):
+        self.draw.polygon([self.p(*point) for point in points], fill=colour)
+
+    def rrect(self, x0, y0, x1, y1, radius, colour=LILAC, outline=None, width=0):
+        self.draw.rounded_rectangle(self.box(x0, y0, x1, y1), radius=self.r(radius),
+                                    fill=None if outline else colour, outline=outline,
+                                    width=self.w(width) if outline else 0)
+
+    def pie(self, cx, cy, radius, start, end, colour=LILAC):
+        x, y = self.p(cx, cy)
+        r = self.r(radius)
+        self.draw.pieslice((x - r, y - r, x + r, y + r), start, end, fill=colour)
+
+    def text(self, letters, cx, cy, width, height, colour=LILAC):
+        probe = ImageFont.truetype(str(FONT), 200)
+        left, top, right, bottom = probe.getbbox(letters)
+        scale = min(self.r(width) / (right - left), self.r(height) / (bottom - top))
+        font = ImageFont.truetype(str(FONT), max(4, int(200 * scale)))
+        left, top, right, bottom = font.getbbox(letters)
+        x, y = self.p(cx, cy)
+        self.draw.text((x - (left + right) / 2, y - (top + bottom) / 2), letters, font=font, fill=colour)
+
+    def finish(self, pixels):
+        return self.image.resize((pixels, pixels), Image.Resampling.LANCZOS)
+
+
+# ------------------------------------------------------------------------------------------------ geometry
+def arc_points(cx, cy, radius, start, end, step=2.0):
+    """Points of a circular arc in mark units; angles in degrees, clockwise on screen, from start to end."""
+    count = max(2, int(abs(end - start) / step) + 1)
+    return [(cx + radius * math.cos(math.radians(start + (end - start) * i / (count - 1))),
+             cy + radius * math.sin(math.radians(start + (end - start) * i / (count - 1)))) for i in range(count)]
+
+
+def angle_of(cx, cy, x, y):
+    return math.degrees(math.atan2(y - cy, x - cx)) % 360
+
+
+def upper_intersection(a, b):
+    """The upper (smaller y) crossing point of two circles (cx, cy, r)."""
+    (x0, y0, r0), (x1, y1, r1) = a, b
+    d = math.hypot(x1 - x0, y1 - y0)
+    along = (r0 * r0 - r1 * r1 + d * d) / (2 * d)
+    h = math.sqrt(max(0.0, r0 * r0 - along * along))
+    mx, my = x0 + along * (x1 - x0) / d, y0 + along * (y1 - y0) / d
+    p1 = (mx + h * (y1 - y0) / d, my - h * (x1 - x0) / d)
+    p2 = (mx - h * (y1 - y0) / d, my + h * (x1 - x0) / d)
+    return p1 if p1[1] < p2[1] else p2
+
+
+def increasing(start, end):
+    return end if end > start else end + 360
+
+
+CLOUD = ((19, 38, 7), (31, 29.5, 11.5), (45, 38.5, 6.5))   # left, top, right circles; the bottom is y = 45
+
+
+def cloud_outline_points(offset=0.0):
+    """One closed outline: the left circle from the bottom up, the top circle, the right circle down to the bottom.
+    A positive offset grows the outline evenly (every circle and the flat bottom move out by the same amount)."""
+    left, top, right = ((x, y, r + offset) for x, y, r in CLOUD)
+    a = upper_intersection(left, top)
+    b = upper_intersection(top, right)
+    points = arc_points(left[0], left[1], left[2], 90, increasing(90, angle_of(left[0], left[1], *a)))
+    start = angle_of(top[0], top[1], *a)
+    points += arc_points(top[0], top[1], top[2], start, increasing(start, angle_of(top[0], top[1], *b)))[1:]
+    start = angle_of(right[0], right[1], *b)
+    points += arc_points(right[0], right[1], right[2], start, increasing(start, 90))[1:]
+    return points
+
+
+def tangent_angles(px, py, cx, cy, r):
+    d = math.hypot(px - cx, py - cy)
+    phi = math.atan2(py - cy, px - cx)
+    alpha = math.acos(r / d)
+    return math.degrees(phi + alpha), math.degrees(phi - alpha)
+
+
+def teardrop(tip, centre, radius):
+    """A drop: a circle with straight sides that leave it at a tangent and meet at the tip."""
+    (px, py), (cx, cy) = tip, centre
+    first, second = tangent_angles(px, py, cx, cy, radius)
+    return [tip] + arc_points(cx, cy, radius, first, increasing(first, second))
+
+
+# ------------------------------------------------------------------------------------------------ shared signs
+def cloud(c, colour=LILAC, dx=0.0, dy=0.0, scale=1.0):
+    c.poly([(32 + (x - 32) * scale + dx, 32 + (y - 32) * scale + dy) for x, y in cloud_outline_points()], colour)
+
+
+def cloud_outline(c, width=5.0, scale=0.94):
+    """A cloud drawn as a band of even width: the outline grown by half the width, less the outline shrunk by it."""
+    half = width * c.weight / 2
+
+    def placed(points):
+        return [(32 + (x - 32) * scale, 32 + (y - 32) * scale + 1) for x, y in points]
+
+    c.poly(placed(cloud_outline_points(half)))
+    c.poly(placed(cloud_outline_points(-half)), TILE)
+
+def bucket(c, top=15, bottom=49):
+    c.poly(((15, top + 5), (49, top + 5), (44, bottom - 3), (20, bottom - 3)))
+    c.oval(20, bottom - 6, 44, bottom)
+    c.oval(15, top, 49, top + 10)
+    c.oval(18.5, top + 2.6, 45.5, top + 7.4, TILE)
+
+
+def nas(c):
+    c.rrect(16, 11, 48, 53, 5)
+    c.rrect(21, 17, 43, 24, 2, TILE)
+    c.rrect(21, 28, 43, 35, 2, TILE)
+    c.disc(24, 45, 2.4, GOLD)
+
+
+def diamond(c, cx, cy, hw, hh, colour=LILAC):
+    c.poly(((cx, cy - hh), (cx + hw, cy), (cx, cy + hh), (cx - hw, cy)), colour)
+
+
+def arrow(c, tail, head, width, colour=LILAC):
+    c.line((tail, head), width, colour)
+    (x0, y0), (x1, y1) = tail, head
+    length = math.hypot(x1 - x0, y1 - y0)
+    ux, uy = (x1 - x0) / length, (y1 - y0) / length
+    size = 6.5 * c.weight
+    c.poly(((x1 + ux * 2, y1 + uy * 2), (x1 - ux * size - uy * size * 0.8, y1 - uy * size + ux * size * 0.8),
+            (x1 - ux * size + uy * size * 0.8, y1 - uy * size - ux * size * 0.8)), colour)
+
+
+# ------------------------------------------------------------------------------------------- service symbols
+def akamai(c):            # a crescent sweep with two inner waves
+    c.disc(30, 33, 19)
+    c.disc(37, 29, 15.5, TILE)
+    c.arc(41, 36, 8.6, 195, 300, 3.4, GOLD)
+    c.arc(41, 36, 3.4, 200, 300, 3.0, GOLD)
+
+
+def alibaba(c):           # [-]
+    c.line(((25, 19), (15, 19), (15, 45), (25, 45)), 5.6)
+    c.line(((39, 19), (49, 19), (49, 45), (39, 45)), 5.6)
+    c.line(((26.5, 32), (37.5, 32)), 5.6, GOLD)
+
+
+def amazon_s3(c):         # the S3 bucket over the Amazon smile
+    bucket(c, 9, 37)
+    c.arc(32, 21, 22, 128, 56, 3.6, GOLD)
+    end = math.radians(56)
+    x, y = 32 + 22 * math.cos(end), 21 + 22 * math.sin(end)
+    ux, uy = math.sin(end), -math.cos(end)              # the direction of travel at the right end
+    size = 3.6 * c.weight
+    c.poly(((x + ux * size * 1.3, y + uy * size * 1.3),
+            (x - ux * size * 0.6 + uy * size, y - uy * size * 0.6 - ux * size),
+            (x - ux * size * 0.6 - uy * size, y - uy * size * 0.6 + ux * size)), GOLD)
+
+
+def azure(c):             # the two-part A, an even gap between the parts
+    c.poly(((13, 48), (28, 15), (37, 15), (24, 48)))
+    c.poly(((34.5, 29), (51, 48), (27, 48)), GOLD)
+
+
+def backblaze(c):         # the flame
+    c.poly(teardrop((34, 11), (32, 38), 12))
+    c.poly(teardrop((33.5, 27), (32, 41), 5.5), GOLD)
+
+
+def box(c):               # wordmark
+    c.text("box", 32, 32.5, 42, 24)
+
+
+def ceph(c):              # the cephalopod
+    c.disc(32, 24, 10.5)
+    c.line(((25, 30), (21, 40), (14, 46)), 4.6)
+    c.line(((32, 33), (32, 49)), 4.6)
+    c.line(((39, 30), (43, 40), (50, 46)), 4.6)
+
+
+def cloudflare(c):        # the large cloud in front of a small one
+    for x, y, r in ((41, 29, 8.5), (48, 34, 5.5)):
+        c.disc(x, y, r, GOLD)
+    c.rrect(36, 31, 54, 39.5, 4, GOLD)
+    for x, y, r in ((19, 37, 7.5), (31, 29, 12)):
+        c.disc(x, y, r)
+    c.rrect(11.5, 35, 47, 44.5, 4.5)
+
+
+def digitalocean(c):      # the open ring that ends in pixel squares
+    w = 6.6 * c.weight
+    cx, cy, r = 34, 28, 13
+    c.poly(arc_points(cx, cy, r + w / 2, 180, 450) + arc_points(cx, cy, r - w / 2, 450, 180))
+    end = cy + r                                        # the ring ends flat at the bottom, on x = cx
+    c.poly(((cx - w, end - w / 2), (cx + 0.2, end - w / 2), (cx + 0.2, end + w / 2), (cx - w, end + w / 2)))
+    s2, s3 = 0.7 * w, 0.5 * w
+    x2, y2 = cx - w - s2, end + w / 2
+    c.poly(((x2, y2), (x2 + s2, y2), (x2 + s2, y2 + s2), (x2, y2 + s2)))
+    x3, y3 = x2 - s3, y2 - s3
+    c.poly(((x3, y3), (x3 + s3, y3), (x3 + s3, y3 + s3), (x3, y3 + s3)))
+
+
+def dreamhost(c):         # the moon in a circle
+    c.ring(32, 32, 19, 4.2)
+    c.disc(30, 33.5, 11.5, GOLD)
+    c.disc(35.5, 28.5, 10, TILE)
+
+
+def dropbox(c):           # the open box of diamonds
+    for x, y in ((22, 21), (42, 21), (22, 35), (42, 35)):
+        diamond(c, x, y, 10, 7)
+    diamond(c, 32, 45.5, 8.5, 6)
+
+
+def ftp(c):
+    arrow(c, (16, 25), (46, 25), 4.6)
+    arrow(c, (48, 40), (18, 40), 4.6, GOLD)
+
+
+def google_cloud(c):      # the cloud outline
+    cloud_outline(c, 5.2)
+
+
+def google_drive(c):      # the triangle of three bands
+    c.poly(((32, 12), (9, 49), (55, 49)))
+    c.poly(((32, 28), (23.5, 42), (40.5, 42)), TILE)
+    side = 23 * (41.5 - 12) / 37                       # where the band's top meets the triangle's sides
+    c.poly(((9, 49), (55, 49), (32 + side, 41.5), (32 - side, 41.5)), GOLD)
+
+
+def google_photos(c):     # the pinwheel
+    c.pie(32, 23, 9, 90, 270)
+    c.pie(41, 32, 9, 180, 360)
+    c.pie(32, 41, 9, 270, 450, GOLD)
+    c.pie(23, 32, 9, 0, 180)
+
+
+def google_workspace(c):  # four tiles
+    for i, (x, y) in enumerate(((15, 15), (34, 15), (15, 34), (34, 34))):
+        c.rrect(x, y, x + 15, y + 15, 4, GOLD if i == 3 else LILAC)
+
+
+def ibm(c):               # the striped wordmark
+    c.text("IBM", 32, 32, 46, 21)
+    if not c.small:
+        for k in range(1, 8):
+            y = 21.5 + k * 21 / 8
+            c.rrect(6, y - 0.55, 58, y + 0.55, 0, TILE)
+
+
+def letters(word, width=42, height=26, small=None):
+    def draw(c):
+        c.text(small if c.small and small else word, 32, 32.5, width, height)
+    return draw
+
+
+def local_folder(c):
+    c.rrect(11, 16, 29, 26, 3)
+    c.rrect(11, 20, 53, 48, 4)
+    c.rrect(11, 26, 53, 48, 4, DIM)
+
+
+def mail_ru(c):
+    c.text("@", 32, 33, 40, 40)
+
+
+def mega(c):              # M in a circle
+    c.disc(32, 32, 19)
+    c.text("M", 32, 32.5, 21, 17, TILE)
+
+
+def mega_s4(c):           # MEGA's circle as a ring, for its object storage
+    c.ring(32, 32, 19, 4.4)
+    c.text("M", 32, 32.5, 19, 15.5)
+
+
+def naver_works(c):       # the speech bubble with W
+    c.rrect(11, 13, 53, 44, 9)
+    c.poly(((18, 40), (16, 53), (31, 43)))
+    c.text("W", 32, 28.5, 27, 19, TILE)
+
+
+def nextcloud(c):         # three rings
+    c.ring(32, 32, 9.5, 4.6)
+    c.ring(14.5, 32, 5.6, 3.8)
+    c.ring(49.5, 32, 5.6, 3.8)
+
+
+def mybox(c):             # an open box (logo not confirmed)
+    c.poly(((14, 24), (32, 32), (32, 52), (14, 44)))
+    c.poly(((50, 24), (32, 32), (32, 52), (50, 44)), DIM)
+    c.poly(((14, 24), (32, 15), (50, 24), (32, 32)), GOLD)
+
+
+def onedrive(c):          # a cloud in front of a second one
+    cloud(c, DIM, dx=-6, dy=-8, scale=0.72)
+    cloud(c, dy=2)
+
+
+def oracle(c):            # the capsule ring
+    c.rrect(9, 21, 55, 43, 11, outline=LILAC, width=6.2)
+
+
+def owncloud(c):          # a cloud of circles
+    cloud_outline(c, 4.4)
+    c.disc(25, 38.5, 3.8)
+    c.disc(33.5, 34, 5.2)
+    c.disc(41, 39.5, 3, GOLD)
+
+
+def pcloud(c):            # the cloud with its p
+    cloud(c)
+    c.text("p", 33, 37, 11, 15, TILE)
+
+
+def sftp(c):              # a terminal prompt
+    c.rrect(11, 14, 53, 50, 6, outline=LILAC, width=4.2)
+    c.line(((20, 26), (26.5, 32), (20, 38)), 4.2, GOLD)
+    c.line(((31, 38.5), (42, 38.5)), 4.2)
+
+
+def sharepoint(c):        # circles with the S tile
+    c.disc(37, 23, 12.5)
+    c.disc(44, 37, 8.5, DIM)
+    c.disc(37, 47, 6)
+    c.rrect(9, 21, 32, 44, 4, GOLD)
+    c.text("S", 20.5, 32.5, 13, 16, TILE)
+
+
+def storj(c):             # the node ring
+    points = [(32 + 16 * math.cos(math.radians(a)), 32 + 16 * math.sin(math.radians(a))) for a in range(-90, 270, 60)]
+    c.line(points + [points[0]], 3.2)
+    c.line((points[0], (32, 32), points[2]), 3.2)
+    c.line(((32, 32), points[4]), 3.2)
+    for x, y in points:
+        c.disc(x, y, 4.4)
+    c.disc(32, 32, 4.6, GOLD)
+
+
+def tencent(c):           # the cloud with its inner sweep
+    cloud_outline(c, 4.8)
+    c.arc(32, 45, 9, 215, 325, 3.6, GOLD)
+
+
+def webdav(c):            # a globe (the protocol has no logo)
+    c.ring(32, 32, 18.5, 4.6 if not c.small else 4.2)
+    c.line(((14.5, 32), (49.5, 32)), 3.4)
+    c.oval(25.5, 14, 38.5, 50, outline=LILAC, width=3.4)
+
+
+GENERIC_CLOUD = cloud
+GENERIC_BUCKET = bucket
+
+# The key, the symbol, and where the symbol comes from ("logo", "wordmark" or "kind" when the service's own logo
+# could not be confirmed and a neutral sign of its kind is shown).
+MARKS = {
+    "akamai-linode": (akamai, "logo"),
+    "alibaba-oss": (alibaba, "logo"),
+    "amazon-s3": (amazon_s3, "logo"),
+    "asustor-webdav": (nas, "kind"),
+    "azure-storage": (azure, "logo"),
+    "backblaze-b2": (backblaze, "logo"),
+    "box": (box, "wordmark"),
+    "ceph": (ceph, "logo"),
+    "cloudflare-r2": (cloudflare, "logo"),
+    "cloudian": (GENERIC_BUCKET, "kind"),
+    "digitalocean-spaces": (digitalocean, "logo"),
+    "directcloud": (GENERIC_CLOUD, "kind"),
+    "dreamhost": (dreamhost, "logo"),
+    "dropbox": (dropbox, "logo"),
+    "filebase": (GENERIC_BUCKET, "kind"),
+    "filen": (GENERIC_CLOUD, "kind"),
+    "ftp": (ftp, "kind"),
+    "garage": (GENERIC_BUCKET, "kind"),
+    "google-cloud-storage": (google_cloud, "logo"),
+    "google-drive": (google_drive, "logo"),
+    "google-photos": (google_photos, "logo"),
+    "google-workspace": (google_workspace, "logo"),
+    "ibm-cloud": (ibm, "wordmark"),
+    "idrive-e2": (letters("e2", 36, 26), "wordmark"),
+    "ionos": (letters("IONOS", 48, 15), "wordmark"),
+    "iptime-webdav": (letters("ip", 30, 30), "wordmark"),
+    "koofr": (GENERIC_CLOUD, "kind"),
+    "leviia": (GENERIC_BUCKET, "kind"),
+    "local-folder": (local_folder, "kind"),
+    "mailru-cloud": (mail_ru, "logo"),
+    "mega-s4": (mega_s4, "logo"),
+    "mega": (mega, "logo"),
+    "minio": (GENERIC_BUCKET, "kind"),
+    "naver-cloud": (letters("N", 26, 26), "wordmark"),
+    "naver-mybox": (mybox, "kind"),
+    "naver-works": (naver_works, "logo"),
+    "nextcloud": (nextcloud, "logo"),
+    "nhn-cloud": (letters("NHN", 44, 20), "wordmark"),
+    "onedrive": (onedrive, "logo"),
+    "opendrive": (GENERIC_CLOUD, "kind"),
+    "oracle-cloud": (oracle, "logo"),
+    "owncloud-webdav": (owncloud, "logo"),
+    "pcloud": (pcloud, "logo"),
+    "premiumize": (GENERIC_CLOUD, "kind"),
+    "qnap-webdav": (letters("QNAP", 44, 17, small="Q"), "wordmark"),
+    "s3-compatible": (GENERIC_BUCKET, "kind"),
+    "sas-lsaf": (letters("S", 26, 30), "wordmark"),
+    "sftp": (sftp, "kind"),
+    "sharepoint": (sharepoint, "logo"),
+    "storj": (storj, "logo"),
+    "sugarsync": (GENERIC_CLOUD, "kind"),
+    "synology-c2": (letters("C2", 36, 24), "wordmark"),
+    "synology-webdav": (letters("S", 26, 30), "wordmark"),
+    "tencent-cos": (tencent, "logo"),
+    "uloz-to": (GENERIC_CLOUD, "kind"),
+    "wasabi": (GENERIC_BUCKET, "kind"),
+    "wd-webdav": (letters("WD", 40, 24), "wordmark"),
+    "webdav": (webdav, "kind"),
+    "yandex-disk": (letters("Я", 24, 30), "wordmark"),
 }
 
-# A small single-stroke alphabet keeps the monograms independent of machine fonts.
-LETTERS = {
-    "A": (((0, 6), (2, 0), (4, 6)), ((1, 4), (3, 4))),
-    "B": (((0, 6), (0, 0), (3, 0), (4, 1), (4, 2), (3, 3), (0, 3)),
-          ((3, 3), (4, 4), (4, 5), (3, 6), (0, 6))),
-    "C": (((4, 0), (1, 0), (0, 1), (0, 5), (1, 6), (4, 6)),),
-    "D": (((0, 0), (2, 0), (4, 2), (4, 4), (2, 6), (0, 6), (0, 0)),),
-    "E": (((4, 0), (0, 0), (0, 6), (4, 6)), ((0, 3), (3, 3))),
-    "F": (((4, 0), (0, 0), (0, 6)), ((0, 3), (3, 3))),
-    "G": (((4, 0), (1, 0), (0, 1), (0, 5), (1, 6), (4, 6), (4, 3), (2, 3)),),
-    "H": (((0, 0), (0, 6)), ((4, 0), (4, 6)), ((0, 3), (4, 3))),
-    "I": (((0, 0), (4, 0)), ((2, 0), (2, 6)), ((0, 6), (4, 6))),
-    "K": (((0, 0), (0, 6)), ((4, 0), (0, 3), (4, 6))),
-    "L": (((0, 0), (0, 6), (4, 6)),),
-    "M": (((0, 6), (0, 0), (2, 3), (4, 0), (4, 6)),),
-    "N": (((0, 6), (0, 0), (4, 6), (4, 0)),),
-    "O": (((1, 0), (3, 0), (4, 1), (4, 5), (3, 6), (1, 6), (0, 5), (0, 1), (1, 0)),),
-    "P": (((0, 6), (0, 0), (3, 0), (4, 1), (4, 2), (3, 3), (0, 3)),),
-    "Q": (((1, 0), (3, 0), (4, 1), (4, 5), (3, 6), (1, 6), (0, 5), (0, 1), (1, 0)),
-          ((2, 4), (4, 6))),
-    "R": (((0, 6), (0, 0), (3, 0), (4, 1), (4, 2), (3, 3), (0, 3)), ((2, 3), (4, 6))),
-    "S": (((4, 0), (1, 0), (0, 1), (0, 2), (1, 3), (3, 3), (4, 4), (4, 5), (3, 6), (0, 6)),),
-    "T": (((0, 0), (4, 0)), ((2, 0), (2, 6))),
-    "U": (((0, 0), (0, 5), (1, 6), (3, 6), (4, 5), (4, 0)),),
-    "V": (((0, 0), (2, 6), (4, 0)),),
-    "W": (((0, 0), (1, 6), (2, 3), (3, 6), (4, 0)),),
-    "Y": (((0, 0), (2, 3), (4, 0)), ((2, 3), (2, 6))),
-    "2": (((0, 1), (1, 0), (3, 0), (4, 1), (4, 2), (0, 6), (4, 6)),),
-    "3": (((0, 0), (3, 0), (4, 1), (4, 2), (3, 3), (1, 3)),
-          ((3, 3), (4, 4), (4, 5), (3, 6), (0, 6))),
-    "4": (((3, 6), (3, 0), (0, 4), (4, 4)),),
-}
+
+def render(key, pixels, small):
+    c = Canvas(pixels, small)
+    c.tile()
+    MARKS[key][0](c)
+    return c.finish(pixels)
 
 
-def blend(start, end, ratio):
-    return tuple(round(a + (b - a) * ratio) for a, b in zip(start, end))
+SMALL_SIZES = (16, 20, 24)
+ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 
 
-def luminance(rgb):
-    def channel(value):
-        value /= 255
-        return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
-
-    return sum(weight * channel(value) for weight, value in zip((0.2126, 0.7152, 0.0722), rgb))
-
-
-def contrast(color, background):
-    brighter, darker = sorted((luminance(color), luminance(background)), reverse=True)
-    return (brighter + 0.05) / (darker + 0.05)
-
-
-def palette(color, dark):
-    seed = ImageColor.getrgb(color)
-    neutral = ImageColor.getrgb("#242036" if dark else "#ffffff")
-    target = ImageColor.getrgb("#fcf9ff" if dark else "#1f1831")
-    base = blend(neutral, seed, 0.21 if dark else 0.10)
-    ink = next(blend(seed, target, step / 32) for step in range(33)
-               if contrast(blend(seed, target, step / 32), base) >= 4.5)
-    return base, ink, blend(base, ink, 0.68)
-
-
-class Tile:
-    def __init__(self, canvas, base, ink, accent):
-        self.canvas = canvas
-        self.base = base
-        self.ink = ink
-        self.accent = accent
-
-    @staticmethod
-    def scaled(values):
-        return tuple(round(value * SCALE) for value in values)
-
-    def rect(self, box, color=None, radius=3):
-        self.canvas.rounded_rectangle(self.scaled(box), radius=radius * SCALE, fill=color or self.ink)
-
-    def dot(self, x, y, radius, color=None):
-        self.canvas.ellipse(self.scaled((x - radius, y - radius, x + radius, y + radius)), fill=color or self.ink)
-
-    def line(self, points, width=4.4, color=None):
-        points = tuple(points)
-        ink = color or self.ink
-        self.canvas.line([self.scaled(point) for point in points], fill=ink,
-                         width=round(width * SCALE), joint="curve")
-        for x, y in points:
-            self.dot(x, y, width / 2, ink)
-
-    def poly(self, points, color=None):
-        self.canvas.polygon([self.scaled(point) for point in points], fill=color or self.ink)
-
-    def cloud(self, color=None):
-        ink = color or self.ink
-        self.rect((16, 30, 49, 44), ink, radius=7)
-        self.dot(29, 30, 10, ink)
-        self.dot(41, 32, 7, ink)
-
-    def monogram(self, mark):
-        unit = 3.9 if len(mark) == 1 else 2.55
-        width = unit * (4 if len(mark) == 1 else 10)
-        x0 = (64 - width) / 2
-        y0 = (64 - 6 * unit) / 2
-        for index, character in enumerate(mark):
-            for segment in LETTERS[character]:
-                self.line(((x0 + (index * 6 + x) * unit, y0 + y * unit) for x, y in segment),
-                          width=4.1)
-
-    def draw(self, mark):
-        match mark:
-            case "folds":
-                self.poly(((30, 15), (39, 20), (23, 43), (14, 39)))
-                self.poly(((38, 20), (51, 38), (40, 38), (33, 29)), self.accent)
-                self.poly(((22, 42), (47, 42), (46, 49), (18, 49)), self.ink)
-            case "tiles":
-                self.poly(((32, 15), (37, 23), (32, 30), (27, 23)))
-                self.poly(((24, 26), (29, 33), (24, 40), (16, 33)), self.accent)
-                self.poly(((40, 26), (48, 33), (40, 40), (35, 33)))
-                self.poly(((32, 36), (39, 43), (32, 50), (25, 43)), self.accent)
-            case "azure":
-                self.poly(((29, 15), (38, 15), (28, 42), (18, 42)))
-                self.poly(((38, 18), (48, 45), (31, 45), (25, 39), (36, 39)), self.accent)
-            case "cloud":
-                self.cloud()
-                self.line(((25, 40), (39, 40)), 3, self.base)
-            case "cloud-nodes":
-                self.cloud()
-                self.line(((24, 36), (32, 28), (40, 36)), 2.7, self.base)
-                for x, y in ((24, 36), (32, 28), (40, 36)):
-                    self.dot(x, y, 2.5, self.base)
-            case "sun-cloud":
-                self.dot(42, 24, 8, self.accent)
-                self.cloud()
-                self.line(((21, 39), (41, 39)), 2.8, self.base)
-            case "workspace":
-                for x, y in ((17, 17), (34, 17), (17, 34), (34, 34)):
-                    self.rect((x, y, x + 13, y + 13), self.accent if x == y else self.ink)
-            case "bucket":
-                self.poly(((18, 25), (46, 25), (42, 46), (22, 46)))
-                self.canvas.ellipse(self.scaled((18, 18, 46, 32)), fill=self.ink)
-                self.canvas.ellipse(self.scaled((23, 22, 41, 28)), fill=self.base)
-                self.line(((24, 37), (40, 37)), 2.8, self.base)
-            case "box":
-                self.poly(((32, 15), (47, 24), (47, 40), (32, 49), (17, 40), (17, 24)))
-                self.line(((19, 26), (32, 34), (45, 26)), 2.8, self.base)
-                self.line(((32, 34), (32, 46)), 2.8, self.base)
-            case "web":
-                self.dot(32, 32, 16)
-                for box in ((25, 19, 39, 45), (19, 26, 45, 38)):
-                    self.canvas.ellipse(self.scaled(box), outline=self.base, width=round(2.7 * SCALE))
-            case "network":
-                self.line(((19, 35), (32, 24), (45, 35)), 4)
-                for x, y in ((19, 35), (32, 24), (45, 35)):
-                    self.dot(x, y, 6.5)
-                    self.dot(x, y, 2.7, self.base)
-            case "nodes":
-                self.line(((22, 42), (22, 26), (32, 19), (42, 26), (42, 42), (22, 42), (32, 32), (42, 42)), 3.5)
-                for x, y in ((22, 42), (22, 26), (32, 19), (42, 26), (42, 42), (32, 32)):
-                    self.dot(x, y, 3.6)
-            case "lock":
-                self.line(((24, 31), (24, 25), (27, 20), (37, 20), (40, 25), (40, 31)), 4.4)
-                self.rect((18, 29, 46, 47), radius=5)
-                self.line(((30, 38), (32, 40), (36, 36)), 3.2, self.base)
-            case "arrows":
-                self.line(((17, 25), (46, 25), (39, 18)), 4.2)
-                self.line(((47, 39), (18, 39), (25, 46)), 4.2, self.accent)
-            case "bays":
-                for y in (19, 34):
-                    self.rect((17, y, 47, y + 11))
-                    self.dot(23, y + 5.5, 2, self.base)
-                    self.line(((30, y + 5.5), (41, y + 5.5)), 2.2, self.base)
-            case "folder":
-                self.rect((16, 25, 48, 45), radius=4)
-                self.rect((16, 20, 32, 31), radius=4)
-                self.line(((23, 36), (40, 36)), 3, self.base)
-            case "file":
-                self.poly(((21, 16), (35, 16), (44, 25), (44, 49), (21, 49)))
-                self.line(((28, 36), (38, 36)), 2.7, self.base)
-                self.line(((28, 42), (37, 42)), 2.7, self.base)
-            case "orbit":
-                self.dot(32, 31, 15)
-                self.dot(32, 31, 9, self.base)
-                self.rect((15, 32, 31, 47), self.base)
-                self.rect((24, 40, 30, 46), radius=1)
-                self.rect((17, 34, 22, 39), self.accent, radius=1)
-            case "moon":
-                self.dot(33, 32, 15)
-                self.dot(27, 26, 13, self.base)
-                self.dot(23, 23, 3, self.accent)
-            case "leaf":
-                self.poly(((18, 39), (20, 28), (45, 19), (45, 35), (32, 46), (22, 46)))
-                self.line(((23, 43), (39, 29)), 3, self.base)
-            case "spark":
-                self.poly(((32, 15), (37, 27), (49, 32), (37, 37), (32, 49), (27, 37), (15, 32), (27, 27)))
-            case _:
-                self.monogram(mark)
-
-
-def render(name, color, mark, mode):
-    base, ink, accent = palette(color, mode == "dark")
-    canvas = Image.new("RGBA", (64 * SCALE, 64 * SCALE))
-    tile = Tile(ImageDraw.Draw(canvas), base, ink, accent)
-    tile.rect((5, 5, 59, 59), base, radius=13)
-    tile.draw(mark)
-    destination = OUTPUT / mode
-    destination.mkdir(parents=True, exist_ok=True)
-    canvas.resize((128, 128), Image.Resampling.LANCZOS).save(destination / f"{name}.png", optimize=True)
-    windows = canvas.resize((256, 256), Image.Resampling.LANCZOS)
-    windows.save(destination / f"{name}.ico", sizes=[(size, size) for size in (16, 20, 24, 32, 48, 64, 128, 256)])
+def write(key):
+    large = render(key, 128, False)
+    small = render(key, 32, True)
+    frames = [render(key, size, size in SMALL_SIZES) for size in ICO_SIZES]
+    for theme in ("light", "dark"):
+        folder = OUTPUT / theme
+        folder.mkdir(parents=True, exist_ok=True)
+        large.save(folder / f"{key}.png", optimize=True)
+        small.save(folder / f"{key}.small.png", optimize=True)
+        frames[-1].save(folder / f"{key}.ico", sizes=[f.size for f in frames], append_images=frames[:-1])
 
 
 if __name__ == "__main__":
-    for storage, (color, mark) in ART.items():
-        for theme in ("light", "dark"):
-            render(storage, color, mark, theme)
+    shipped = {p.stem for p in (OUTPUT / "light").glob("*.ico")}
+    missing = shipped - set(MARKS)
+    if missing:
+        raise SystemExit(f"no mark for: {sorted(missing)}")
+    for key in MARKS:
+        write(key)
+    kinds = {}
+    for key, (_, source) in MARKS.items():
+        kinds.setdefault(source, []).append(key)
+    print(f"{len(MARKS)} storage marks written to {OUTPUT}")
+    print("neutral signs (logo not confirmed):", ", ".join(k for k in kinds.get("kind", [])))

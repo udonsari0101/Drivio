@@ -85,7 +85,7 @@ internal partial class App : Application
 
         window.DataContext = _services.GetRequiredService<MainWindowViewModel>();
         ShellHost host = _services.GetRequiredService<ShellHost>();
-        _context.Crash.Notifier = new WindowCrashNotifier(_services.GetRequiredService<IDialogService>(), _context.Localizer);
+        _context.Crash.Notifier = new WindowCrashNotifier(_services.GetRequiredService<IDialogService>(), _context.Localizer, _logger);
 
         NotifyIconTrayHost tray = _services.GetRequiredService<NotifyIconTrayHost>();
         tray.Show();
@@ -98,6 +98,9 @@ internal partial class App : Application
         }
 
         _ = StartAsync(session, host);
+#if DEBUG
+        DebugFaultInjector.Arm(window);
+#endif
 
         if (_context.Plan.SelfTest is { } selfTest)
         {

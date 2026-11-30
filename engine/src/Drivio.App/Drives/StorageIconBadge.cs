@@ -4,19 +4,24 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Drivio.Core.Drives;
+using Drivio.App.Shell;
 using Drivio.Core.Providers;
 using MahApps.Metro.IconPacks;
 
 namespace Drivio.App.Drives;
 
-/// <summary>A themed storage mark with a glyph fallback for high-contrast Windows.</summary>
+/// <summary>
+/// A themed storage mark with a glyph fallback for high-contrast Windows. At 32 device pixels or less it shows the
+/// mark's small drawing, so list rows and pickers keep a legible silhouette.
+/// </summary>
 internal sealed class StorageIconBadge : Grid
 {
     internal const string DarkResourceKey = "Drivio.StorageIcons.UseDark";
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Key, bool Dark), ImageSource> BuiltIn = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Key, bool Dark, bool Small), ImageSource> BuiltIn = new();
     private readonly Image _image = new() { Stretch = Stretch.Uniform };
-    private readonly PackIconMaterial _glyph = new();
+    private readonly Glyph _glyph = new();
+    private bool _small;
     private CancellationTokenSource? _loading;
 
     public static readonly DependencyProperty StorageKeyProperty = DependencyProperty.Register(
@@ -35,11 +40,12 @@ internal sealed class StorageIconBadge : Grid
     public StorageIconBadge()
     {
         IsHitTestVisible = false;
-        _glyph.SetResourceReference(PackIconMaterial.ForegroundProperty, "Drivio.Brushes.TextSecondary");
+        _glyph.SetResourceReference(Glyph.ForegroundProperty, "Drivio.Brushes.TextSecondary");
         Children.Add(_image);
         Children.Add(_glyph);
         SetResourceReference(UseDarkProperty, DarkResourceKey);
         Loaded += (_, _) => RefreshIcon();
+        SizeChanged += (_, _) => RefreshIfSizeClassChanged();
         Unloaded += (_, _) => CancelLoad();
     }
 
@@ -76,14 +82,15 @@ internal sealed class StorageIconBadge : Grid
         _glyph.Kind = FallbackGlyph;
         if (SystemParameters.HighContrast)
         {
-            _glyph.SetResourceReference(PackIconMaterial.ForegroundProperty, SystemColors.WindowTextBrushKey);
+            _glyph.SetResourceReference(Glyph.ForegroundProperty, SystemColors.WindowTextBrushKey);
             SetSource(null);
             return;
         }
 
         string key = StorageIconCatalog.GetKey(StorageCatalog.Find(StorageKey));
-        SetSource(BuiltIn.TryGetValue((key, UseDark), out ImageSource? cached)
-            ? cached : ReadBuiltIn(key, UseDark));
+        _small = IsSmall();
+        SetSource(BuiltIn.TryGetValue((key, UseDark, _small), out ImageSource? cached)
+            ? cached : ReadBuiltIn(key, UseDark, _small));
         if (IsLoaded && IconOptions is { } options && DriveIconFile.GetCustomPath(options, UseDark) is { } path)
         {
             _loading = new CancellationTokenSource();
@@ -91,16 +98,38 @@ internal sealed class StorageIconBadge : Grid
         }
     }
 
-    private static ImageSource? ReadBuiltIn(string key, bool dark)
+    /// <summary>Whether the mark is drawn at 32 device pixels or less (its small drawing).</summary>
+    internal bool IsSmall()
     {
-        using Stream? stream = StorageIconCatalog.OpenPng(key, dark);
+        double size = !double.IsNaN(Width) ? Width : ActualWidth;
+        return StorageIconCatalog.UsesSmallVariant(size, VisualTreeHelper.GetDpi(this).DpiScaleX);
+    }
+
+    /// <inheritdoc />
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        RefreshIfSizeClassChanged();
+    }
+
+    private void RefreshIfSizeClassChanged()
+    {
+        if (IsLoaded && IsSmall() != _small)
+        {
+            RefreshIcon();
+        }
+    }
+
+    private static ImageSource? ReadBuiltIn(string key, bool dark, bool small)
+    {
+        using Stream? stream = StorageIconCatalog.OpenPng(key, dark, small);
         if (stream is null)
         {
             return null;
         }
         BitmapFrame frame = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         frame.Freeze();
-        return BuiltIn.GetOrAdd((key, dark), frame);
+        return BuiltIn.GetOrAdd((key, dark, small), frame);
     }
 
     private async Task LoadCustomAsync(string path, CancellationToken cancellationToken)

@@ -4,7 +4,6 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-                 xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
                  xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
                  xmlns:shell="clr-namespace:Drivio.App.Shell"
                  xmlns:loc="clr-namespace:Drivio.App.Localization"
@@ -168,7 +167,7 @@
                             Visibility="{Binding IsHelpAvailable, Converter={StaticResource Drivio.BoolToVisibility}}"
                             AutomationProperties.AutomationId="Nav_Help"
                             AutomationProperties.Name="{loc:Text ui.common.help}">
-                        <iconPacks:PackIconMaterial Kind="Help" Width="10" Height="10" FlowDirection="LeftToRight" />
+                        <shell:Glyph Kind="Help" Width="10" Height="10" FlowDirection="LeftToRight" />
                     </Button>
                 </StackPanel>
             </DockPanel>
@@ -219,7 +218,7 @@
                                 AutomationProperties.AutomationId="Nav_Add"
                                 AutomationProperties.Name="{loc:Text ui.drives.add}">
                             <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconMaterial Kind="Plus" Width="12" Height="12" VerticalAlignment="Center" />
+                                <shell:Glyph Kind="Plus" Width="12" Height="12" VerticalAlignment="Center" />
                                 <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" Text="{loc:Text ui.drives.add, Ellipsis=True}" />
                             </StackPanel>
                         </Button>

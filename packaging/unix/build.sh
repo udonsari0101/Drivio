@@ -102,13 +102,18 @@ if [ "$os" = linux ]; then
     if [ "$install_package" = yes ]; then
         package="$work/deb"
         mkdir -p "$package/DEBIAN" "$package/opt/drivio" "$package/usr/bin" \
-            "$package/usr/share/applications" "$package/usr/share/icons/hicolor/256x256/apps" \
+            "$package/usr/share/applications" \
             "$package/usr/share/doc/drivio"
         cp -R "$desktop" "$cli" "$package/opt/drivio/"
         cp "$root/LICENSE" "$package/usr/share/doc/drivio/copyright"
         cp "$root/engine/THIRD-PARTY-NOTICES.md" "$package/usr/share/doc/drivio/"
         copy_network_licenses "$package/usr/share/doc/drivio"
-        cp "$root/assets/icons/drivio.png" "$package/usr/share/icons/hicolor/256x256/apps/drivio.png"
+        # Every hicolor size (16-512) has its own rendering; the small ones are drawn heavier for panels and menus.
+        for icon in "$root"/assets/icons/linux/hicolor/*/apps/drivio.png; do
+            size=$(basename "$(dirname "$(dirname "$icon")")")
+            mkdir -p "$package/usr/share/icons/hicolor/$size/apps"
+            cp "$icon" "$package/usr/share/icons/hicolor/$size/apps/drivio.png"
+        done
         cp "$root/packaging/unix/drivio.desktop" "$package/usr/share/applications/"
         ln -s /opt/drivio/app/Drivio.Desktop "$package/usr/bin/drivio"
         ln -s /opt/drivio/cli/Drivio.Portable.Host "$package/usr/bin/drivio-cli"

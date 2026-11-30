@@ -13,6 +13,7 @@
                 <ResourceDictionary Source="pack://application:,,,/MahApps.Metro;component/Styles/Themes/Dark.Teal.xaml" />
                 <!-- The product's tokens (docs/UI.md) and the shared styles built on them. -->
                 <ResourceDictionary Source="Themes/Palette.xaml" />
+                <ResourceDictionary Source="Themes/Icons.xaml" />
                 <ResourceDictionary Source="Themes/Shell.xaml" />
                 <!-- The views of the screen packages: one data template per view model. -->
                 <ResourceDictionary Source="Shell/ShellTemplates.xaml" />
