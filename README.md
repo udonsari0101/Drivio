@@ -88,7 +88,7 @@ When a system VPN is active, the operating system first chooses the route to the
 
 Speed testing is available on writable SFTP and WebDAV drives that support permanent deletion. Confirm that the server's recycle bin is disabled at the test location. Drivio permanently removes its own temporary files and checks they are gone. The results show before and after space figures when the server supplies them. Snapshots, retention, or other activity on the server can affect these figures.
 
-Drivio shows **Capacity check pending** until it receives a usable answer and **Remote capacity unavailable** when the provider has no space figures. In the file manager, a mount without a remote total uses the measured space on its cache disk after the configured reserve. The native mount uses a 1 TiB compatibility figure only if the cache disk cannot be measured. A drive's capacity override takes precedence.
+Drivio shows **Capacity check pending** while the query is unresolved and **Remote capacity unavailable** when the provider has no space figures. While the query is pending, the file manager uses the cache disk's measured capacity or a temporary 1 TiB figure if the disk cannot be measured. If the provider replies without a usable total, the file manager uses the compatibility value from 0.1.5, shown as about 7.99 EB in Windows Explorer. A drive's capacity override takes precedence.
 
 ### File operations
 
@@ -147,7 +147,7 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 Build on the target OS with the .NET 10 SDK, Go 1.27.4 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
-sh packaging/unix/build.sh 0.1.6 artifacts/release
+sh packaging/unix/build.sh 0.1.7 artifacts/release
 ```
 
 ## License

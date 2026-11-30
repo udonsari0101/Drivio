@@ -40,7 +40,7 @@ Open **Options** to choose the installation folder, Start menu and desktop short
 
 ## Publishing updates
 
-Set `Version` in `Version.props` before building. For version `0.1.6`, publish a GitHub Release tagged `v0.1.6` and upload the setup EXEs with their generated names, such as `Drivio-Setup-0.1.6-x64.exe`. Drivio uses the matching native architecture and the SHA-256 digest provided by GitHub.
+Set `Version` in `Version.props` before building. For version `0.1.7`, publish a GitHub Release tagged `v0.1.7` and upload the setup EXEs with their generated names, such as `Drivio-Setup-0.1.7-x64.exe`. Drivio uses the matching native architecture and the SHA-256 digest provided by GitHub.
 
 Both Windows build scripts accept `-CodeSigningCertificateThumbprint` or the `DRIVIO_CODE_SIGNING_CERTIFICATE_THUMBPRINT` environment variable. Use a valid code-signing certificate with its private key available in `Cert:\CurrentUser\My`. The build verifies the timestamped Authenticode signatures. The certificate for the optional Explorer context-menu package is selected separately. [SignTool documentation](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool)
 

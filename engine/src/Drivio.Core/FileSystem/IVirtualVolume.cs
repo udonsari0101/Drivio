@@ -153,8 +153,9 @@ public sealed record VolumeSpace
     /// Computes the total and free sizes to report to a mounted filesystem.
     /// </summary>
     /// <remarks>
-    /// A user capacity override or the remote total takes precedence. Without a total the driver uses the
-    /// backing cache's measured capacity. Partial remote figures can still bound available space.
+    /// A user capacity override or the remote total takes precedence. While the query is pending the
+    /// driver uses the backing cache's measured capacity when available. After a response without a
+    /// usable total it uses the native placeholder, with any remote usage or free figure still applied.
     /// Results are rounded down to the volume's allocation unit.
     /// </remarks>
     /// <param name="capacityOverrideBytes">
@@ -177,15 +178,17 @@ public sealed record VolumeSpace
             reportedTotal = used + available;
         }
 
-        long cacheTotal = cacheSpace?.TotalBytes ?? EngineLimits.PlaceholderCapacityBytes;
+        bool usePlaceholder = reportedTotal is null && State != CapacityState.Pending;
+        long cacheTotal = cacheSpace?.TotalBytes ?? EngineLimits.PendingCapacityBytes;
         long cacheFree = cacheSpace?.FreeBytes ?? cacheTotal;
-        long total = overridden ? capacityOverrideBytes!.Value : reportedTotal ?? cacheTotal;
-        long free = cacheFree;
+        long fallbackTotal = usePlaceholder ? EngineLimits.PlaceholderCapacityBytes : cacheTotal;
+        long total = overridden ? capacityOverrideBytes!.Value : reportedTotal ?? fallbackTotal;
+        long free = usePlaceholder ? total : cacheFree;
         if (overridden)
             free = UsedBytes is >= 0 ? total - UsedBytes.Value : total;
         else if (FreeBytes is >= 0 and var remoteFree)
-            free = reportedTotal is null ? Math.Min(remoteFree, cacheFree) : remoteFree;
-        else if (reportedTotal is not null && UsedBytes is >= 0 and var remoteUsed)
+            free = remoteFree;
+        else if (UsedBytes is >= 0 and var remoteUsed)
             free = total - remoteUsed;
         free = Math.Clamp(free, 0, total);
         return new ReportedVolumeSpace(RoundDown(total, allocationUnitSize), RoundDown(free, allocationUnitSize));

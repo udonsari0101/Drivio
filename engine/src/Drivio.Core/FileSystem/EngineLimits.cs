@@ -78,10 +78,12 @@ public static class EngineLimits
     public const int DefaultAllocationUnitBytes = DefaultSectorSize * DefaultSectorsPerAllocationUnit;
 
     /// <summary>
-    /// Native compatibility limit when neither the remote storage nor the backing cache reports space.
-    /// A mounted volume uses the measured cache budget when it is available.
+    /// Native placeholder when the storage has responded without a usable total capacity.
     /// </summary>
-    public const long PlaceholderCapacityBytes = 1L << 40;
+    public const long PlaceholderCapacityBytes = long.MaxValue - 511;
+
+    /// <summary>Temporary native capacity while a remote query is pending and the cache disk cannot be measured.</summary>
+    public const long PendingCapacityBytes = 1L << 40;
 
     /// <summary>Fixed by the drive form's contract. Smallest user-declared capacity: 1 GiB.</summary>
     public const int MinCapacityOverrideGigabytes = 1;

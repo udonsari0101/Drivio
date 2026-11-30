@@ -812,7 +812,7 @@ internal sealed partial class DriveRuntime
             connection.Subscriptions.Add(new EventSubscription(
                 () => connection.Mounted.DisplayLabelChanged += OnDisplayLabelChanged,
                 () => connection.Mounted.DisplayLabelChanged -= OnDisplayLabelChanged));
-            if (attempt.CapacityPendingAtMount && connection.Session.Volume.GetSpace().State == CapacityState.Available)
+            if (attempt.CapacityPendingAtMount && connection.Session.Volume.GetSpace().State != CapacityState.Pending)
                 connection.Mounted.NotifyCapacityChanged();
         }
 
