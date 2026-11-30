@@ -15,7 +15,7 @@ Two icons per service and theme, in storage/<theme>/:
       Light theme: a pale violet tile with a deep violet logo; dark theme: the deep violet product tile with a
       lilac logo. The 16-24 px frames show the logo larger on the tile.
 
-Run:  python render_storage.py   (Pillow and numpy; no network)
+Run:  python render_storage.py [key ...]   (Pillow and numpy; no network; keys limit the run to those services)
 """
 
 from pathlib import Path
@@ -99,7 +99,12 @@ def similar_pairs(masks, threshold=0.82):
 
 
 if __name__ == "__main__":
+    import sys
     keys = sorted(p.stem for p in logo_mask.LOGOS.iterdir() if p.suffix.lower() in (".svg", ".png", ".ico", ".jpg"))
+    if sys.argv[1:]:
+        for key in sys.argv[1:]:
+            write(key, logo_mask.load(key))
+        raise SystemExit(f"{len(sys.argv) - 1} storage icons written (no likeness check for a partial run)")
     shipped = {p.stem for p in (OUTPUT / "light").glob("*.ico")}
     missing = shipped - set(keys)
     if missing:

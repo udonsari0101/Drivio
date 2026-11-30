@@ -408,7 +408,7 @@ public static class DriveRuntimeMapper
         return icon.Mode switch
         {
             DriveIconMode.Custom => DriveIconFile.GetCustomMountIcon(icon, useDarkIconVariant ?? settings.Appearance.Theme == AppTheme.Dark),
-            DriveIconMode.StorageIcon => storageIcon,
+            DriveIconMode.StorageIcon or DriveIconMode.DrivioDefault => storageIcon,
             DriveIconMode.FollowApplication => settings.General.UseStorageDriveIcons ? storageIcon : null,
             _ => null,
         };

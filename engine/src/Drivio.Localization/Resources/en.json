@@ -1141,6 +1141,7 @@
     "ui.driveform.group.keys": "Access keys",
     "ui.driveform.group.server": "Server address",
     "ui.driveform.icon.choose": "Choose icon…",
+    "ui.driveform.icon.drivio.default": "Drivio default icon",
     "ui.driveform.icon.dark": "Dark mode",
     "ui.driveform.icon.dialog.title": "Choose an icon file",
     "ui.driveform.icon.filter": "Icon files",

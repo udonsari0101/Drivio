@@ -21,6 +21,7 @@ internal sealed partial class DriveEditorAdvancedOptions
     {
         _icon = icon;
         string title = _owner.T(DriveStringKeys.Options.Icon, _owner.U("Drive icon", "드라이브 아이콘"));
+        string drivioDefault = _owner.T(UiStringKeys.DriveForm.IconDrivioDefault, "Drivio default icon");
         var name = Ui.Text(string.Empty, "secondary", wrap: false);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         var error = Ui.Text(string.Empty, "caption");
@@ -40,6 +41,7 @@ internal sealed partial class DriveEditorAdvancedOptions
             name.Text = _icon.Mode switch
             {
                 DriveIconMode.Custom => Path.GetFileName(_icon.IconPath ?? _icon.DarkIconPath),
+                DriveIconMode.DrivioDefault => drivioDefault,
                 DriveIconMode.StorageIcon => StorageIconCatalog.Choices.FirstOrDefault(choice => choice.Key == _icon.StorageIconKey)?.Name,
                 _ => null,
             };
@@ -62,9 +64,21 @@ internal sealed partial class DriveEditorAdvancedOptions
             var tabs = new TabControl();
             Button cancel = Ui.Button("DriveIconPicker_Cancel", _owner.T("ui.common.cancel", "Cancel"), "dialog");
             cancel.IsCancel = true;
-            Window dialog = BasicDialog.Create(_owner, title, null, tabs, cancel);
+            var defaultIcon = new DriveIconOptions { Mode = DriveIconMode.DrivioDefault };
+            var mark = new StorageIconBadge(24);
+            mark.Update(StorageIconCatalog.DrivioDriveKey, defaultIcon);
+            Button useDefault = Ui.Button("DriveIconPicker_DrivioDefault", drivioDefault);
+            useDefault.HorizontalAlignment = HorizontalAlignment.Left;
+            useDefault.Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 8,
+                Children = { mark, Ui.Text(drivioDefault) },
+            };
+            var choices = new StackPanel { Spacing = 10, Children = { useDefault, tabs } };
+            Window dialog = BasicDialog.Create(_owner, title, null, choices, cancel);
             dialog.Width = 570;
             cancel.Click += (_, _) => dialog.Close();
+            useDefault.Click += (_, _) => dialog.Close(defaultIcon);
             tabs.Items.Add(BuildIconTab(dialog, dark: true));
             tabs.Items.Add(BuildIconTab(dialog, dark: false));
             bool dark = _icon.StorageIconDark ?? (_owner.ActualThemeVariant == ThemeVariant.Dark);

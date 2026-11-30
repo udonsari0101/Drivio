@@ -1141,6 +1141,7 @@
     "ui.driveform.group.keys": "액세스 키",
     "ui.driveform.group.server": "서버 주소",
     "ui.driveform.icon.choose": "아이콘 선택…",
+    "ui.driveform.icon.drivio.default": "Drivio 기본 아이콘",
     "ui.driveform.icon.dark": "다크 모드",
     "ui.driveform.icon.dialog.title": "아이콘 파일 선택",
     "ui.driveform.icon.filter": "아이콘 파일",

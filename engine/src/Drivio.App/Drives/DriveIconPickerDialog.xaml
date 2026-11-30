@@ -12,15 +12,25 @@
     <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TabControl x:Name="Themes" Height="34" SelectionChanged="OnThemeChanged"
+        <Button x:Name="DrivioDefaultButton" Style="{StaticResource Drivio.Button}" Click="ChooseDrivioDefault"
+                HorizontalAlignment="Left" Margin="0,0,0,10"
+                AutomationProperties.AutomationId="DriveIconPicker_DrivioDefault"
+                AutomationProperties.Name="{loc:Text ui.driveform.icon.drivio.default}">
+            <StackPanel Orientation="Horizontal">
+                <drives:StorageIconBadge x:Name="DrivioDefaultMark" Width="24" Height="24" Margin="0,0,8,0" />
+                <TextBlock VerticalAlignment="Center" Text="{loc:Text ui.driveform.icon.drivio.default}" />
+            </StackPanel>
+        </Button>
+        <TabControl x:Name="Themes" Grid.Row="1" Height="34" SelectionChanged="OnThemeChanged"
                     AutomationProperties.AutomationId="DriveIconPicker_Themes">
             <TabItem Header="{loc:Text ui.driveform.icon.dark}" />
             <TabItem Header="{loc:Text ui.driveform.icon.light}" />
         </TabControl>
-        <ListBox x:Name="Marks" Grid.Row="1" Margin="0,6,0,0" SelectionChanged="OnMarkChanged"
+        <ListBox x:Name="Marks" Grid.Row="2" Margin="0,6,0,0" SelectionChanged="OnMarkChanged"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  AutomationProperties.AutomationId="DriveIconPicker_Marks">
             <ListBox.ItemsPanel>
@@ -42,7 +52,7 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
-        <StackPanel Grid.Row="2" Margin="0,12,0,0" HorizontalAlignment="Right" Orientation="Horizontal">
+        <StackPanel Grid.Row="3" Margin="0,12,0,0" HorizontalAlignment="Right" Orientation="Horizontal">
             <Button x:Name="ApplyButton" Margin="0,0,8,0" Style="{StaticResource Drivio.PrimaryButton}"
                     Content="{loc:Text ui.common.ok}" IsDefault="True" Click="Apply"
                     AutomationProperties.AutomationId="DriveIconPicker_Confirm" />

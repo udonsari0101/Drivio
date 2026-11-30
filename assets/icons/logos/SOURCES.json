@@ -27,10 +27,10 @@
     "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
   },
   "asustor-webdav": {
-    "source": "site",
+    "source": "url",
     "id": null,
-    "url": "https://www.asustor.com/favicon.ico",
-    "file": "asustor-webdav.ico"
+    "url": "https://www.asustor.com/images/ASUSTOR_Logo_SVG_white.svg",
+    "file": "asustor-webdav.svg"
   },
   "azure-storage": {
     "source": "iconify",
@@ -93,10 +93,10 @@
     "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
   },
   "directcloud": {
-    "source": "site",
+    "source": "appstore",
     "id": null,
-    "url": "https://directcloud.jp/favicon.ico",
-    "file": "directcloud.ico"
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c7/7c/c5/c77cc585-2548-83b6-9a11-84edc996e046/appicon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/1024x1024bb.png",
+    "file": "directcloud.png"
   },
   "dreamhost": {
     "source": "iconify",
@@ -195,10 +195,10 @@
     "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
   },
   "idrive-e2": {
-    "source": "site",
+    "source": "appstore",
     "id": null,
-    "url": "https://www.idrive.com/s3-storage-e2/source/images/fav.ico",
-    "file": "idrive-e2.ico"
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d1/c6/f5/d1c6f572-fdb3-bd0c-0c29-3716e11c7fb4/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/1024x1024bb.png",
+    "file": "idrive-e2.png"
   },
   "ionos": {
     "source": "iconify",
@@ -216,9 +216,9 @@
     "file": "iptime-webdav.png"
   },
   "koofr": {
-    "source": "site",
+    "source": "appstore",
     "id": null,
-    "url": "https://koofr.eu/favicon.ico",
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c6/31/4a/c6314af3-9de5-180a-836a-a6391c470177/AppIconProd-0-0-1x_U007epad-0-7-0-85-220.png/1024x1024bb.png",
     "file": "koofr.png"
   },
   "leviia": {
@@ -267,16 +267,19 @@
     "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
   },
   "naver-cloud": {
-    "source": "site",
-    "id": null,
-    "url": "https://www.ncloud.com/img/favicon.png",
-    "file": "naver-cloud.png"
+    "source": "iconify",
+    "id": "simple-icons:naver",
+    "url": "https://api.iconify.design/simple-icons/naver.svg",
+    "file": "naver-cloud.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
   },
   "naver-mybox": {
-    "source": "site",
+    "source": "appstore",
     "id": null,
-    "url": "https://mybox.naver.com/favicon.ico?favicon.0zrhfrk352c75.ico",
-    "file": "naver-mybox.ico"
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fb/47/aa/fb47aabe-b4f6-8407-6462-8506caa948da/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/1024x1024bb.png",
+    "file": "naver-mybox.png"
   },
   "naver-works": {
     "source": "site",
@@ -366,10 +369,13 @@
     "licence_url": "https://github.com/Templarian/MaterialDesign/blob/master/LICENSE"
   },
   "sas-lsaf": {
-    "source": "site",
-    "id": null,
-    "url": "https://www.sas.com/favicon.ico",
-    "file": "sas-lsaf.ico"
+    "source": "iconify",
+    "id": "file-icons:sas",
+    "url": "https://api.iconify.design/file-icons/sas.svg",
+    "file": "sas-lsaf.svg",
+    "set": "File Icons",
+    "licence": "ISC",
+    "licence_url": "https://github.com/file-icons/icons/blob/master/LICENSE.md"
   },
   "sftp": {
     "source": "iconify",
@@ -462,9 +468,9 @@
     "licence_url": "https://github.com/Templarian/MaterialDesign/blob/master/LICENSE"
   },
   "yandex-disk": {
-    "source": "site",
+    "source": "appstore",
     "id": null,
-    "url": "https://yastatic.net/s3/psf/ps-tuning/a128d6c206b66fcf3154.png",
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ef/74/8a/ef748a0a-8c17-fd71-dca3-61131373d695/AppIconDisk-0-0-1x_U007epad-0-1-sRGB-85-220.png/1024x1024bb.png",
     "file": "yandex-disk.png"
   }
 }

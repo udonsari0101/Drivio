@@ -8,6 +8,7 @@ namespace Drivio.App.Drives;
 internal sealed partial class DriveIconPickerDialog : Window
 {
     private string _selectedKey;
+    private DriveIconOptions? _selection;
 
     private DriveIconPickerDialog(ProviderDescriptor? descriptor, DriveIconOptions current)
     {
@@ -15,6 +16,7 @@ internal sealed partial class DriveIconPickerDialog : Window
         (string key, bool dark) = StorageIconCatalog.ResolveSelection(descriptor, current, darkTheme);
         _selectedKey = key;
         InitializeComponent();
+        DrivioDefaultMark.IconOptions = new DriveIconOptions { Mode = DriveIconMode.DrivioDefault };
         int themeIndex = dark ? 0 : 1;
         if (Themes.SelectedIndex == themeIndex)
         {
@@ -24,7 +26,17 @@ internal sealed partial class DriveIconPickerDialog : Window
         {
             Themes.SelectedIndex = themeIndex;
         }
-        Loaded += (_, _) => Marks.Focus();
+        Loaded += (_, _) =>
+        {
+            if (current.Mode == DriveIconMode.DrivioDefault)
+            {
+                DrivioDefaultButton.Focus();
+            }
+            else
+            {
+                Marks.Focus();
+            }
+        };
     }
 
     public static DriveIconOptions? Pick(Window? owner, ProviderDescriptor? descriptor, DriveIconOptions current)
@@ -37,7 +49,13 @@ internal sealed partial class DriveIconPickerDialog : Window
             picker.FlowDirection = owner.FlowDirection;
         }
 
-        return picker.ShowDialog() == true ? (picker.Marks.SelectedItem as IconItem)?.Icon : null;
+        return picker.ShowDialog() == true ? picker._selection : null;
+    }
+
+    private void ChooseDrivioDefault(object sender, RoutedEventArgs e)
+    {
+        _selection = DrivioDefaultMark.IconOptions;
+        DialogResult = true;
     }
 
     private void OnThemeChanged(object sender, SelectionChangedEventArgs e)
@@ -75,8 +93,9 @@ internal sealed partial class DriveIconPickerDialog : Window
 
     private void Apply(object sender, RoutedEventArgs e)
     {
-        if (Marks.SelectedItem is IconItem)
+        if (Marks.SelectedItem is IconItem item)
         {
+            _selection = item.Icon;
             DialogResult = true;
         }
     }

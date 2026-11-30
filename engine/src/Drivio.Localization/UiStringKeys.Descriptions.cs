@@ -184,6 +184,7 @@ public static partial class UiStringKeys
         ("ui.driveform.icon.dialog.title", "Title of the file dialog for the drive icon.", []),
         ("ui.driveform.icon.filter", "Name of the file-type filter for icons.", []),
         ("ui.driveform.icon.choose", "Button that opens the gallery of built-in drive icons.", []),
+        ("ui.driveform.icon.drivio.default", "Choice for the built-in Drivio drive icon.", []),
         ("ui.driveform.icon.light", "Tab showing light variants of the built-in drive icons.", []),
         ("ui.driveform.icon.dark", "Tab showing dark variants of the built-in drive icons.", []),
         ("ui.driveform.mount.folder.dialog.title", "Title of the folder dialog for the mount folder.", []),

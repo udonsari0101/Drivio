@@ -107,10 +107,12 @@ The source manifest is `assets/icons/logos/SOURCES.json`. Drivio converts the so
 | [selfh.st/icons](https://github.com/selfhst/icons), credited to selfh.st and its contributors | Box (`box-dark`), Garage, pCloud (`pcloud-dark`), Storj (`storj-dark`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Pictogrammers Material Design Icons](https://github.com/Templarian/MaterialDesign) | FTP, local folder, S3-compatible storage, SFTP, WebDAV | Apache-2.0 |
 | [theSVG](https://github.com/glincker/thesvg), Copyright (c) 2025 thesvg.org | Tencent Cloud COS | [MIT](https://github.com/glincker/thesvg/blob/main/LICENSE) |
-| [Simple Icons](https://github.com/simple-icons/simple-icons) and the [SVG Logos Iconify collection](https://github.com/gilbarbara/logos) | 27 and 1 marks respectively | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Individual service websites | 20 site icons and the ipTIME site logo | Original URLs in the source manifest |
+| [Simple Icons](https://github.com/simple-icons/simple-icons) and the [SVG Logos Iconify collection](https://github.com/gilbarbara/logos) | 28 and 1 marks respectively | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [File Icons](https://github.com/file-icons/icons), Copyright (c) 2016-2021, John Gardner | SAS Life Science Analytics Framework (`sas-lsaf`) | [ISC](#isc) |
+| Service websites | 12 site icons and 2 official logo files | Original URLs in the source manifest |
+| Apple App Store | 5 official app icons | Product and seller URLs in the source manifest |
 
-Service logos and trademarks belong to their respective owners. Drivio uses them to identify the services offered as connection targets.
+The App Store icons and service-site logos are trademarks of their respective owners. Drivio uses these marks to identify connection targets.
 
 ### Required on the machine
 
@@ -346,6 +348,26 @@ executables reference Microsoft.Extensions.Hosting 10.0.15 and get 10.0.15.
   https://github.com/dotnet/runtime
 
 ## Licence texts
+
+### ISC
+
+File Icons (SAS icon). [Original licence](https://github.com/file-icons/icons/blob/master/LICENSE.md).
+
+```
+Copyright (c) 2016-2021, John Gardner
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
 
 ### MIT
 

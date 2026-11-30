@@ -512,6 +512,9 @@ public static partial class UiStringKeys
         /// <summary>Opens the built-in drive icon gallery.</summary>
         public const string IconChoose = "ui.driveform.icon.choose";
 
+        /// <summary>The built-in Drivio drive icon, available separately from the storage gallery.</summary>
+        public const string IconDrivioDefault = "ui.driveform.icon.drivio.default";
+
         /// <summary>The light icon variant tab.</summary>
         public const string IconLight = "ui.driveform.icon.light";
 
@@ -779,7 +782,7 @@ public static partial class UiStringKeys
             RemoteRefreshTooltip, RemoteLoading, RemoteCount, RemoteEmpty, RemoteNeedsCredentials, RemoteFailed, SharedItemsWarning,
             SynologyFind, SynologyUse, SynologyDescription, SynologySearching, SynologyNone, SynologyHint,
             SynologyFailed, SynologyUnverified,
-            FolderChoose, KeyfileDialogTitle, KeyfileFilter, IconDialogTitle, IconFilter, IconChoose, IconLight, IconDark, MountFolderDialogTitle,
+            FolderChoose, KeyfileDialogTitle, KeyfileFilter, IconDialogTitle, IconFilter, IconChoose, IconDrivioDefault, IconLight, IconDark, MountFolderDialogTitle,
             CapacityPlaceholder, ConnectedHint, ValidationSummary, AdvancedExpandTooltip, AdvancedCollapseTooltip,
             DiscardConfirmTitle, DiscardConfirmText, DiscardConfirmAction, StepsLabel, StepStorage, StepConnection,
             StepMount, StepProblem, StepStorageHint, StepConnectionHint, StepMountHint, StepCounter,

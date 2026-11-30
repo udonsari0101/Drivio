@@ -719,6 +719,7 @@ internal sealed partial class AdvancedOptionsViewModel : ObservableObject, Syste
     public string? SelectedIconName => Icon.Mode switch
     {
         DriveIconMode.Custom => Path.GetFileName(Icon.IconPath ?? Icon.DarkIconPath),
+        DriveIconMode.DrivioDefault => _localizer[UiStringKeys.DriveForm.IconDrivioDefault],
         DriveIconMode.StorageIcon => StorageIconCatalog.Choices.FirstOrDefault(choice => choice.Key == Icon.StorageIconKey)?.Name,
         _ => null,
     };

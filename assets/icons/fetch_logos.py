@@ -3,7 +3,9 @@
 Each service lists its sources in order of preference:
   ("iconify", "<set>:<name>")  a brand icon from the Iconify API (Simple Icons first; MDI for protocols without a logo)
   ("site", "<url>")            the service's own site icon: mask-icon SVG, then apple-touch-icon, then the largest icon
-  ("url", "<url>")             a logo file at a known address (Wikimedia Commons)
+  ("url", "<url>")             a logo file at a known address (the service's site, Wikimedia Commons)
+  ("appstore", "<term>|<seller>|<country>")  the service's own app icon from the App Store (1024 px), checked
+                               against the seller's name; used where the site only offers a tiny favicon
 The first source that answers is kept as logos/<key>.<svg|png|ico>, and logos/SOURCES.json records the source URL
 and, for Iconify sets, the set's licence. The logos remain the trademarks of their owners; Drivio shows them only to
 identify the service a drive connects to.
@@ -26,7 +28,7 @@ SOURCES = {
     "akamai-linode": [("iconify", "simple-icons:akamai")],
     "alibaba-oss": [("iconify", "simple-icons:alibabacloud")],
     "amazon-s3": [("iconify", "simple-icons:amazons3")],
-    "asustor-webdav": [("site", "https://www.asustor.com/")],
+    "asustor-webdav": [("url", "https://www.asustor.com/images/ASUSTOR_Logo_SVG_white.svg"), ("site", "https://www.asustor.com/")],
     "azure-storage": [("iconify", "simple-icons:microsoftazure"), ("iconify", "mdi:microsoft-azure")],
     "backblaze-b2": [("iconify", "simple-icons:backblaze")],
     "box": [("iconify", "selfhst:box-dark"), ("iconify", "selfhst:box"), ("site", "https://www.box.com/")],
@@ -34,7 +36,7 @@ SOURCES = {
     "cloudflare-r2": [("iconify", "simple-icons:cloudflare")],
     "cloudian": [("site", "https://cloudian.com/")],
     "digitalocean-spaces": [("iconify", "simple-icons:digitalocean")],
-    "directcloud": [("site", "https://directcloud.jp/"), ("site", "https://directcloud.jp/en/")],
+    "directcloud": [("appstore", "directcloud|DirectCloud, Inc|kr"), ("site", "https://directcloud.jp/")],
     "dreamhost": [("iconify", "logos:dreamhost"), ("site", "https://www.dreamhost.com/")],
     "dropbox": [("iconify", "simple-icons:dropbox")],
     "filebase": [("site", "https://filebase.com/")],
@@ -46,18 +48,18 @@ SOURCES = {
     "google-photos": [("iconify", "simple-icons:googlephotos")],
     "google-workspace": [("iconify", "simple-icons:google")],
     "ibm-cloud": [("iconify", "simple-icons:ibmcloud")],
-    "idrive-e2": [("site", "https://www.idrive.com/s3-storage-e2/"), ("site", "https://www.idrive.com/")],
+    "idrive-e2": [("appstore", "idrive online backup|IDrive Inc|us"), ("site", "https://www.idrive.com/s3-storage-e2/")],
     "ionos": [("iconify", "simple-icons:ionos")],
     "iptime-webdav": [("url", "https://iptime.com/mobile/iptime-logo-1000.png"), ("url", "https://upload.wikimedia.org/wikipedia/commons/e/ef/IpTime_Logo.jpg")],
-    "koofr": [("site", "https://koofr.eu/")],
+    "koofr": [("appstore", "koofr|Koofr d.o.o|kr"), ("site", "https://koofr.eu/")],
     "leviia": [("site", "https://www.leviia.com/")],
     "local-folder": [("iconify", "mdi:folder")],
     "mailru-cloud": [("site", "https://cloud.mail.ru/"), ("iconify", "mdi:mail-ru")],
     "mega": [("iconify", "simple-icons:mega")],
     "mega-s4": [("site", "https://mega.io/objectstorage"), ("iconify", "simple-icons:mega")],
     "minio": [("iconify", "simple-icons:minio")],
-    "naver-cloud": [("site", "https://www.ncloud.com/"), ("iconify", "simple-icons:naver")],
-    "naver-mybox": [("site", "https://mybox.naver.com/")],
+    "naver-cloud": [("iconify", "simple-icons:naver"), ("site", "https://www.ncloud.com/")],
+    "naver-mybox": [("appstore", "naver mybox|NAVER Corp|kr"), ("site", "https://mybox.naver.com/")],
     "naver-works": [("site", "https://naver.worksmobile.com/")],
     "nextcloud": [("iconify", "simple-icons:nextcloud")],
     "nhn-cloud": [("site", "https://www.nhncloud.com/")],
@@ -69,7 +71,7 @@ SOURCES = {
     "premiumize": [("site", "https://www.premiumize.me/")],
     "qnap-webdav": [("iconify", "simple-icons:qnap")],
     "s3-compatible": [("iconify", "mdi:bucket")],
-    "sas-lsaf": [("site", "https://www.sas.com/")],
+    "sas-lsaf": [("iconify", "file-icons:sas"), ("site", "https://www.sas.com/")],
     "sftp": [("iconify", "mdi:console-network")],
     "sharepoint": [("iconify", "simple-icons:microsoftsharepoint"), ("iconify", "mdi:microsoft-sharepoint")],
     "storj": [("iconify", "selfhst:storj-dark"), ("iconify", "selfhst:storj"), ("site", "https://www.storj.io/")],
@@ -81,12 +83,15 @@ SOURCES = {
     "wasabi": [("iconify", "simple-icons:wasabi")],
     "wd-webdav": [("iconify", "simple-icons:westerndigital")],
     "webdav": [("iconify", "mdi:web")],
-    "yandex-disk": [("site", "https://disk.yandex.com/"), ("iconify", "selfhst:yandex-dark")],
+    "yandex-disk": [("appstore", "yandex disk|DIRECT CURSUS|ru"), ("site", "https://disk.yandex.com/")],
 }
 
 
-def get(url, binary=True, agent=AGENT):
-    request = urllib.request.Request(url, headers={"User-Agent": agent, "Accept": "*/*"})
+def get(url, binary=True, agent=AGENT, referer=None):
+    headers = {"User-Agent": agent, "Accept": "*/*"}
+    if referer:
+        headers["Referer"] = referer
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=25) as response:
         data = response.read()
         return (data, response.headers.get_content_type(), response.geturl())
@@ -139,13 +144,30 @@ def from_site(page):
 
 
 def from_url(url):
-    data, _, real = get(url, agent="DrivioIconFetcher/1.0 (build script; python-urllib)")
+    parts = urllib.parse.urlsplit(url)
+    if parts.netloc.endswith("wikimedia.org"):
+        data, _, real = get(url, agent="DrivioIconFetcher/1.0 (build script; python-urllib)")
+    else:
+        data, _, real = get(url, referer=f"{parts.scheme}://{parts.netloc}/")
     for magic, ext in ((b"\x89PNG", "png"), (b"\xff\xd8\xff", "jpg"), (b"\x00\x00\x01\x00", "ico")):
         if data.startswith(magic):
             return data, ext, real
     if b"<svg" in data[:400]:
         return data, "svg", real
     raise ValueError("not an image")
+
+
+def from_appstore(query):
+    term, seller, country = query.split("|")
+    data, _, _ = get("https://itunes.apple.com/search?" + urllib.parse.urlencode(
+        {"term": term, "entity": "software", "limit": 8, "country": country}))
+    for result in json.loads(data).get("results", []):
+        if seller.lower() in result.get("sellerName", "").lower():
+            url = result["artworkUrl512"].rsplit("/", 1)[0] + "/1024x1024bb.png"
+            image, _, real = get(url)
+            if image[:4] == bytes([0x89, 0x50, 0x4E, 0x47]):
+                return image, "png", real
+    raise ValueError("no app by " + seller)
 
 
 def licences(prefixes):
@@ -163,7 +185,7 @@ def main(keys):
     for key in keys:
         for source, target in SOURCES[key]:
             try:
-                fetch = {"iconify": from_iconify, "site": from_site, "url": from_url}[source]
+                fetch = {"iconify": from_iconify, "site": from_site, "url": from_url, "appstore": from_appstore}[source]
                 data, ext, url = fetch(target)
             except Exception as error:
                 print(f"{key}: {source} {target} failed ({error.__class__.__name__}: {error})")

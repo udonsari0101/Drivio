@@ -9,6 +9,9 @@ public static class StorageIconCatalog
     private const string LightPrefix = "Drivio.Core.StorageIcons.Light.";
     private const string DarkPrefix = "Drivio.Core.StorageIcons.Dark.";
 
+    /// <summary>The packaged Drivio drive artwork, outside the provider catalogue.</summary>
+    public const string DrivioDriveKey = "drivio-drive";
+
     private static readonly FrozenSet<string> Keys = typeof(StorageIconCatalog).Assembly.GetManifestResourceNames()
         .Where(name => name.StartsWith(LightPrefix, StringComparison.Ordinal) && name.EndsWith(".png", StringComparison.Ordinal)
             && !name.EndsWith(".small.png", StringComparison.Ordinal))
@@ -25,10 +28,17 @@ public static class StorageIconCatalog
     public static bool IsBuiltInKey(string? key) => key is not null && Keys.Contains(key);
 
     /// <summary>Resolves the same selected mark and variant for the app and the mounted drive.</summary>
-    public static (string Key, bool Dark) ResolveSelection(ProviderDescriptor? descriptor, DriveIconOptions? icon, bool dark) =>
-        icon is { Mode: DriveIconMode.StorageIcon, StorageIconKey: { } key } && IsBuiltInKey(key)
+    public static (string Key, bool Dark) ResolveSelection(ProviderDescriptor? descriptor, DriveIconOptions? icon, bool dark)
+    {
+        if (icon?.Mode == DriveIconMode.DrivioDefault)
+        {
+            return (DrivioDriveKey, false);
+        }
+
+        return icon is { Mode: DriveIconMode.StorageIcon, StorageIconKey: { } key } && IsBuiltInKey(key)
             ? (key, icon.StorageIconDark ?? dark)
             : (GetKey(descriptor), dark);
+    }
 
     /// <summary>The generic mark for unidentified storage.</summary>
     public const string DefaultKey = StorageKeys.LocalFolder;
@@ -57,8 +67,13 @@ public static class StorageIconCatalog
     /// </summary>
     public static Stream? OpenPng(string key, bool dark, bool small)
     {
-        string prefix = dark ? DarkPrefix : LightPrefix;
         var assembly = typeof(StorageIconCatalog).Assembly;
+        if (key == DrivioDriveKey)
+        {
+            return assembly.GetManifestResourceStream("Drivio.Core.StorageIcons.DrivioDefault.png");
+        }
+
+        string prefix = dark ? DarkPrefix : LightPrefix;
         return (small ? assembly.GetManifestResourceStream(prefix + key + ".small.png") : null)
             ?? assembly.GetManifestResourceStream(prefix + key + ".png")
             ?? (small ? assembly.GetManifestResourceStream(prefix + DefaultKey + ".small.png") : null)

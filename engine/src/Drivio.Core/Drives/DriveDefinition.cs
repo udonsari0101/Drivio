@@ -121,6 +121,9 @@ public enum DriveIconMode
 
     /// <summary>Never register an icon; the file manager shows its standard drive icon.</summary>
     None = 3,
+
+    /// <summary>Always show Drivio's packaged drive icon.</summary>
+    DrivioDefault = 4,
 }
 
 /// <summary>A network share of a public local-disk drive, created by the product itself at mount time.</summary>
