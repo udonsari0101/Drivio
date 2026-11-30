@@ -98,7 +98,7 @@
                         IsEnabled="{Binding CanCancelAction}" Visibility="{Binding IsActionRunning, Converter={StaticResource Drivio.BoolToVisibility}}"
                         AutomationProperties.AutomationId="ItemBrowser_CancelAction" />
                 <StackPanel VerticalAlignment="Center">
-                    <ProgressBar Style="{StaticResource Drivio.ProgressBar}" Minimum="0" Maximum="100" Value="{Binding ProgressPercent}"
+                    <ProgressBar Style="{StaticResource Drivio.ProgressBar}" Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}"
                                  IsIndeterminate="{Binding IsProgressIndeterminate}"
                                  Visibility="{Binding IsActionRunning, Converter={StaticResource Drivio.BoolToVisibility}}"
                                  AutomationProperties.AutomationId="ItemBrowser_Progress" />

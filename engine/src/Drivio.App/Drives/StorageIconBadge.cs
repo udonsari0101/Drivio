@@ -6,7 +6,6 @@ using System.Windows.Media.Imaging;
 using Drivio.Core.Drives;
 using Drivio.App.Shell;
 using Drivio.Core.Providers;
-using MahApps.Metro.IconPacks;
 
 namespace Drivio.App.Drives;
 
@@ -31,8 +30,8 @@ internal sealed class StorageIconBadge : Grid
         nameof(IconOptions), typeof(DriveIconOptions), typeof(StorageIconBadge), new PropertyMetadata(null, OnInputChanged));
 
     public static readonly DependencyProperty FallbackGlyphProperty = DependencyProperty.Register(
-        nameof(FallbackGlyph), typeof(PackIconMaterialKind), typeof(StorageIconBadge),
-        new PropertyMetadata(PackIconMaterialKind.HelpCircleOutline, OnInputChanged));
+        nameof(FallbackGlyph), typeof(DriveGlyph), typeof(StorageIconBadge),
+        new PropertyMetadata(DriveGlyph.HelpCircleOutline, OnInputChanged));
 
     public static readonly DependencyProperty UseDarkProperty = DependencyProperty.Register(
         nameof(UseDark), typeof(bool), typeof(StorageIconBadge), new PropertyMetadata(true, OnInputChanged));
@@ -61,9 +60,9 @@ internal sealed class StorageIconBadge : Grid
         set => SetValue(IconOptionsProperty, value);
     }
 
-    public PackIconMaterialKind FallbackGlyph
+    public DriveGlyph FallbackGlyph
     {
-        get => (PackIconMaterialKind)GetValue(FallbackGlyphProperty);
+        get => (DriveGlyph)GetValue(FallbackGlyphProperty);
         set => SetValue(FallbackGlyphProperty, value);
     }
 

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
-using MahApps.Metro.IconPacks;
 using Drivio.Core.Capabilities;
 using Drivio.Core.Drives;
 using Drivio.Core.Engine;
@@ -42,7 +41,7 @@ internal sealed partial class StorageTileViewModel : ObservableObject
     public string Name => Descriptor.DisplayName;
 
     /// <summary>The generic glyph.</summary>
-    public PackIconMaterialKind Glyph => DrivePresentation.GetStorageGlyph(Descriptor);
+    public DriveGlyph Glyph => DrivePresentation.GetStorageGlyph(Descriptor);
 
     /// <summary>The tile's automation id: <c>DriveForm_Tile_&lt;key&gt;</c>.</summary>
     public string AutomationId => "DriveForm_Tile_" + Key;
@@ -92,7 +91,7 @@ internal sealed partial class GalleryTabViewModel : ObservableObject
     public string TextKey => ProviderStringKeys.Category(Category);
 
     /// <summary>The tab's glyph.</summary>
-    public PackIconMaterialKind Glyph => DrivePresentation.GetCategoryGlyph(Category);
+    public DriveGlyph Glyph => DrivePresentation.GetCategoryGlyph(Category);
 
     /// <summary>The tab's automation id.</summary>
     public string AutomationId => "DriveForm_Tab_" + Category;

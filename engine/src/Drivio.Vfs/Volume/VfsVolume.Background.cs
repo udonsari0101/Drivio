@@ -295,14 +295,16 @@ internal sealed partial class VfsVolume
         {
             cursor = MetadataCursor;
             await WaitWhilePausedAsync(cancellationToken).ConfigureAwait(false);
-            IChangeFeed? feed = ProviderInfo.Can(ProviderCapabilities.ChangeFeed) ? _provider.Current.Changes : null;
             try
             {
-                if (feed is not null)
+                if (ProviderInfo.Can(ProviderCapabilities.ChangeFeed) && _provider.Current.Changes is not null)
                 {
                     if (cursor is null)
                     {
-                        cursor = await CallAsync((_, ct) => feed.GetCurrentCursorAsync(ct), StorageContext.Lookup, cancellationToken).ConfigureAwait(false);
+                        cursor = await CallAsync<string?>(async (provider, ct) => provider.Changes is { } feed
+                            ? await feed.GetCurrentCursorAsync(ct).ConfigureAwait(false) : null, StorageContext.Lookup, cancellationToken).ConfigureAwait(false);
+                        if (cursor is null)
+                            continue;
                         MarkAllListingsStale();
                         SetMetadataCursor(cursor);
                         continue;
@@ -310,9 +312,8 @@ internal sealed partial class VfsVolume
 
                     if (options.UsePushChannel && ProviderInfo.Can(ProviderCapabilities.ChangeLongPoll))
                     {
-                        string watched = cursor;
-                        TimeSpan wait = ProviderInfo.ChangeDetection.LongPollTimeout;
-                        await feed.WaitForChangesAsync(watched, wait, cancellationToken).ConfigureAwait(false);
+                        if (!await WaitForChangesOnCurrentProviderAsync(cursor, cancellationToken).ConfigureAwait(false))
+                            continue;
                     }
                     else
                     {
@@ -323,7 +324,10 @@ internal sealed partial class VfsVolume
                     for (int page = 0; ; page++)
                     {
                         string from = cursor;
-                        ChangeBatch batch = await CallAsync((_, ct) => feed.GetChangesAsync(from, ct), StorageContext.Lookup, cancellationToken).ConfigureAwait(false);
+                        ChangeBatch? batch = await CallAsync<ChangeBatch?>(async (provider, ct) => provider.Changes is { } feed
+                            ? await feed.GetChangesAsync(from, ct).ConfigureAwait(false) : null, StorageContext.Lookup, cancellationToken).ConfigureAwait(false);
+                        if (batch is null)
+                            break;
                         // A feed that returns no cursor, repeats the same cursor while claiming more, or never
                         // stops paging would spin forever: drop the cursor and resync from a fresh listing.
                         if (string.IsNullOrEmpty(batch.NextCursor) || (batch.HasMore && batch.NextCursor == from) || page >= 10_000)
@@ -376,6 +380,25 @@ internal sealed partial class VfsVolume
                 }
                 await Task.Delay(_pollInterval.Current, _time, cancellationToken).ConfigureAwait(false);
             }
+        }
+    }
+
+    private async Task<bool> WaitForChangesOnCurrentProviderAsync(string cursor, CancellationToken cancellationToken)
+    {
+        using ProviderHolder.Lease lease = _provider.Acquire();
+        IStorageProvider provider = lease.Provider;
+        if (!provider.Info.Can(ProviderCapabilities.ChangeLongPoll) || provider.Changes is not { } feed)
+            return false;
+
+        using CancellationTokenSource wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lease.Retirement);
+        try
+        {
+            await feed.WaitForChangesAsync(cursor, provider.Info.ChangeDetection.LongPollTimeout, wait.Token).ConfigureAwait(false);
+            return !lease.Retirement.IsCancellationRequested;
+        }
+        catch (OperationCanceledException) when (lease.Retirement.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            return false;
         }
     }
 

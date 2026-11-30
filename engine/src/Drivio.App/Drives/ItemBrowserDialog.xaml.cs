@@ -16,15 +16,22 @@ internal interface IItemBrowserLauncher
 
 internal sealed class ItemBrowserLauncher(DriveScreenServices services) : IItemBrowserLauncher
 {
-    public async Task OpenAsync(DriveSnapshot drive)
+    public Task OpenAsync(DriveSnapshot drive)
     {
         var dialog = new ItemBrowserDialog { Owner = Application.Current?.MainWindow };
         IDialogService dialogs = services.Dialogs is MetroDialogService metro ? metro.ForWindow(dialog) : services.Dialogs;
         var model = new ItemBrowserViewModel(drive, services.Session, new MountedItemBrowserFileSource(),
             dialogs, services.Shell, services.Localizer, new ItemShareLinkInteraction(dialog, services.Localizer));
-        await model.ReloadAsync().ConfigureAwait(true);
         dialog.SetModel(model);
+        dialog.ContentRendered += LoadFirstFolder;
         dialog.ShowDialog();
+        return Task.CompletedTask;
+
+        void LoadFirstFolder(object? sender, EventArgs args)
+        {
+            dialog.ContentRendered -= LoadFirstFolder;
+            model.ReloadCommand.Execute(null);
+        }
     }
 }
 
@@ -78,6 +85,9 @@ public partial class ItemBrowserDialog : MetroWindow
     private void OnClosing(object? sender, CancelEventArgs e)
     {
         if (DataContext is ItemBrowserViewModel model)
+        {
+            model.ReloadCommand.Cancel();
             model.CancelActionCommand.Execute(null);
+        }
     }
 }

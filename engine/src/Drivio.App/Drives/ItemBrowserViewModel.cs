@@ -96,7 +96,8 @@ internal sealed partial class ItemBrowserViewModel : ObservableObject
         Title = _driveName;
     }
 
-    public ObservableCollection<ItemBrowserEntry> Entries { get; } = [];
+    private readonly BrowserEntries _entries = [];
+    public ObservableCollection<ItemBrowserEntry> Entries => _entries;
 
     public ObservableCollection<ItemBrowserAction> Actions { get; } = [];
 
@@ -183,7 +184,7 @@ internal sealed partial class ItemBrowserViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task ReloadAsync()
+    public async Task ReloadAsync(CancellationToken cancellationToken = default)
     {
         if (IsBusy)
         {
@@ -208,14 +209,17 @@ internal sealed partial class ItemBrowserViewModel : ObservableObject
                     await LoadRevisionsAsync().ConfigureAwait(true);
                     break;
                 default:
-                    foreach (ItemBrowserEntry item in await _files.ListAsync(CurrentPath, CancellationToken.None).ConfigureAwait(true))
-                    {
-                        Entries.Add(item);
-                    }
+                    IReadOnlyList<ItemBrowserEntry> items = await _files.ListAsync(CurrentPath, cancellationToken).ConfigureAwait(true);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    _entries.ReplaceWith(items);
 
                     Title = _driveName;
                     break;
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
         }
         catch (EngineException exception)
         {
@@ -233,6 +237,22 @@ internal sealed partial class ItemBrowserViewModel : ObservableObject
         }
 
         await LoadActionsAsync().ConfigureAwait(true);
+    }
+
+    private sealed class BrowserEntries : ObservableCollection<ItemBrowserEntry>
+    {
+        public void ReplaceWith(IReadOnlyList<ItemBrowserEntry> entries)
+        {
+            CheckReentrancy();
+            Items.Clear();
+            foreach (ItemBrowserEntry entry in entries)
+                Items.Add(entry);
+
+            OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(Count)));
+            OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs("Item[]"));
+            OnCollectionChanged(new System.Collections.Specialized.NotifyCollectionChangedEventArgs(
+                System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
+        }
     }
 
     [RelayCommand]

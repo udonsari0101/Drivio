@@ -1,5 +1,4 @@
 using System.Globalization;
-using MahApps.Metro.IconPacks;
 using Drivio.Core.Drives;
 using Drivio.Core.FileSystem;
 using Drivio.Core.Providers;
@@ -234,60 +233,60 @@ internal static class DrivePresentation
     /// <summary>The glyph of a gallery tab.</summary>
     /// <param name="category">The tab.</param>
     /// <returns>A generic glyph of the icon pack (no third-party logo).</returns>
-    public static PackIconMaterialKind GetCategoryGlyph(ProviderCategory category) => category switch
+    public static DriveGlyph GetCategoryGlyph(ProviderCategory category) => category switch
     {
-        ProviderCategory.Personal => PackIconMaterialKind.AccountOutline,
-        ProviderCategory.Business => PackIconMaterialKind.BriefcaseOutline,
-        ProviderCategory.Enterprise => PackIconMaterialKind.DatabaseOutline,
-        _ => PackIconMaterialKind.Nas,
+        ProviderCategory.Personal => DriveGlyph.AccountOutline,
+        ProviderCategory.Business => DriveGlyph.BriefcaseOutline,
+        ProviderCategory.Enterprise => DriveGlyph.DatabaseOutline,
+        _ => DriveGlyph.Nas,
     };
 
     /// <summary>The glyph of a storage kind on its tile and on the drive row: generic per category and protocol, never a vendor's logo.</summary>
     /// <param name="descriptor">The storage kind; <see langword="null"/> for a kind this build does not know.</param>
     /// <returns>The glyph.</returns>
-    public static PackIconMaterialKind GetStorageGlyph(ProviderDescriptor? descriptor)
+    public static DriveGlyph GetStorageGlyph(ProviderDescriptor? descriptor)
     {
         if (descriptor is null)
         {
-            return PackIconMaterialKind.HelpCircleOutline;
+            return DriveGlyph.HelpCircleOutline;
         }
 
         return descriptor.Family switch
         {
-            ProviderFamilies.WebDav => descriptor.Preset.ServerBrand is null ? PackIconMaterialKind.Web : PackIconMaterialKind.Nas,
-            ProviderFamilies.Sftp => PackIconMaterialKind.ConsoleNetworkOutline,
-            ProviderFamilies.Ftp => PackIconMaterialKind.FolderNetworkOutline,
-            ProviderFamilies.S3 or ProviderFamilies.BackblazeB2 or ProviderFamilies.GoogleCloudStorage => PackIconMaterialKind.BucketOutline,
-            ProviderFamilies.AzureStorage or ProviderFamilies.Swift => PackIconMaterialKind.DatabaseOutline,
-            ProviderFamilies.SasLsaf => PackIconMaterialKind.ArchiveOutline,
-            ProviderFamilies.LocalFolder => PackIconMaterialKind.FolderOutline,
-            _ => descriptor.Category == ProviderCategory.Business ? PackIconMaterialKind.CloudLockOutline : PackIconMaterialKind.CloudOutline,
+            ProviderFamilies.WebDav => descriptor.Preset.ServerBrand is null ? DriveGlyph.Web : DriveGlyph.Nas,
+            ProviderFamilies.Sftp => DriveGlyph.ConsoleNetworkOutline,
+            ProviderFamilies.Ftp => DriveGlyph.FolderNetworkOutline,
+            ProviderFamilies.S3 or ProviderFamilies.BackblazeB2 or ProviderFamilies.GoogleCloudStorage => DriveGlyph.BucketOutline,
+            ProviderFamilies.AzureStorage or ProviderFamilies.Swift => DriveGlyph.DatabaseOutline,
+            ProviderFamilies.SasLsaf => DriveGlyph.ArchiveOutline,
+            ProviderFamilies.LocalFolder => DriveGlyph.FolderOutline,
+            _ => descriptor.Category == ProviderCategory.Business ? DriveGlyph.CloudLockOutline : DriveGlyph.CloudOutline,
         };
     }
 
     /// <summary>The glyph of a row badge.</summary>
     /// <param name="kind">The indicator.</param>
     /// <returns>The glyph.</returns>
-    public static PackIconMaterialKind GetBadgeGlyph(DriveIndicatorKind kind) => kind switch
+    public static DriveGlyph GetBadgeGlyph(DriveIndicatorKind kind) => kind switch
     {
-        DriveIndicatorKind.ReadActivity => PackIconMaterialKind.AlphaRCircleOutline,
-        DriveIndicatorKind.WriteActivity => PackIconMaterialKind.AlphaWCircleOutline,
-        DriveIndicatorKind.NetworkDrive => PackIconMaterialKind.LanConnect,
-        DriveIndicatorKind.LocalDisk => PackIconMaterialKind.Harddisk,
-        DriveIndicatorKind.PublicScope => PackIconMaterialKind.AccountGroupOutline,
-        DriveIndicatorKind.FolderMount => PackIconMaterialKind.FolderOutline,
-        DriveIndicatorKind.SecureConnection => PackIconMaterialKind.ShieldCheckOutline,
-        DriveIndicatorKind.AutoConnect => PackIconMaterialKind.PlayCircleOutline,
-        DriveIndicatorKind.ConnectAtBoot => PackIconMaterialKind.Power,
-        DriveIndicatorKind.SignInEachTime => PackIconMaterialKind.AccountKeyOutline,
-        DriveIndicatorKind.ReadOnly => PackIconMaterialKind.PencilOffOutline,
-        DriveIndicatorKind.FileLock => PackIconMaterialKind.FileLockOutline,
-        DriveIndicatorKind.Proxy => PackIconMaterialKind.Web,
-        DriveIndicatorKind.DownloadLimit => PackIconMaterialKind.DownloadOutline,
-        DriveIndicatorKind.UploadLimit => PackIconMaterialKind.UploadOutline,
-        DriveIndicatorKind.AlternateAddress => PackIconMaterialKind.SwapHorizontal,
-        DriveIndicatorKind.PendingUploads => PackIconMaterialKind.CloudUploadOutline,
-        _ => PackIconMaterialKind.AlertCircleOutline,
+        DriveIndicatorKind.ReadActivity => DriveGlyph.AlphaRCircleOutline,
+        DriveIndicatorKind.WriteActivity => DriveGlyph.AlphaWCircleOutline,
+        DriveIndicatorKind.NetworkDrive => DriveGlyph.LanConnect,
+        DriveIndicatorKind.LocalDisk => DriveGlyph.Harddisk,
+        DriveIndicatorKind.PublicScope => DriveGlyph.AccountGroupOutline,
+        DriveIndicatorKind.FolderMount => DriveGlyph.FolderOutline,
+        DriveIndicatorKind.SecureConnection => DriveGlyph.ShieldCheckOutline,
+        DriveIndicatorKind.AutoConnect => DriveGlyph.PlayCircleOutline,
+        DriveIndicatorKind.ConnectAtBoot => DriveGlyph.Power,
+        DriveIndicatorKind.SignInEachTime => DriveGlyph.AccountKeyOutline,
+        DriveIndicatorKind.ReadOnly => DriveGlyph.PencilOffOutline,
+        DriveIndicatorKind.FileLock => DriveGlyph.FileLockOutline,
+        DriveIndicatorKind.Proxy => DriveGlyph.Web,
+        DriveIndicatorKind.DownloadLimit => DriveGlyph.DownloadOutline,
+        DriveIndicatorKind.UploadLimit => DriveGlyph.UploadOutline,
+        DriveIndicatorKind.AlternateAddress => DriveGlyph.SwapHorizontal,
+        DriveIndicatorKind.PendingUploads => DriveGlyph.CloudUploadOutline,
+        _ => DriveGlyph.AlertCircleOutline,
     };
 
     /// <summary>The colour class of a used share.</summary>

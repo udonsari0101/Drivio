@@ -1,6 +1,5 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
-using MahApps.Metro.IconPacks;
 using Drivio.App.Shell;
 using Drivio.Core.Capabilities;
 using Drivio.Core.Drives;
@@ -31,7 +30,7 @@ public enum DriveToggleAction
 /// <param name="IsWarning">True for badges drawn in the warning colour.</param>
 /// <param name="IsError">True for the error badge.</param>
 internal sealed record DriveBadgeViewModel(
-    DriveIndicatorKind? Kind, PackIconMaterialKind Glyph, string Tooltip, bool IsActive, bool IsWarning, bool IsError)
+    DriveIndicatorKind? Kind, DriveGlyph Glyph, string Tooltip, bool IsActive, bool IsWarning, bool IsError)
 {
     /// <summary>The tool-tip: what UI Automation announces for the badge's item (not the record's member list).</summary>
     /// <returns>The tool-tip text.</returns>
@@ -123,7 +122,7 @@ internal sealed partial class DriveRowViewModel : ObservableObject
 
     /// <summary>The storage glyph.</summary>
     [ObservableProperty]
-    public partial PackIconMaterialKind Glyph { get; private set; }
+    public partial DriveGlyph Glyph { get; private set; }
 
     /// <summary>The storage identity used by the themed drive mark.</summary>
     [ObservableProperty]
@@ -342,7 +341,7 @@ internal sealed partial class DriveRowViewModel : ObservableObject
 
     /// <summary>The glyph of the activity mark in the Status column: reading, writing, or both.</summary>
     [ObservableProperty]
-    public partial PackIconMaterialKind ActivityGlyph { get; private set; } = PackIconMaterialKind.SwapVertical;
+    public partial DriveGlyph ActivityGlyph { get; private set; } = DriveGlyph.SwapVertical;
 
     /// <summary>True while the drive is being read or written (the Status column shows the activity mark).</summary>
     public bool IsActive => ActivityText is not null;
@@ -505,7 +504,7 @@ internal sealed partial class DriveRowViewModel : ObservableObject
     /// <param name="status">The drive's status.</param>
     /// <param name="text">The texts.</param>
     /// <returns>The words, or <see langword="null"/> while nothing is read or written; and the glyph.</returns>
-    internal static (string? Text, PackIconMaterialKind Glyph) GetActivity(IEnumerable<DriveIndicator> indicators, DriveStatus status, ILocalizer text)
+    internal static (string? Text, DriveGlyph Glyph) GetActivity(IEnumerable<DriveIndicator> indicators, DriveStatus status, ILocalizer text)
     {
         ArgumentNullException.ThrowIfNull(indicators);
         ArgumentNullException.ThrowIfNull(status);
@@ -523,7 +522,7 @@ internal sealed partial class DriveRowViewModel : ObservableObject
 
         if (!reading && !writing)
         {
-            return (null, PackIconMaterialKind.SwapVertical);
+            return (null, DriveGlyph.SwapVertical);
         }
 
         var words = new List<string>(2);
@@ -537,9 +536,9 @@ internal sealed partial class DriveRowViewModel : ObservableObject
             words.Add(OptionsSentencePart(text[DriveStringKeys.Indicators.WriteActivity], words.Count, text.Culture));
         }
 
-        PackIconMaterialKind glyph = reading && writing
-            ? PackIconMaterialKind.SwapVertical
-            : reading ? PackIconMaterialKind.ArrowDownThin : PackIconMaterialKind.ArrowUpThin;
+        DriveGlyph glyph = reading && writing
+            ? DriveGlyph.SwapVertical
+            : reading ? DriveGlyph.ArrowDownThin : DriveGlyph.ArrowUpThin;
         return (Drivio.App.Localization.CommandText.WithEllipsis(text.JoinList(words)), glyph);
     }
 
@@ -714,7 +713,7 @@ internal sealed partial class DriveRowViewModel : ObservableObject
         {
             badges.Add(new DriveBadgeViewModel(
                 null,
-                PackIconMaterialKind.AlertCircleOutline,
+                DriveGlyph.AlertCircleOutline,
                 text.Format(Drivio.Localization.UiStringKeys.Drives.RowErrorTooltip, text.GetText(error)),
                 IsActive: true,
                 IsWarning: false,

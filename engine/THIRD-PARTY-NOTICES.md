@@ -90,9 +90,6 @@ On first use of Cloudflare Access, Drivio fetches the pinned official [cloudflar
 | ControlzEx | 4.4.0 | MIT | App |
 | FluentFTP | 55.1.0 | MIT | App, Host, Service |
 | MahApps.Metro | 2.4.11 | MIT | App |
-| MahApps.Metro.IconPacks.Core | 6.2.1 | MIT | App |
-| MahApps.Metro.IconPacks.Material (with the Material Design Icons) | 6.2.1 | MIT AND Apache-2.0 | App |
-| Microsoft.Web.WebView2 (WebView2 SDK: managed controls and `WebView2Loader.dll`) | 1.0.4370.26 | BSD-3-Clause | App |
 | Microsoft.Xaml.Behaviors.Wpf | 1.1.161 | MIT | App |
 | Serilog | 4.4.0 | Apache-2.0 | App, Host, Service |
 | Serilog.Extensions.Hosting | 10.0.0 | Apache-2.0 | App, Host, Service |
@@ -108,7 +105,6 @@ On first use of Cloudflare Access, Drivio fetches the pinned official [cloudflar
 | .NET Runtime (`Microsoft.NETCore.App`) | 10.0.0 or later | Microsoft's terms for its Windows distribution (mostly MIT) | App, Host, Service | No. Where the .NET Desktop Runtime 10 is missing, the setup program downloads Microsoft's installer of it (which contains the .NET Runtime) from Microsoft's download location and runs it. |
 | .NET Desktop Runtime (`Microsoft.WindowsDesktop.App`) | 10.0.0 or later; the setup program fetches 10.0.15 | Microsoft's terms for its Windows distribution: mostly MIT, some files under the .NET Library License and the Windows SDK licence | App | No, as above: downloaded from Microsoft at install time. Only an offline setup program built with `installer/build.ps1 -EmbedDotNetRuntime` carries it. |
 | WinFsp (driver, native library `winfsp-x64.dll`) | 2.0 or later; the binding is built for 2.2.26323 | GPL-3.0-only WITH AdditionRef-WinFsp-FLOSS-exception | Host, Service, and App when it hosts the engine | Yes, in the setup program: the unmodified WinFsp 2.2.26323 installer, installed where no WinFsp 2.x is present (see [In the installers](#in-the-installers)). Not in the MSI. |
-| Microsoft Edge WebView2 Runtime | Evergreen | Microsoft software licence terms | App (embedded sign-in window) | No. It comes with Windows 11, and with Microsoft Edge on Windows 10; the setup program does not install it. |
 
 The executables are framework-dependent (no `SelfContained`, no `PublishSingleFile`): the .NET runtime is not
 distributed with them, only the application host each `.exe` is made from. The exception is the shell
@@ -288,30 +284,6 @@ executables reference Microsoft.Extensions.Hosting 10.0.15 and get 10.0.15.
 - Copyright: "Copyright © 2025 .NET Foundation and Contributors. All rights reserved."
 - Project: https://github.com/MahApps/MahApps.Metro
 
-### MahApps.Metro.IconPacks
-
-- Packages: MahApps.Metro.IconPacks.Core 6.2.1, MahApps.Metro.IconPacks.Material 6.2.1
-- Licence: MIT (the packages); the icon data of MahApps.Metro.IconPacks.Material is Apache-2.0 (below), so
-  that package is `MIT AND Apache-2.0`
-- Copyright: "Copyright © 2016 - 2025 MahApps.Metro"
-- Project: https://github.com/MahApps/MahApps.Metro.IconPacks
-- Icon data: the Material pack draws the icons of **Material Design Icons** by Pictogrammers,
-  https://pictogrammers.com/library/mdi/ (the assembly names this page and the licence at
-  https://github.com/Templarian/MaterialDesign). That licence, the Pictogrammers Free License, releases the
-  icons under the Apache License 2.0.
-
-### Microsoft.Web.WebView2
-
-- Version: 1.0.4370.26
-- Files distributed: `Microsoft.Web.WebView2.Core.dll`, `Microsoft.Web.WebView2.Wpf.dll`,
-  `Microsoft.Web.WebView2.WinForms.dll`, and `runtimes/win-x64|win-x86|win-arm64/native/WebView2Loader.dll`
-- Licence: BSD-3-Clause (`LICENSE.txt` of the package)
-- Copyright: "Copyright (C) Microsoft Corporation. All rights reserved." (`LICENSE.txt`); "© Microsoft
-  Corporation. All rights reserved." (package metadata)
-- Project: https://aka.ms/webview
-- The package's `NOTICE.txt` is reproduced under [BSD-3-Clause](#bsd-3-clause).
-- The WebView2 Runtime that the SDK loads is not part of the package and is not distributed.
-
 ### Microsoft.Xaml.Behaviors.Wpf
 
 - Version: 1.1.161
@@ -377,7 +349,6 @@ Applies to the components below, each with its own copyright line(s); the licenc
 - ControlzEx: Copyright © 2015 - 2020 Jan Karger, Bastian Schmidt, James Willock
 - FluentFTP: Copyright (c) 2015 Robin Rodricks and FluentFTP Contributors
 - MahApps.Metro: Copyright © 2025 .NET Foundation and Contributors. All rights reserved.
-- MahApps.Metro.IconPacks.Core, MahApps.Metro.IconPacks.Material: Copyright © 2016 - 2025 MahApps.Metro
 - Microsoft.Xaml.Behaviors.Wpf: © Microsoft Corporation. All rights reserved.
 - SSH.NET: Copyright © Renci 2010-2026
 

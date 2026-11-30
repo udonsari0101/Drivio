@@ -1,0 +1,38 @@
+namespace Drivio.App.Drives;
+
+/// <summary>Names of the packaged interface glyphs used by the drive screens.</summary>
+public enum DriveGlyph
+{
+    AccountGroupOutline,
+    AccountKeyOutline,
+    AccountOutline,
+    AlertCircleOutline,
+    AlphaRCircleOutline,
+    AlphaWCircleOutline,
+    ArchiveOutline,
+    ArrowDownThin,
+    ArrowUpThin,
+    BriefcaseOutline,
+    BucketOutline,
+    CloudLockOutline,
+    CloudOutline,
+    CloudUploadOutline,
+    ConsoleNetworkOutline,
+    DatabaseOutline,
+    DownloadOutline,
+    FileLockOutline,
+    FolderNetworkOutline,
+    FolderOutline,
+    Harddisk,
+    HelpCircleOutline,
+    LanConnect,
+    Nas,
+    PencilOffOutline,
+    PlayCircleOutline,
+    Power,
+    ShieldCheckOutline,
+    SwapHorizontal,
+    SwapVertical,
+    UploadOutline,
+    Web,
+}

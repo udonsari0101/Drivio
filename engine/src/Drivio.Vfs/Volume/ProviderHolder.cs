@@ -35,9 +35,14 @@ internal sealed class ProviderHolder
     public async Task ReplaceAsync(IStorageProvider provider, CancellationToken cancellationToken)
     {
         var next = new Slot(provider);
-        Slot previous = Interlocked.Exchange(ref _current, next);
-        if (ReferenceEquals(previous.Provider, provider))
-            return;
+        Slot previous;
+        do
+        {
+            previous = Volatile.Read(ref _current);
+            if (ReferenceEquals(previous.Provider, provider))
+                return;
+        }
+        while (!ReferenceEquals(Interlocked.CompareExchange(ref _current, next, previous), previous));
         previous.Retire();
         await previous.Drained.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -46,22 +51,24 @@ internal sealed class ProviderHolder
     internal sealed class Slot(IStorageProvider provider)
     {
         public int Leases;
-        private int _retired;
+        private readonly CancellationTokenSource _retirement = new();
 
         public IStorageProvider Provider { get; } = provider;
+
+        public CancellationToken Retirement => _retirement.Token;
 
         public TaskCompletionSource Drained { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public void Retire()
         {
-            Volatile.Write(ref _retired, 1);
+            _ = _retirement.CancelAsync();
             if (Volatile.Read(ref Leases) == 0)
                 Drained.TrySetResult();
         }
 
         public void Release()
         {
-            if (Interlocked.Decrement(ref Leases) == 0 && Volatile.Read(ref _retired) == 1)
+            if (Interlocked.Decrement(ref Leases) == 0 && _retirement.IsCancellationRequested)
                 Drained.TrySetResult();
         }
     }
@@ -70,6 +77,7 @@ internal sealed class ProviderHolder
     internal readonly struct Lease(Slot slot) : IDisposable
     {
         public IStorageProvider Provider => slot.Provider;
+        public CancellationToken Retirement => slot.Retirement;
 
         public void Dispose() => slot.Release();
     }
