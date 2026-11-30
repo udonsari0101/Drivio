@@ -10,8 +10,8 @@
 
 ## 시작하기
 
-- **Windows 설치판**. `Drivio-Setup-*.exe`의 **Options**에서 설치 폴더, 바로가기, Windows 로그인 시 자동 실행을 선택할 수 있습니다.
-- **Windows 포터블**. 쓰기 가능한 폴더에 ZIP을 풀고 WinFsp를 설치한 뒤 `Drivio-Portable.cmd`를 실행합니다. 프로필은 같은 위치의 `data` 폴더에 저장됩니다.
+- **Windows 설치판**. `Drivio-Setup-*.exe`를 실행하면 필요한 .NET Desktop Runtime과 WinFsp 2.2도 설치합니다. **Options**에서 설치 폴더, 바로가기, Windows 로그인 시 자동 실행을 선택할 수 있습니다.
+- **Windows 포터블**. 쓰기 가능한 폴더에 ZIP을 풀고 [WinFsp 2.2 이상](https://github.com/winfsp/winfsp/releases/tag/v2.2)을 설치한 뒤 `Drivio-Portable.cmd`를 실행합니다. 프로필은 같은 위치의 `data` 폴더에 저장됩니다.
 - **Linux·macOS 포터블**. Linux에는 FUSE 3, macOS에는 macFUSE를 설치합니다. 쓰기 가능한 폴더에 압축을 풀고 `./drivio-portable`을 실행합니다.
 
 **드라이브 추가**에서 저장소 종류를 고르고 접속 정보를 입력합니다. Windows에서는 검색과 함께 개인·비즈니스·엔터프라이즈·NAS 필터를 사용할 수 있습니다.

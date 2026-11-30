@@ -10,8 +10,8 @@
 
 ## Getting started
 
-- **Windows installer**. Run `Drivio-Setup-*.exe`. Use **Options** to choose the installation folder, shortcuts, and whether to start at Windows sign-in.
-- **Windows portable**. Extract the ZIP to a writable folder, install WinFsp, and run `Drivio-Portable.cmd`. The profile is stored in the adjacent `data` folder.
+- **Windows installer**. Run `Drivio-Setup-*.exe` to install Drivio and any required .NET Desktop Runtime or WinFsp 2.2 components. Under **Options**, choose the installation folder, shortcuts, and whether to start at Windows sign-in.
+- **Windows portable**. Extract the ZIP to a writable folder, install [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2), and run `Drivio-Portable.cmd`. The profile is stored in the adjacent `data` folder.
 - **Linux and macOS portable**. Install FUSE 3 on Linux or macFUSE on macOS. Extract the archive to a writable folder and run `./drivio-portable`.
 
 Choose **Add drive**, select a storage provider, and enter its connection details. On Windows, the provider list can be searched or filtered by Personal, Business, Enterprise, or NAS.
