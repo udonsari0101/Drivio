@@ -98,6 +98,20 @@ On first use of Cloudflare Access, Drivio fetches the pinned official [cloudflar
 | SSH.NET | 2026.0.1 | MIT | App, Host, Service |
 | winfsp.net (WinFsp .NET binding, `winfsp-msil.dll`) | 2.2.26323 | GPL-3.0-only WITH AdditionRef-WinFsp-FLOSS-exception | App, Host, Service |
 
+#### Storage marks
+
+The source manifest is `assets/icons/logos/SOURCES.json`. Drivio converts the source artwork to flat silhouettes, recolours the marks and provides its own tile for the mounted-drive versions.
+
+| Source | Marks | Licence or source |
+|---|---|---|
+| [selfh.st/icons](https://github.com/selfhst/icons), credited to selfh.st and its contributors | Box (`box-dark`), Garage, pCloud (`pcloud-dark`), Storj (`storj-dark`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Pictogrammers Material Design Icons](https://github.com/Templarian/MaterialDesign) | FTP, local folder, S3-compatible storage, SFTP, WebDAV | Apache-2.0 |
+| [theSVG](https://github.com/glincker/thesvg), Copyright (c) 2025 thesvg.org | Tencent Cloud COS | [MIT](https://github.com/glincker/thesvg/blob/main/LICENSE) |
+| [Simple Icons](https://github.com/simple-icons/simple-icons) and the [SVG Logos Iconify collection](https://github.com/gilbarbara/logos) | 27 and 1 marks respectively | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Individual service websites | 20 site icons and the ipTIME site logo | Original URLs in the source manifest |
+
+Service logos and trademarks belong to their respective owners. Drivio uses them to identify the services offered as connection targets.
+
 ### Required on the machine
 
 | Component | Version | Licence | Needed by | Distributed? |

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Drivio.Core.Drives;
 using Drivio.Core.Providers;
@@ -22,6 +23,7 @@ internal sealed class StorageIconBadge : Grid
     private Bitmap? _custom;
     private CancellationTokenSource? _loading;
     private bool _attached;
+    private IPlatformSettings? _platform;
 
     public StorageIconBadge(double size)
     {
@@ -35,15 +37,23 @@ internal sealed class StorageIconBadge : Grid
         AttachedToVisualTree += (_, _) =>
         {
             _attached = true;
+            _platform = Avalonia.Application.Current?.PlatformSettings;
+            if (_platform is not null)
+                _platform.ColorValuesChanged += OnColorValuesChanged;
             RefreshIcon();
         };
         DetachedFromVisualTree += (_, _) =>
         {
             _attached = false;
+            if (_platform is not null)
+                _platform.ColorValuesChanged -= OnColorValuesChanged;
+            _platform = null;
             CancelLoad();
             SetSource(null);
         };
     }
+
+    private void OnColorValuesChanged(object? sender, PlatformColorValues values) => RefreshIcon();
 
     public void Update(string storageKey, DriveIconOptions? options = null)
     {
@@ -61,6 +71,14 @@ internal sealed class StorageIconBadge : Grid
         CancelLoad();
         if (!_attached)
         {
+            return;
+        }
+
+        bool highContrast = _platform?.GetColorValues().ContrastPreference == ColorContrastPreference.High;
+        _glyph.Classes.Set("secondary", !highContrast);
+        if (highContrast)
+        {
+            SetSource(null);
             return;
         }
 

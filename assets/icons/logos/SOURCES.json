@@ -1,0 +1,470 @@
+{
+  "akamai-linode": {
+    "source": "iconify",
+    "id": "simple-icons:akamai",
+    "url": "https://api.iconify.design/simple-icons/akamai.svg",
+    "file": "akamai-linode.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "alibaba-oss": {
+    "source": "iconify",
+    "id": "simple-icons:alibabacloud",
+    "url": "https://api.iconify.design/simple-icons/alibabacloud.svg",
+    "file": "alibaba-oss.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "amazon-s3": {
+    "source": "iconify",
+    "id": "simple-icons:amazons3",
+    "url": "https://api.iconify.design/simple-icons/amazons3.svg",
+    "file": "amazon-s3.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "asustor-webdav": {
+    "source": "site",
+    "id": null,
+    "url": "https://www.asustor.com/favicon.ico",
+    "file": "asustor-webdav.ico"
+  },
+  "azure-storage": {
+    "source": "iconify",
+    "id": "simple-icons:microsoftazure",
+    "url": "https://api.iconify.design/simple-icons/microsoftazure.svg",
+    "file": "azure-storage.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "backblaze-b2": {
+    "source": "iconify",
+    "id": "simple-icons:backblaze",
+    "url": "https://api.iconify.design/simple-icons/backblaze.svg",
+    "file": "backblaze-b2.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "box": {
+    "source": "iconify",
+    "id": "selfhst:box-dark",
+    "url": "https://api.iconify.design/selfhst/box-dark.svg",
+    "file": "box.svg",
+    "set": "selfh.st/icons",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://github.com/selfhst/icons/blob/main/LICENSE"
+  },
+  "ceph": {
+    "source": "iconify",
+    "id": "simple-icons:ceph",
+    "url": "https://api.iconify.design/simple-icons/ceph.svg",
+    "file": "ceph.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "cloudflare-r2": {
+    "source": "iconify",
+    "id": "simple-icons:cloudflare",
+    "url": "https://api.iconify.design/simple-icons/cloudflare.svg",
+    "file": "cloudflare-r2.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "cloudian": {
+    "source": "site",
+    "id": null,
+    "url": "https://cloudian.com/wp-content/uploads/2023/06/cropped-Cloudian-logo-nav.png?w=180",
+    "file": "cloudian.png"
+  },
+  "digitalocean-spaces": {
+    "source": "iconify",
+    "id": "simple-icons:digitalocean",
+    "url": "https://api.iconify.design/simple-icons/digitalocean.svg",
+    "file": "digitalocean-spaces.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "directcloud": {
+    "source": "site",
+    "id": null,
+    "url": "https://directcloud.jp/favicon.ico",
+    "file": "directcloud.ico"
+  },
+  "dreamhost": {
+    "source": "iconify",
+    "id": "logos:dreamhost",
+    "url": "https://api.iconify.design/logos/dreamhost.svg",
+    "file": "dreamhost.svg",
+    "set": "SVG Logos",
+    "licence": "CC0",
+    "licence_url": "https://raw.githubusercontent.com/gilbarbara/logos/master/LICENSE.txt"
+  },
+  "dropbox": {
+    "source": "iconify",
+    "id": "simple-icons:dropbox",
+    "url": "https://api.iconify.design/simple-icons/dropbox.svg",
+    "file": "dropbox.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "filebase": {
+    "source": "site",
+    "id": null,
+    "url": "https://filebase.com/icons/icon-512x512.png?v=b5362f1edeef1df41d42540c6094b1ce",
+    "file": "filebase.png"
+  },
+  "filen": {
+    "source": "iconify",
+    "id": "simple-icons:filen",
+    "url": "https://api.iconify.design/simple-icons/filen.svg",
+    "file": "filen.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "ftp": {
+    "source": "iconify",
+    "id": "mdi:file-arrow-up-down",
+    "url": "https://api.iconify.design/mdi/file-arrow-up-down.svg",
+    "file": "ftp.svg",
+    "set": "Material Design Icons",
+    "licence": "Apache 2.0",
+    "licence_url": "https://github.com/Templarian/MaterialDesign/blob/master/LICENSE"
+  },
+  "garage": {
+    "source": "iconify",
+    "id": "selfhst:garage",
+    "url": "https://api.iconify.design/selfhst/garage.svg",
+    "file": "garage.svg",
+    "set": "selfh.st/icons",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://github.com/selfhst/icons/blob/main/LICENSE"
+  },
+  "google-cloud-storage": {
+    "source": "iconify",
+    "id": "simple-icons:googlecloudstorage",
+    "url": "https://api.iconify.design/simple-icons/googlecloudstorage.svg",
+    "file": "google-cloud-storage.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "google-drive": {
+    "source": "iconify",
+    "id": "simple-icons:googledrive",
+    "url": "https://api.iconify.design/simple-icons/googledrive.svg",
+    "file": "google-drive.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "google-photos": {
+    "source": "iconify",
+    "id": "simple-icons:googlephotos",
+    "url": "https://api.iconify.design/simple-icons/googlephotos.svg",
+    "file": "google-photos.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "google-workspace": {
+    "source": "iconify",
+    "id": "simple-icons:google",
+    "url": "https://api.iconify.design/simple-icons/google.svg",
+    "file": "google-workspace.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "ibm-cloud": {
+    "source": "iconify",
+    "id": "simple-icons:ibmcloud",
+    "url": "https://api.iconify.design/simple-icons/ibmcloud.svg",
+    "file": "ibm-cloud.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "idrive-e2": {
+    "source": "site",
+    "id": null,
+    "url": "https://www.idrive.com/s3-storage-e2/source/images/fav.ico",
+    "file": "idrive-e2.ico"
+  },
+  "ionos": {
+    "source": "iconify",
+    "id": "simple-icons:ionos",
+    "url": "https://api.iconify.design/simple-icons/ionos.svg",
+    "file": "ionos.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "iptime-webdav": {
+    "source": "url",
+    "id": null,
+    "url": "https://iptime.com/mobile/iptime-logo-1000.png",
+    "file": "iptime-webdav.png"
+  },
+  "koofr": {
+    "source": "site",
+    "id": null,
+    "url": "https://koofr.eu/favicon.ico",
+    "file": "koofr.png"
+  },
+  "leviia": {
+    "source": "site",
+    "id": null,
+    "url": "https://www.leviia.com/wp-content/themes/leviia/assets/svg/favicon.svg",
+    "file": "leviia.svg"
+  },
+  "local-folder": {
+    "source": "iconify",
+    "id": "mdi:folder",
+    "url": "https://api.iconify.design/mdi/folder.svg",
+    "file": "local-folder.svg",
+    "set": "Material Design Icons",
+    "licence": "Apache 2.0",
+    "licence_url": "https://github.com/Templarian/MaterialDesign/blob/master/LICENSE"
+  },
+  "mailru-cloud": {
+    "source": "site",
+    "id": null,
+    "url": "https://img.imgsmail.ru/hb/cloud/cloud.mail.ru/hashes/img/54cbc3d30f0b1da1d208.svg",
+    "file": "mailru-cloud.svg"
+  },
+  "mega": {
+    "source": "iconify",
+    "id": "simple-icons:mega",
+    "url": "https://api.iconify.design/simple-icons/mega.svg",
+    "file": "mega.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "mega-s4": {
+    "source": "site",
+    "id": null,
+    "url": "https://mega.io/wp-content/uploads/logo-mega-300x300.png",
+    "file": "mega-s4.png"
+  },
+  "minio": {
+    "source": "iconify",
+    "id": "simple-icons:minio",
+    "url": "https://api.iconify.design/simple-icons/minio.svg",
+    "file": "minio.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "naver-cloud": {
+    "source": "site",
+    "id": null,
+    "url": "https://www.ncloud.com/img/favicon.png",
+    "file": "naver-cloud.png"
+  },
+  "naver-mybox": {
+    "source": "site",
+    "id": null,
+    "url": "https://mybox.naver.com/favicon.ico?favicon.0zrhfrk352c75.ico",
+    "file": "naver-mybox.ico"
+  },
+  "naver-works": {
+    "source": "site",
+    "id": null,
+    "url": "https://naverworksmobile.pstatic.net/wp-content/uploads/2024/07/favicon.ico",
+    "file": "naver-works.ico"
+  },
+  "nextcloud": {
+    "source": "iconify",
+    "id": "simple-icons:nextcloud",
+    "url": "https://api.iconify.design/simple-icons/nextcloud.svg",
+    "file": "nextcloud.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "nhn-cloud": {
+    "source": "site",
+    "id": null,
+    "url": "https://www.nhncloud.com/favicons/apple-touch-icon.png",
+    "file": "nhn-cloud.png"
+  },
+  "onedrive": {
+    "source": "iconify",
+    "id": "simple-icons:microsoftonedrive",
+    "url": "https://api.iconify.design/simple-icons/microsoftonedrive.svg",
+    "file": "onedrive.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "opendrive": {
+    "source": "site",
+    "id": null,
+    "url": "https://www.opendrive.com/wp-content/uploads/2016/07/cropped-OD_icon_180x180-192x192.png",
+    "file": "opendrive.png"
+  },
+  "oracle-cloud": {
+    "source": "iconify",
+    "id": "simple-icons:oracle",
+    "url": "https://api.iconify.design/simple-icons/oracle.svg",
+    "file": "oracle-cloud.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "owncloud-webdav": {
+    "source": "iconify",
+    "id": "simple-icons:owncloud",
+    "url": "https://api.iconify.design/simple-icons/owncloud.svg",
+    "file": "owncloud-webdav.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "pcloud": {
+    "source": "iconify",
+    "id": "selfhst:pcloud-dark",
+    "url": "https://api.iconify.design/selfhst/pcloud-dark.svg",
+    "file": "pcloud.svg",
+    "set": "selfh.st/icons",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://github.com/selfhst/icons/blob/main/LICENSE"
+  },
+  "premiumize": {
+    "source": "site",
+    "id": null,
+    "url": "https://www.premiumize.me/apple-touch-icon.png",
+    "file": "premiumize.png"
+  },
+  "qnap-webdav": {
+    "source": "iconify",
+    "id": "simple-icons:qnap",
+    "url": "https://api.iconify.design/simple-icons/qnap.svg",
+    "file": "qnap-webdav.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "s3-compatible": {
+    "source": "iconify",
+    "id": "mdi:bucket",
+    "url": "https://api.iconify.design/mdi/bucket.svg",
+    "file": "s3-compatible.svg",
+    "set": "Material Design Icons",
+    "licence": "Apache 2.0",
+    "licence_url": "https://github.com/Templarian/MaterialDesign/blob/master/LICENSE"
+  },
+  "sas-lsaf": {
+    "source": "site",
+    "id": null,
+    "url": "https://www.sas.com/favicon.ico",
+    "file": "sas-lsaf.ico"
+  },
+  "sftp": {
+    "source": "iconify",
+    "id": "mdi:console-network",
+    "url": "https://api.iconify.design/mdi/console-network.svg",
+    "file": "sftp.svg",
+    "set": "Material Design Icons",
+    "licence": "Apache 2.0",
+    "licence_url": "https://github.com/Templarian/MaterialDesign/blob/master/LICENSE"
+  },
+  "sharepoint": {
+    "source": "iconify",
+    "id": "simple-icons:microsoftsharepoint",
+    "url": "https://api.iconify.design/simple-icons/microsoftsharepoint.svg",
+    "file": "sharepoint.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "storj": {
+    "source": "iconify",
+    "id": "selfhst:storj-dark",
+    "url": "https://api.iconify.design/selfhst/storj-dark.svg",
+    "file": "storj.svg",
+    "set": "selfh.st/icons",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://github.com/selfhst/icons/blob/main/LICENSE"
+  },
+  "sugarsync": {
+    "source": "site",
+    "id": null,
+    "url": "https://www1.sugarsync.com/assets/img/favicons/safari-pinned-tab-d01f8c85fd.svg",
+    "file": "sugarsync.svg"
+  },
+  "synology-c2": {
+    "source": "site",
+    "id": null,
+    "url": "https://fileres.synology.com/images/common/favicon/c2/icon-180x180.png",
+    "file": "synology-c2.png"
+  },
+  "synology-webdav": {
+    "source": "iconify",
+    "id": "simple-icons:synology",
+    "url": "https://api.iconify.design/simple-icons/synology.svg",
+    "file": "synology-webdav.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "tencent-cos": {
+    "source": "iconify",
+    "id": "thesvg:tencentcloud",
+    "url": "https://api.iconify.design/thesvg/tencentcloud.svg",
+    "file": "tencent-cos.svg",
+    "set": "theSVG",
+    "licence": "MIT",
+    "licence_url": "https://github.com/glincker/thesvg/blob/main/LICENSE"
+  },
+  "uloz-to": {
+    "source": "site",
+    "id": null,
+    "url": "https://uloz.to/safari-pinned-tab.svg?v=3.300.415",
+    "file": "uloz-to.svg"
+  },
+  "wasabi": {
+    "source": "iconify",
+    "id": "simple-icons:wasabi",
+    "url": "https://api.iconify.design/simple-icons/wasabi.svg",
+    "file": "wasabi.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "wd-webdav": {
+    "source": "iconify",
+    "id": "simple-icons:westerndigital",
+    "url": "https://api.iconify.design/simple-icons/westerndigital.svg",
+    "file": "wd-webdav.svg",
+    "set": "Simple Icons",
+    "licence": "CC0 1.0",
+    "licence_url": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md"
+  },
+  "webdav": {
+    "source": "iconify",
+    "id": "mdi:web",
+    "url": "https://api.iconify.design/mdi/web.svg",
+    "file": "webdav.svg",
+    "set": "Material Design Icons",
+    "licence": "Apache 2.0",
+    "licence_url": "https://github.com/Templarian/MaterialDesign/blob/master/LICENSE"
+  },
+  "yandex-disk": {
+    "source": "site",
+    "id": null,
+    "url": "https://yastatic.net/s3/psf/ps-tuning/a128d6c206b66fcf3154.png",
+    "file": "yandex-disk.png"
+  }
+}
