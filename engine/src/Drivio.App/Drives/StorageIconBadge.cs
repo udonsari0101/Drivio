@@ -87,10 +87,10 @@ internal sealed class StorageIconBadge : Grid
             return;
         }
 
-        string key = StorageIconCatalog.GetKey(StorageCatalog.Find(StorageKey));
+        (string key, bool dark) = StorageIconCatalog.ResolveSelection(StorageCatalog.Find(StorageKey), IconOptions, UseDark);
         _small = IsSmall();
-        SetSource(BuiltIn.TryGetValue((key, UseDark, _small), out ImageSource? cached)
-            ? cached : ReadBuiltIn(key, UseDark, _small));
+        SetSource(BuiltIn.TryGetValue((key, dark, _small), out ImageSource? cached)
+            ? cached : ReadBuiltIn(key, dark, _small));
         if (IsLoaded && IconOptions is { } options && DriveIconFile.GetCustomPath(options, UseDark) is { } path)
         {
             _loading = new CancellationTokenSource();

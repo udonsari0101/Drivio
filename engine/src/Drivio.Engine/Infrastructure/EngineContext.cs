@@ -199,7 +199,8 @@ internal sealed class EngineContext
     public CacheSettings GetCacheSettings() => CurrentSettings.Cache.ToCacheSettings(Paths.DefaultCacheRoot);
 
     /// <summary>The context of the runtime mapper for one drive.</summary>
-    public DriveRuntimeContext CreateRuntimeContext(ProviderDescriptor? descriptor, Drivio.Core.Storage.ProviderInfo? provider, EffectiveDriveOptions? effective)
+    public DriveRuntimeContext CreateRuntimeContext(ProviderDescriptor? descriptor, Drivio.Core.Storage.ProviderInfo? provider, EffectiveDriveOptions? effective,
+        DriveIconOptions? icon = null)
     {
         AppSettings settings = CurrentSettings;
         bool darkIcon = UseDarkIconVariant(settings.Appearance.Theme);
@@ -211,7 +212,7 @@ internal sealed class EngineContext
             Descriptor = descriptor,
             Provider = provider,
             Effective = effective,
-            StorageIcon = DefaultMountedIcon(descriptor, darkIcon),
+            StorageIcon = ResolveMountedIcon(descriptor, darkIcon, icon),
             UseDarkIconVariant = darkIcon,
         };
     }
@@ -240,14 +241,14 @@ internal sealed class EngineContext
         }
     }
 
-    internal static DriveIcon? DefaultMountedIcon(ProviderDescriptor? descriptor, bool dark)
+    internal static DriveIcon? ResolveMountedIcon(ProviderDescriptor? descriptor, bool useDarkTheme, DriveIconOptions? icon)
     {
         if (!OperatingSystem.IsWindows())
         {
             return null;
         }
 
-        string key = StorageIconCatalog.GetKey(descriptor);
+        (string key, bool dark) = StorageIconCatalog.ResolveSelection(descriptor, icon, useDarkTheme);
         var version = typeof(EngineContext).Assembly.GetName().Version!.ToString(3);
         string iconRoot = Path.Combine(AppContext.BaseDirectory, "storage-icons");
         string theme = dark ? "dark" : "light";

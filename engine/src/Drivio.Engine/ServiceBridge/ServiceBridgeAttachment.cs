@@ -624,7 +624,7 @@ public sealed partial class ServiceBridgeAttachment : IPublicDriveHost, IForward
             var settings = _engine.Settings.Current;
             bool darkIcon = EngineContext.UseDarkIconVariant(settings.Appearance.Theme);
             DriveIcon? icon = DriveRuntimeMapper.ResolveIcon(drive.Definition, settings,
-                EngineContext.DefaultMountedIcon(drive.Definition.FindDescriptor(), darkIcon), darkIcon);
+                EngineContext.ResolveMountedIcon(drive.Definition.FindDescriptor(), darkIcon, drive.Definition.Advanced.Icon), darkIcon);
             _shellPresentation.Apply(drive, icon);
         }
     }

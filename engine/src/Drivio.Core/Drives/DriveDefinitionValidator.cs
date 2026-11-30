@@ -555,6 +555,10 @@ public static class DriveDefinitionValidator
 
         DriveIconOptions icon = advanced.Icon ?? new DriveIconOptions();
         CheckEnum(issues, DriveOptionKeys.Icon, icon.Mode);
+        if (icon.Mode == DriveIconMode.StorageIcon && icon.StorageIconKey is { } key && !StorageIconCatalog.IsBuiltInKey(key))
+        {
+            Add(issues, DriveOptionKeys.Icon, DriveValidationCode.InvalidValue, DriveStringKeys.Validation.InvalidValue);
+        }
         if (icon.Mode == DriveIconMode.Custom)
         {
             if (string.IsNullOrWhiteSpace(icon.IconPath) && string.IsNullOrWhiteSpace(icon.DarkIconPath))

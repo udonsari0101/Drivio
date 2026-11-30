@@ -712,21 +712,19 @@ internal sealed partial class AdvancedOptionsViewModel : ObservableObject, Syste
 
     /// <summary>The icon configuration shown in the editor.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasIconOverride), nameof(LightIconName), nameof(DarkIconName))]
+    [NotifyPropertyChangedFor(nameof(HasIconOverride), nameof(SelectedIconName))]
     public partial DriveIconOptions Icon { get; private set; } = new();
 
     public bool HasIconOverride => Icon.Mode != DriveIconMode.FollowApplication || Icon.IconPath is not null || Icon.DarkIconPath is not null;
 
-    public string? LightIconName => Icon.Mode == DriveIconMode.Custom ? Path.GetFileName(Icon.IconPath) : null;
-
-    public string? DarkIconName => Icon.Mode == DriveIconMode.Custom ? Path.GetFileName(Icon.DarkIconPath) : null;
-
-    internal void SetIcon(string path, bool dark)
+    public string? SelectedIconName => Icon.Mode switch
     {
-        Icon = dark
-            ? Icon with { Mode = DriveIconMode.Custom, DarkIconPath = path }
-            : Icon with { Mode = DriveIconMode.Custom, IconPath = path, IconIndex = 0 };
-    }
+        DriveIconMode.Custom => Path.GetFileName(Icon.IconPath ?? Icon.DarkIconPath),
+        DriveIconMode.StorageIcon => StorageIconCatalog.Choices.FirstOrDefault(choice => choice.Key == Icon.StorageIconKey)?.Name,
+        _ => null,
+    };
+
+    internal void SetIcon(DriveIconOptions icon) => Icon = icon;
 
     internal void ResetIcon() => Icon = new DriveIconOptions();
 

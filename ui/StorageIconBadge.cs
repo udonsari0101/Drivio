@@ -64,11 +64,11 @@ internal sealed class StorageIconBadge : Grid
             return;
         }
 
-        bool dark = ActualThemeVariant == ThemeVariant.Dark;
+        bool darkTheme = ActualThemeVariant == ThemeVariant.Dark;
         bool small = StorageIconCatalog.UsesSmallVariant(Width, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
-        string key = StorageIconCatalog.GetKey(StorageCatalog.Find(_storageKey));
+        (string key, bool dark) = StorageIconCatalog.ResolveSelection(StorageCatalog.Find(_storageKey), _options, darkTheme);
         SetSource(BuiltIn.TryGetValue((key, dark, small), out Bitmap? cached) ? cached : ReadBuiltIn(key, dark, small));
-        if (_options is { } options && DriveIconFile.GetCustomPath(options, dark) is { } path)
+        if (_options is { } options && DriveIconFile.GetCustomPath(options, darkTheme) is { } path)
         {
             _loading = new CancellationTokenSource();
             _ = LoadCustomAsync(path, _loading.Token);

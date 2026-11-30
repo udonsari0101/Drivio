@@ -1,3 +1,6 @@
+using Drivio.Core.Drives;
+using Drivio.Core.Providers;
+
 namespace Drivio.App.Shell.Dialogs;
 
 /// <summary>How serious a message is; decides its title and icon.</summary>
@@ -203,6 +206,8 @@ public sealed record FileDialogRequest
 /// </summary>
 public interface IDialogService
 {
+    internal DriveIconOptions? PickStorageIcon(ProviderDescriptor? descriptor, DriveIconOptions current) => null;
+
     /// <summary>Shows a message with up to four buttons.</summary>
     /// <param name="request">The message.</param>
     /// <returns>The button chosen.</returns>

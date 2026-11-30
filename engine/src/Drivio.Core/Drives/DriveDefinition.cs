@@ -302,6 +302,12 @@ public sealed record DriveIconOptions
     /// <summary>Where the icon comes from. Default <see cref="DriveIconMode.FollowApplication"/>.</summary>
     public DriveIconMode Mode { get; init; } = DriveIconMode.FollowApplication;
 
+    /// <summary>The selected built-in mark. An absent key uses the drive's storage mark.</summary>
+    public string? StorageIconKey { get; init; }
+
+    /// <summary>The selected built-in variant. An absent value follows the application theme.</summary>
+    public bool? StorageIconDark { get; init; }
+
     /// <summary>The light or shared icon path. Existing Windows executable icon references are also preserved.</summary>
     public string? IconPath { get; init; }
 

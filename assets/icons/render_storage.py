@@ -4,7 +4,7 @@ Every mark sits on the Drivio product tile (deep violet with a violet rim) and i
 part where the service's logo is made of several parts, so the marks read as one family next to the Drivio icon.
 The symbol is the service's logo in simplified form. Letters are used only where the service's logo is itself a
 wordmark (set in Segoe UI Black); where the logo could not be confirmed, the mark is a neutral sign for the kind of
-storage (cloud, bucket, NAS). Light and dark use the same drawing: the tile works on both, as the product icon does.
+storage (cloud, bucket, NAS). Each theme uses the same silhouette with its own light or dark palette.
 
 Small sizes (16-24 px) have their own drawing: the symbol is enlarged and its strokes are heavier.
 
@@ -29,10 +29,14 @@ DIM = "#8f7fd0"      # a second lilac for depth (back shapes)
 GOLD = "#ffc865"     # the product mark's accent
 
 
+LIGHT_PALETTE = {TILE: "#f5f1ff", RIM: "#a796d1", LILAC: "#52388c", DIM: "#715b9d", GOLD: "#93570b"}
+
+
 class Canvas:
     """A 64-unit square drawn at SUPER x the pixel size. Mark coordinates are zoomed for the small drawing."""
 
-    def __init__(self, pixels, small):
+    def __init__(self, pixels, small, dark):
+        self.palette = {} if dark else LIGHT_PALETTE
         self.size = pixels * SUPER
         self.unit = self.size / 64
         self.small = small
@@ -53,25 +57,28 @@ class Canvas:
     def box(self, x0, y0, x1, y1):
         return (*self.p(x0, y0), *self.p(x1, y1))
 
+    def ink(self, colour):
+        return self.palette.get(colour, colour)
+
     def tile(self):
         u = self.unit
         box = (1 * u, 1 * u, 63 * u, 63 * u) if self.small else (3 * u, 3 * u, 61 * u, 61 * u)
-        self.draw.rounded_rectangle(box, radius=(13 if self.small else 14) * u, fill=TILE, outline=RIM,
+        self.draw.rounded_rectangle(box, radius=(13 if self.small else 14) * u, fill=self.ink(TILE), outline=self.ink(RIM),
                                     width=round((3.4 if self.small else 2.2) * u))
 
     def disc(self, cx, cy, radius, colour=LILAC):
         x, y = self.p(cx, cy)
         r = self.r(radius)
-        self.draw.ellipse((x - r, y - r, x + r, y + r), fill=colour)
+        self.draw.ellipse((x - r, y - r, x + r, y + r), fill=self.ink(colour))
 
     def oval(self, x0, y0, x1, y1, colour=LILAC, outline=None, width=0):
-        self.draw.ellipse(self.box(x0, y0, x1, y1), fill=None if outline else colour, outline=outline,
+        self.draw.ellipse(self.box(x0, y0, x1, y1), fill=None if outline else self.ink(colour), outline=self.ink(outline),
                           width=self.w(width) if outline else 0)
 
     def ring(self, cx, cy, radius, width, colour=LILAC):
         x, y = self.p(cx, cy)
         r = self.r(radius)
-        self.draw.ellipse((x - r, y - r, x + r, y + r), outline=colour, width=self.w(width))
+        self.draw.ellipse((x - r, y - r, x + r, y + r), outline=self.ink(colour), width=self.w(width))
 
     def arc(self, cx, cy, radius, start, end, width, colour=LILAC):
         """A stroke along a circular arc whose centre line has the given radius, with round ends."""
@@ -80,27 +87,27 @@ class Canvas:
     def outline(self, points, width, colour=LILAC):
         """A closed stroke of even width."""
         scaled = [self.p(*point) for point in points]
-        self.draw.line(scaled + scaled[:2], fill=colour, width=self.w(width), joint="curve")
+        self.draw.line(scaled + scaled[:2], fill=self.ink(colour), width=self.w(width), joint="curve")
 
     def line(self, points, width, colour=LILAC):
         scaled = [self.p(*point) for point in points]
         stroke = self.w(width)
-        self.draw.line(scaled, fill=colour, width=stroke, joint="curve")
+        self.draw.line(scaled, fill=self.ink(colour), width=stroke, joint="curve")
         for x, y in scaled:
-            self.draw.ellipse((x - stroke / 2, y - stroke / 2, x + stroke / 2, y + stroke / 2), fill=colour)
+            self.draw.ellipse((x - stroke / 2, y - stroke / 2, x + stroke / 2, y + stroke / 2), fill=self.ink(colour))
 
     def poly(self, points, colour=LILAC):
-        self.draw.polygon([self.p(*point) for point in points], fill=colour)
+        self.draw.polygon([self.p(*point) for point in points], fill=self.ink(colour))
 
     def rrect(self, x0, y0, x1, y1, radius, colour=LILAC, outline=None, width=0):
         self.draw.rounded_rectangle(self.box(x0, y0, x1, y1), radius=self.r(radius),
-                                    fill=None if outline else colour, outline=outline,
+                                    fill=None if outline else self.ink(colour), outline=self.ink(outline),
                                     width=self.w(width) if outline else 0)
 
     def pie(self, cx, cy, radius, start, end, colour=LILAC):
         x, y = self.p(cx, cy)
         r = self.r(radius)
-        self.draw.pieslice((x - r, y - r, x + r, y + r), start, end, fill=colour)
+        self.draw.pieslice((x - r, y - r, x + r, y + r), start, end, fill=self.ink(colour))
 
     def text(self, letters, cx, cy, width, height, colour=LILAC):
         probe = ImageFont.truetype(str(FONT), 200)
@@ -109,7 +116,7 @@ class Canvas:
         font = ImageFont.truetype(str(FONT), max(4, int(200 * scale)))
         left, top, right, bottom = font.getbbox(letters)
         x, y = self.p(cx, cy)
-        self.draw.text((x - (left + right) / 2, y - (top + bottom) / 2), letters, font=font, fill=colour)
+        self.draw.text((x - (left + right) / 2, y - (top + bottom) / 2), letters, font=font, fill=self.ink(colour))
 
     def finish(self, pixels):
         return self.image.resize((pixels, pixels), Image.Resampling.LANCZOS)
@@ -502,8 +509,8 @@ MARKS = {
 }
 
 
-def render(key, pixels, small):
-    c = Canvas(pixels, small)
+def render(key, pixels, small, dark):
+    c = Canvas(pixels, small, dark)
     c.tile()
     MARKS[key][0](c)
     return c.finish(pixels)
@@ -514,10 +521,11 @@ ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 
 
 def write(key):
-    large = render(key, 128, False)
-    small = render(key, 32, True)
-    frames = [render(key, size, size in SMALL_SIZES) for size in ICO_SIZES]
     for theme in ("light", "dark"):
+        dark = theme == "dark"
+        large = render(key, 128, False, dark)
+        small = render(key, 32, True, dark)
+        frames = [render(key, size, size in SMALL_SIZES, dark) for size in ICO_SIZES]
         folder = OUTPUT / theme
         folder.mkdir(parents=True, exist_ok=True)
         large.save(folder / f"{key}.png", optimize=True)

@@ -5,6 +5,9 @@ using MahApps.Metro.Controls.Dialogs;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Drivio.Localization;
+using Drivio.App.Drives;
+using Drivio.Core.Drives;
+using Drivio.Core.Providers;
 
 namespace Drivio.App.Shell.Dialogs;
 
@@ -332,6 +335,9 @@ internal sealed class MetroDialogService : IDialogService
     internal static string BuildFilter(IReadOnlyList<FileFilter> filters) => string.Join(
         "|",
         filters.Select(filter => $"{filter.Description} ({string.Join(";", filter.Patterns)})|{string.Join(";", filter.Patterns)}"));
+
+    DriveIconOptions? IDialogService.PickStorageIcon(ProviderDescriptor? descriptor, DriveIconOptions current) =>
+        DriveIconPickerDialog.Pick(GetOwner(), descriptor, current);
 
     private Window? GetOwner() => _window.IsVisible ? _window : null;
 

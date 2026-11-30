@@ -1,9 +1,14 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
+using Avalonia.Threading;
 using Drivio.Core.Drives;
+using Drivio.Core.Providers;
 using Drivio.Localization;
 
 namespace Drivio.Desktop;
@@ -16,69 +21,91 @@ internal sealed partial class DriveEditorAdvancedOptions
     {
         _icon = icon;
         string title = _owner.T(DriveStringKeys.Options.Icon, _owner.U("Drive icon", "드라이브 아이콘"));
-        string browse = _owner.T("ui.common.browse", _owner.U("Browse…", "찾아보기…"));
-        string light = _owner.T("settings.appearance.theme.light", _owner.U("Light", "밝게"));
-        string dark = _owner.T("settings.appearance.theme.dark", _owner.U("Dark", "어둡게"));
-        string pickerTitle = _owner.T(UiStringKeys.DriveForm.IconDialogTitle, _owner.U("Choose an icon file", "아이콘 파일 선택"));
-        string filter = _owner.T(UiStringKeys.DriveForm.IconFilter, _owner.U("Icon files", "아이콘 파일")) + " (.ico)";
-        string invalid = _owner.U("Choose a valid .ico file on a local disk.", "로컬 디스크의 유효한 .ico 파일을 선택하십시오.");
-        var lightName = Ui.Text(string.Empty, "secondary");
-        var darkName = Ui.Text(string.Empty, "secondary");
+        var name = Ui.Text(string.Empty, "secondary", wrap: false);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
         var error = Ui.Text(string.Empty, "caption");
         error.TextWrapping = TextWrapping.Wrap;
         Ui.SetTone(error, StatusTone.Danger);
-        Button pickLight = Ui.Button("DriveForm_LightIconBrowse", browse);
-        Button pickDark = Ui.Button("DriveForm_DarkIconBrowse", browse);
-        AutomationProperties.SetName(pickLight, light + " · " + title);
-        AutomationProperties.SetName(pickDark, dark + " · " + title);
-        Button reset = Ui.Button("DriveForm_ResetIcon",
-            _owner.T(DriveStringKeys.Choices.IconFollowApplication, _owner.U("As set in Settings", "설정에 따름")));
-        reset.HorizontalAlignment = HorizontalAlignment.Left;
-        bool selecting = false;
+        Button choose = Ui.Button("DriveForm_ChooseIcon", _owner.T(UiStringKeys.DriveForm.IconChoose, "Choose icon…"));
+        Button browse = Ui.Button("DriveForm_IconBrowse", _owner.T("ui.common.browse", "Browse…"));
+        Button reset = Ui.Button("DriveForm_ResetIcon", _owner.T(DriveStringKeys.Choices.IconFollowApplication, "As set in Settings"));
+        var buttons = new WrapPanel { Children = { choose, browse, reset } };
+        foreach (Control button in buttons.Children)
+        {
+            button.Margin = new Thickness(0, 0, 6, 4);
+        }
 
         void Update()
         {
-            lightName.Text = _icon.Mode == DriveIconMode.Custom ? Path.GetFileName(_icon.IconPath) : null;
-            darkName.Text = _icon.Mode == DriveIconMode.Custom ? Path.GetFileName(_icon.DarkIconPath) : null;
-            ToolTip.SetTip(lightName, _icon.IconPath);
-            ToolTip.SetTip(darkName, _icon.DarkIconPath);
-            pickLight.IsEnabled = pickDark.IsEnabled = !selecting;
-            reset.IsEnabled = !selecting && (_icon.Mode != DriveIconMode.FollowApplication || _icon.IconPath is not null || _icon.DarkIconPath is not null);
+            name.Text = _icon.Mode switch
+            {
+                DriveIconMode.Custom => Path.GetFileName(_icon.IconPath ?? _icon.DarkIconPath),
+                DriveIconMode.StorageIcon => StorageIconCatalog.Choices.FirstOrDefault(choice => choice.Key == _icon.StorageIconKey)?.Name,
+                _ => null,
+            };
+            name.IsVisible = !string.IsNullOrEmpty(name.Text);
             error.IsVisible = !string.IsNullOrEmpty(error.Text);
+            reset.IsEnabled = _icon != new DriveIconOptions();
         }
 
-        async Task PickAsync(bool darkVariant)
+        void SelectIcon(DriveIconOptions selection)
         {
-            if (selecting)
-            {
-                return;
-            }
-            selecting = true;
+            _icon = selection;
+            error.Text = null;
             Update();
+            Edited();
+        }
+
+        choose.Click += async (_, _) =>
+        {
             CancellationToken token = _owner.LockToken;
+            var tabs = new TabControl();
+            Button cancel = Ui.Button("DriveIconPicker_Cancel", _owner.T("ui.common.cancel", "Cancel"), "dialog");
+            cancel.IsCancel = true;
+            Window dialog = BasicDialog.Create(_owner, title, null, tabs, cancel);
+            dialog.Width = 570;
+            cancel.Click += (_, _) => dialog.Close();
+            tabs.Items.Add(BuildIconTab(dialog, dark: true));
+            tabs.Items.Add(BuildIconTab(dialog, dark: false));
+            bool dark = _icon.StorageIconDark ?? (_owner.ActualThemeVariant == ThemeVariant.Dark);
+            tabs.SelectedIndex = dark ? 0 : 1;
+            using var registration = token.Register(() => Dispatcher.UIThread.Post(() =>
+            {
+                if (dialog.IsVisible) dialog.Close();
+            }));
+            if (!token.IsCancellationRequested && await dialog.ShowDialog<DriveIconOptions?>(_owner) is { } selection
+                && !token.IsCancellationRequested)
+            {
+                SelectIcon(selection);
+            }
+        };
+
+        browse.Click += async (_, _) =>
+        {
+            CancellationToken token = _owner.LockToken;
+            string invalid = _owner.U("Choose a valid .ico file on a local disk.", "로컬 디스크의 유효한 .ico 파일을 선택하십시오.");
+            choose.IsEnabled = browse.IsEnabled = reset.IsEnabled = false;
             try
             {
                 IReadOnlyList<IStorageFile> files = await _owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 {
-                    Title = pickerTitle,
-                    FileTypeFilter = [new FilePickerFileType(filter) { Patterns = ["*.ico"] }],
+                    Title = _owner.T(UiStringKeys.DriveForm.IconDialogTitle, "Choose an icon file"),
+                    FileTypeFilter = [new FilePickerFileType(_owner.T(UiStringKeys.DriveForm.IconFilter, "Icon files") + " (.ico)") { Patterns = ["*.ico"] }],
                 });
                 if (files.Count == 0 || token.IsCancellationRequested)
                 {
                     return;
                 }
+
                 string? path = files[0].TryGetLocalPath();
                 if (path is null || await DriveIconFile.ReadAsync(path, token) is null)
                 {
                     error.Text = invalid;
                     return;
                 }
+
                 token.ThrowIfCancellationRequested();
-                error.Text = null;
-                _icon = darkVariant
-                    ? _icon with { Mode = DriveIconMode.Custom, DarkIconPath = path }
-                    : _icon with { Mode = DriveIconMode.Custom, IconPath = path, IconIndex = 0 };
-                Edited();
+                SelectIcon(new DriveIconOptions { Mode = DriveIconMode.Custom, IconPath = path });
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -89,35 +116,46 @@ internal sealed partial class DriveEditorAdvancedOptions
             }
             finally
             {
-                selecting = false;
+                choose.IsEnabled = browse.IsEnabled = true;
                 Update();
             }
-        }
-
-        pickLight.Click += async (_, _) => await PickAsync(darkVariant: false);
-        pickDark.Click += async (_, _) => await PickAsync(darkVariant: true);
-        reset.Click += (_, _) =>
-        {
-            _icon = new DriveIconOptions();
-            error.Text = null;
-            Update();
-            Edited();
         };
+
+        reset.Click += (_, _) => SelectIcon(new DriveIconOptions());
         Update();
-        return Section(title, IconPickerRow(light, lightName, pickLight), IconPickerRow(dark, darkName, pickDark), reset, error);
+        return Section(title, buttons, name, error);
     }
 
-    private static Grid IconPickerRow(string label, TextBlock name, Button browse)
+    private TabItem BuildIconTab(Window dialog, bool dark)
     {
-        name.VerticalAlignment = VerticalAlignment.Center;
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
-        Grid.SetColumn(name, 1);
-        Grid.SetColumn(browse, 2);
-        return new Grid
+        var marks = new WrapPanel();
+        foreach (StorageIconChoice choice in StorageIconCatalog.Choices)
         {
-            ColumnDefinitions = ColumnDefinitions.Parse("Auto,*,Auto"),
-            ColumnSpacing = 8,
-            Children = { new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }, name, browse },
+            DriveIconOptions icon = choice.Select(dark);
+            var mark = new StorageIconBadge(32);
+            mark.Update(choice.Key, icon);
+            var label = Ui.Text(choice.Name, null, wrap: false);
+            label.TextAlignment = TextAlignment.Center;
+            label.TextTrimming = TextTrimming.CharacterEllipsis;
+            Button button = Ui.Button($"DriveIconPicker_{choice.Key}", string.Empty);
+            button.Width = 105;
+            button.Margin = new Thickness(2);
+            button.Content = new StackPanel { Spacing = 4, Children = { mark, label } };
+            button.Click += (_, _) => dialog.Close(icon);
+            AutomationProperties.SetName(button, choice.Name);
+            ToolTip.SetTip(button, choice.Name);
+            marks.Children.Add(button);
+        }
+
+        return new TabItem
+        {
+            Header = dark ? _owner.T(UiStringKeys.DriveForm.IconDark, "Dark mode") : _owner.T(UiStringKeys.DriveForm.IconLight, "Light mode"),
+            Content = new ScrollViewer
+            {
+                MaxHeight = 310,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = marks,
+            },
         };
     }
 }

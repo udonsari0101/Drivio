@@ -32,7 +32,7 @@ internal sealed partial class DriveManager
         {
             try
             {
-                MountRequest request = DriveRuntimeMapper.ToMountRequest(definition, _engine.CreateRuntimeContext(descriptor, null, effective));
+                MountRequest request = DriveRuntimeMapper.ToMountRequest(definition, _engine.CreateRuntimeContext(descriptor, null, effective, definition.Advanced.Icon));
                 if (await _engine.Mounter.PreflightAsync(request, null, cancellationToken).ConfigureAwait(false) is { } problem)
                 {
                     mountProblem = EngineError.FromMount(problem, definition.Id);

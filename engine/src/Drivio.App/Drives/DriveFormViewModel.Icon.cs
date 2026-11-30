@@ -15,7 +15,19 @@ internal sealed partial class DriveFormViewModel
     public partial string? IconImportError { get; private set; }
 
     [RelayCommand]
-    private async Task PickDriveIconAsync(string? variant)
+    private void ChooseDriveIcon()
+    {
+        if (CanEditInputs && _services.Dialogs.PickStorageIcon(Descriptor, Advanced.Icon) is { } icon
+            && CanEditInputs && !_lifetime.IsCancellationRequested)
+        {
+            _iconSelection++;
+            IconImportError = null;
+            Advanced.SetIcon(icon);
+        }
+    }
+
+    [RelayCommand]
+    private async Task PickDriveIconAsync()
     {
         if (!CanEditInputs)
         {
@@ -49,7 +61,7 @@ internal sealed partial class DriveFormViewModel
                 : "Choose a valid .ico file on a local disk.";
             if (valid)
             {
-                Advanced.SetIcon(path, variant == "dark");
+                Advanced.SetIcon(new DriveIconOptions { Mode = DriveIconMode.Custom, IconPath = path });
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

@@ -337,7 +337,7 @@ internal sealed partial class DriveRuntime
 
         if (existing is null)
         {
-            MountRequest preview = DriveRuntimeMapper.ToMountRequest(definition, _engine.CreateRuntimeContext(descriptor, null, effective));
+            MountRequest preview = DriveRuntimeMapper.ToMountRequest(definition, _engine.CreateRuntimeContext(descriptor, null, effective, definition.Advanced.Icon));
             MountError? problem = await _engine.Mounter.PreflightAsync(preview, null, token).ConfigureAwait(false);
             if (problem is not null)
             {
@@ -550,7 +550,7 @@ internal sealed partial class DriveRuntime
         EffectiveDriveOptions effective, InteractionSubject subject, ConnectAttempt attempt, CancellationToken token)
     {
         SetStage(attempt, DriveConnectStage.StartingFileSystem);
-        DriveRuntimeContext runtimeContext = _engine.CreateRuntimeContext(descriptor, info, effective);
+        DriveRuntimeContext runtimeContext = _engine.CreateRuntimeContext(descriptor, info, effective, definition.Advanced.Icon);
         VolumeOptions volumeOptions = DriveRuntimeMapper.ToVolumeOptions(definition, runtimeContext);
         volumeOptions = volumeOptions with
         {
