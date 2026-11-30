@@ -256,6 +256,8 @@ internal sealed class MountedVolume : IMountedVolume
         MountPointInfo point = MountPoint;
         await _shell.AnnounceArrivalAsync(point.RootPath, point.Letter, point.UncPrefix is not null, cancellationToken).ConfigureAwait(false);
         _announced = true;
+        if (_registrations.IconLetter is not null)
+            _shell.RefreshMountProperties(point.RootPath);
     }
 
     /// <summary>Subscribes to the volume's changes for the life of the mount.</summary>

@@ -48,7 +48,7 @@ A **private** drive belongs to the current Windows session. A **public** drive i
 | **Ask for sign-in on every connection** | Ask for storage sign-in again when connecting. The option is available with compatible storage and network routes. |
 | **Read-only** | Turn this on under **Mount → Access** to browse and copy files out of the drive while preventing writes through the mount. Useful for archives or reference files. |
 | **File lock** | Enable **File lock** under **Mount → Access** to request a lock while a file is open when the provider supports locking. Useful when several people edit files in the same storage. |
-| **Drive icon** | Under **Drive options → Icon**, select local `.ico` files for the light and dark themes or restore the storage icon. Windows Explorer applies the selected icon the next time the drive mounts. |
+| **Drive icon** | In the Windows drive editor, use **Connection → Drive icon** to select local `.ico` files for light and dark themes or restore the setting's default. File Explorer applies the selected icon the next time the drive mounts. |
 
 ### Storage and sign-in
 
@@ -147,7 +147,7 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 Build on the target OS with the .NET 10 SDK, Go 1.27.4 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
-sh packaging/unix/build.sh 0.1.8 artifacts/release
+sh packaging/unix/build.sh 0.1.9 artifacts/release
 ```
 
 ## License

@@ -248,7 +248,16 @@ internal sealed class EngineContext
         }
 
         string key = StorageIconCatalog.GetKey(descriptor);
-        string path = Path.Combine(AppContext.BaseDirectory, "storage-icons", dark ? "dark" : "light", key + ".ico");
+        var version = typeof(EngineContext).Assembly.GetName().Version!.ToString(3);
+        string iconRoot = Path.Combine(AppContext.BaseDirectory, "storage-icons");
+        string theme = dark ? "dark" : "light";
+        string path = Path.Combine(iconRoot, theme, $"{key}.{version}.ico");
+        if (File.Exists(path))
+        {
+            return new DriveIcon(path);
+        }
+
+        path = Path.Combine(iconRoot, $"drivio-drive.{version}.ico");
         if (File.Exists(path))
         {
             return new DriveIcon(path);

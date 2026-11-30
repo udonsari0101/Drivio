@@ -24,9 +24,12 @@
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
     <ProjectReference Include="..\Drivio.Mount.WinFsp\Drivio.Mount.WinFsp.csproj" />
     <ProjectReference Include="..\Drivio.Ipc\Drivio.Ipc.csproj" />
-    <Content Include="../../../assets/icons/storage/light/*.ico" Link="storage-icons/light/%(Filename)%(Extension)"
+    <!-- Explorer caches icon pixels by resource path, including across app upgrades. -->
+    <Content Include="../../../assets/icons/storage/light/*.ico" Link="storage-icons/light/%(Filename).$(Version)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../../assets/icons/storage/dark/*.ico" Link="storage-icons/dark/%(Filename)%(Extension)"
+    <Content Include="../../../assets/icons/storage/dark/*.ico" Link="storage-icons/dark/%(Filename).$(Version)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../../assets/icons/drivio-drive.ico" Link="storage-icons/drivio-drive.$(Version).ico"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Compile Remove="Platform\Posix*.cs" />
   </ItemGroup>
