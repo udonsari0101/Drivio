@@ -6,7 +6,7 @@ Build on Windows with the .NET 10 SDK, Go 1.27.4 or later, and Visual Studio Des
 powershell -ExecutionPolicy Bypass -File engine\installer\build.ps1 -Architecture x64
 ```
 
-The script writes the MSI and setup EXE to `<ArtifactsPath>\installer\out` and prints their SHA-256 hashes. WiX is restored through NuGet. The setup EXE includes WinFsp and installs the matching .NET Desktop Runtime if needed. Prerequisite URLs and hashes are in [prerequisites.psd1](prerequisites.psd1).
+The script writes the MSI and setup EXE to `<ArtifactsPath>\installer\out` and prints their SHA-256 hashes. WiX is restored through NuGet. The setup EXE includes WinFsp 2.2 for PCs with a missing driver or WinFsp 2.0/2.1. It installs the matching .NET Desktop Runtime if needed. Prerequisite URLs and hashes are in [prerequisites.psd1](prerequisites.psd1).
 
 ## Build options
 

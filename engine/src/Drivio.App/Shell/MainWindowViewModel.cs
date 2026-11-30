@@ -69,8 +69,8 @@ public sealed record EngineIndicator(StatusTone Tone, string TextKey)
 /// </summary>
 internal sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
-    /// <summary>Where the file-system driver can be obtained (WinFsp's public release page), opened by the blocker's download button.</summary>
-    public const string DriverDownloadPage = "https://winfsp.dev/rel/";
+    /// <summary>The official installer of the WinFsp release included with Drivio setup.</summary>
+    public const string DriverDownloadPage = "https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi";
 
     private readonly IEngineSession _session;
     private readonly INavigationService _navigation;
@@ -582,7 +582,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         (BlockerTitle, BlockerText) = driver switch
         {
             DriverState.NotInstalled => (_localizer[UiStringKeys.Driver.MissingTitle], _localizer[UiStringKeys.Driver.MissingText]),
-            DriverState.VersionUnsupported => (_localizer[UiStringKeys.Driver.OutdatedTitle], _localizer[UiStringKeys.Driver.OutdatedText]),
+            DriverState.VersionUnsupported => (_localizer[UiStringKeys.Driver.OutdatedTitle],
+                _localizer.Format(UiStringKeys.Driver.OutdatedText, _session.Status.Facts?.DriverVersion?.ToString() ?? "–", "2.2")),
             DriverState.RebootRequired => (_localizer[UiStringKeys.Driver.RebootTitle], _localizer[UiStringKeys.Driver.RebootText]),
             DriverState.Unusable => (_localizer[UiStringKeys.Driver.UnusableTitle], _localizer[UiStringKeys.Driver.UnusableText]),
             _ => (_localizer[EngineStringKeys.Lifetime.StateBlocked], problem is null ? string.Empty : _localizer.GetText(problem)),

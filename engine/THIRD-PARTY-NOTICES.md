@@ -118,13 +118,13 @@ Service logos and trademarks belong to their respective owners. Drivio uses them
 |---|---|---|---|---|
 | .NET Runtime (`Microsoft.NETCore.App`) | 10.0.0 or later | Microsoft's terms for its Windows distribution (mostly MIT) | App, Host, Service | No. Where the .NET Desktop Runtime 10 is missing, the setup program downloads Microsoft's installer of it (which contains the .NET Runtime) from Microsoft's download location and runs it. |
 | .NET Desktop Runtime (`Microsoft.WindowsDesktop.App`) | 10.0.0 or later; the setup program fetches 10.0.15 | Microsoft's terms for its Windows distribution: mostly MIT, some files under the .NET Library License and the Windows SDK licence | App | No, as above: downloaded from Microsoft at install time. Only an offline setup program built with `installer/build.ps1 -EmbedDotNetRuntime` carries it. |
-| WinFsp (driver, native library `winfsp-x64.dll`) | 2.0 or later; the binding is built for 2.2.26323 | GPL-3.0-only WITH AdditionRef-WinFsp-FLOSS-exception | Host, Service, and App when it hosts the engine | Yes, in the setup program: the unmodified WinFsp 2.2.26323 installer, installed where no WinFsp 2.x is present (see [In the installers](#in-the-installers)). Not in the MSI. |
+| WinFsp (driver, native library `winfsp-x64.dll`) | 2.2 or later; the binding is built for 2.2.26323 | GPL-3.0-only WITH AdditionRef-WinFsp-FLOSS-exception | Host, Service, and App when it hosts the engine | Yes, in the setup program: the unmodified WinFsp 2.2.26323 installer, installed when WinFsp 2.2 or later is missing (see [In the installers](#in-the-installers)). Not in the MSI. |
 
 The executables are framework-dependent (no `SelfContained`, no `PublishSingleFile`): the .NET runtime is not
 distributed with them, only the application host each `.exe` is made from. The exception is the shell
 extension, which is compiled ahead of time and contains the native-AOT runtime itself, so that File Explorer
 never loads the .NET runtime. Drivio finds the WinFsp driver through its installation key. The MSI does not
-install WinFsp; the setup program installs WinFsp's own, unmodified installer where no WinFsp 2.x is installed.
+install WinFsp; the setup program installs WinFsp's own, unmodified installer when WinFsp 2.2 or later is missing.
 
 ### In the installers
 
@@ -315,10 +315,10 @@ executables reference Microsoft.Extensions.Hosting 10.0.15 and get 10.0.15.
 ### WinFsp
 
 - **winfsp.net 2.2.26323**: the .NET binding of the WinFsp driver (`winfsp-msil.dll`), distributed.
-- **WinFsp driver, native library and installer**: required. Drivio accepts WinFsp 2.0 or later; the binding
+- **WinFsp driver, native library and installer**: required. Drivio accepts WinFsp 2.2 or later; the binding
   is built for the WinFsp release 2.2.26323. The setup program distributes the unmodified installer of WinFsp
   2.2.26323 (`winfsp-2.2.26323.msi`, the official 2.2 release, https://github.com/winfsp/winfsp/releases/tag/v2.2),
-  which brings the driver and the native library, and installs it where no WinFsp 2.x is installed; the MSI does
+  which brings the driver and the native library, and installs it when WinFsp 2.2 or later is missing; the MSI does
   not contain it. Permission 2 of the WinFsp FLOSS exception allows distributing unmodified binary releases of the
   WinFsp installer; the setup program's licence page carries the notice and the link the exception asks for.
 - Licence: GPLv3 with the WinFsp FLOSS exception, written

@@ -22,8 +22,11 @@
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
           <Button x:Name="WorkspaceLock" Classes="link small" VerticalAlignment="Center"
                   IsVisible="False" AutomationProperties.AutomationId="Nav_Lock" />
-          <Button x:Name="WorkspaceHelp" Classes="link small" VerticalAlignment="Center"
-                  IsVisible="False" Content="?" AutomationProperties.AutomationId="Nav_Help" />
+          <Button x:Name="WorkspaceHelp" VerticalAlignment="Center"
+                  MinWidth="40" MinHeight="32" Padding="8,0"
+                  IsVisible="False" AutomationProperties.AutomationId="Nav_Help">
+            <local:Glyph Icon="HelpCircleOutline" Width="22" Height="22" />
+          </Button>
         </StackPanel>
       </Grid>
     </Border>

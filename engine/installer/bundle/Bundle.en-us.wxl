@@ -5,5 +5,5 @@
   <String Id="Manufacturer" Value="udonsari0101" />
   <String Id="RequiresWindows" Value="Drivio needs Windows 10 version 1607 (build 14393) or a later version of Windows." />
   <String Id="RequiresArchitecture" Value="This Drivio setup does not match the native processor architecture of this Windows installation." />
-  <String Id="WinFsp1Installed" Value="Drivio needs WinFsp 2.0 or later. Disconnect drives that use WinFsp, remove WinFsp 1.x in Windows Settings &gt; Apps, then run this setup again. Restart Windows first if prompted." />
+  <String Id="WinFsp1Installed" Value="Drivio needs WinFsp 2.2 or later. Disconnect drives that use WinFsp, remove WinFsp 1.x in Windows Settings &gt; Apps, then run this setup again. Restart Windows first if prompted." />
 </WixLocalization>

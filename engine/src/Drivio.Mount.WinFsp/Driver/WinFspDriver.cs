@@ -23,10 +23,9 @@ internal interface IDriverProbe
 internal sealed class WinFspDriver : IDriverProbe
 {
     /// <summary>The oldest driver version this product works with.</summary>
-    public static readonly Version MinimumVersion = new(2, 0);
+    public static readonly Version MinimumVersion = new(2, 2);
 
-    private const string RegistryKey = @"SOFTWARE\WOW6432Node\WinFsp";
-    private const string RegistryKeyNative = @"SOFTWARE\WinFsp";
+    private const string RegistryPath = @"SOFTWARE\WinFsp";
     private const int StatusObjectNameNotFound = unchecked((int)0xC0000034);
     private const int StatusNoSuchDevice = unchecked((int)0xC000000E);
     private const int StatusObjectPathNotFound = unchecked((int)0xC000003A);
@@ -60,7 +59,7 @@ internal sealed class WinFspDriver : IDriverProbe
         try
         {
             Version api = FileSystemHost.Version();
-            if (api.Major < MinimumVersion.Major)
+            if (api < MinimumVersion)
                 return Status(DriverState.VersionUnsupported, version, installDirectory, $"The driver's interface version {api} is too old.");
         }
         catch (Exception ex) when (ex is TypeInitializationException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or InvalidOperationException)
@@ -105,9 +104,10 @@ internal sealed class WinFspDriver : IDriverProbe
 
     private static string? ReadInstallDirectory()
     {
-        foreach (string keyName in new[] { RegistryKey, RegistryKeyNative })
+        foreach (RegistryView view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
         {
-            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(keyName);
+            using RegistryKey hive = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+            using RegistryKey? key = hive.OpenSubKey(RegistryPath);
             if (key?.GetValue("InstallDir") is string directory && !string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
                 return directory;
         }

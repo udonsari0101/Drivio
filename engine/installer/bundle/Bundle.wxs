@@ -3,8 +3,8 @@
   Drivio-Setup-<version>-<architecture>.exe. The first page shows the GPL-3.0 licence of Drivio, with a note on the two
   prerequisites, and the licences of the parts of the setup program itself. The chain:
 
-    1. WinFsp 2.2, the unmodified MSI of the official release, embedded. Reuse an installed WinFsp 2.x. If only
-       WinFsp 1.x is installed, setup explains that it must first be removed.
+    1. WinFsp 2.2, the unmodified MSI of the official release, embedded. Install it when missing or upgrade
+       WinFsp 2.0/2.1. If only WinFsp 1.x is installed, setup explains that it must first be removed.
     2. .NET Desktop Runtime 10 for this architecture, Microsoft's unmodified installer - only when no 10.x is installed. It is not
        redistributed: the setup engine downloads it from Microsoft's download location when it is needed and checks
        it against the pinned size and SHA-512 before running it (DotNetRuntimeMode Download). An offline build embeds
@@ -99,7 +99,7 @@
     <bal:Condition Message="!(loc.RequiresArchitecture)" Condition="WixBundleInstalled OR (NativeMachine = $(var.NativeMachine))" />
     <!-- ProductSearch sets a missing version to v0.0.0.0, which still counts as a set variable. -->
     <bal:Condition Message="!(loc.WinFsp1Installed)"
-                   Condition="WixBundleInstalled OR (WINFSP2_VERSION &gt;= v2.0.0.0) OR (WINFSP1_VERSION = v0.0.0.0)" />
+                   Condition="WixBundleInstalled OR (WINFSP2_VERSION &gt;= v2.2.0.0) OR (WINFSP1_VERSION = v0.0.0.0)" />
 
     <!-- ===== Chain ===== -->
 
@@ -108,7 +108,7 @@
       <MsiPackage Id="WinFsp"
                   SourceFile="$(var.WinFspMsi)"
                   Name="prerequisites\winfsp-$(var.WinFspVersion).msi"
-                  InstallCondition="WINFSP2_VERSION &lt; v2.0.0.0"
+                  InstallCondition="NOT WINFSP2_VERSION OR WINFSP2_VERSION &lt; v2.2.0.0"
                   Permanent="yes"
                   Visible="yes"
                   Vital="yes"

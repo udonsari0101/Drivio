@@ -162,12 +162,15 @@
                             AutomationProperties.Name="{loc:Text ui.nav.lock}" />
                     <Button x:Name="HelpButton"
                             Style="{StaticResource Drivio.TabStripButton}"
+                            MinWidth="40"
+                            Padding="8,0"
+                            Foreground="{DynamicResource Drivio.Brushes.Text}"
                             Command="{Binding HelpCommand}"
                             ToolTip="{loc:Text ui.common.help}"
                             Visibility="{Binding IsHelpAvailable, Converter={StaticResource Drivio.BoolToVisibility}}"
                             AutomationProperties.AutomationId="Nav_Help"
                             AutomationProperties.Name="{loc:Text ui.common.help}">
-                        <shell:Glyph Kind="Help" Width="10" Height="10" FlowDirection="LeftToRight" />
+                        <shell:Glyph Kind="HelpCircleOutline" Width="22" Height="22" FlowDirection="LeftToRight" />
                     </Button>
                 </StackPanel>
             </DockPanel>
