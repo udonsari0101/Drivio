@@ -144,7 +144,7 @@ else
     case "${DRIVIO_BUNDLE_MACFUSE:-0}" in
         0) driver_notice="When you first open Drivio, it can take you to the macFUSE download page." ;;
         1) sh "$root/packaging/unix/macos-stage-driver.sh" "$resources"
-           driver_notice="When you first open Drivio, it can open the included official macFUSE installer." ;;
+           driver_notice="Setup installs macFUSE in this session when required. If a compatible driver is already installed, Setup keeps it." ;;
         *) echo 'DRIVIO_BUNDLE_MACFUSE must be 0 or 1.' >&2; exit 2 ;;
     esac
     sh "$root/packaging/unix/signing/macos.sh" app "$bundle"
@@ -159,12 +159,24 @@ else
     if [ "$install_package" = yes ]; then
         mkdir "$work/pkg-resources"
         sed "s|@DRIVER@|$driver_notice|" "$root/packaging/unix/macos-welcome.html" > "$work/pkg-resources/Welcome.html"
-        sed -e "s/@CPU@/$(uname -m)/g" -e "s/@VERSION@/$version/g" \
-            "$root/packaging/unix/macos-distribution.xml" > "$work/Distribution.xml"
         pkgbuild --component "$bundle" --identifier app.drivio.desktop --version "$version" \
             --install-location /Applications "$work/Drivio.component.pkg"
-        productbuild --distribution "$work/Distribution.xml" --package-path "$work" \
-            --resources "$work/pkg-resources" "$output/$product.pkg"
+        if [ "${DRIVIO_BUNDLE_MACFUSE:-0}" = 1 ]; then
+            # Build one Installer session. --expand (not --expand-full) keeps the
+            # vendor's compressed payloads/scripts intact. The portable .app also
+            # retains the original signed product for offline setup and repair.
+            expanded="$work/combined"
+            pkgutil --expand "$resources/macFUSE/macFUSE.pkg" "$expanded"
+            pkgutil --expand "$work/Drivio.component.pkg" "$expanded/Drivio.component.pkg"
+            cp "$work/pkg-resources/Welcome.html" "$expanded/Resources/DrivioWelcome.html"
+            python3 "$root/packaging/unix/macos-combine-installer.py" "$expanded/Distribution" "$(uname -m)" "$version"
+            pkgutil --flatten "$expanded" "$output/$product.pkg"
+        else
+            sed -e "s/@CPU@/$(uname -m)/g" -e "s/@VERSION@/$version/g" \
+                "$root/packaging/unix/macos-distribution.xml" > "$work/Distribution.xml"
+            productbuild --distribution "$work/Distribution.xml" --package-path "$work" \
+                --resources "$work/pkg-resources" "$output/$product.pkg"
+        fi
         sh "$root/packaging/unix/signing/macos.sh" pkg "$output/$product.pkg"
     fi
 fi

@@ -9,7 +9,7 @@ on:
       bundle_macfuse:
         description: Include the vendor installer (noncommercial distribution or written permission)
         type: boolean
-        default: false
+        default: true
       notes:
         description: Release notes (Markdown)
         type: string
@@ -96,19 +96,20 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew uninstall --cask macfuse
-          sudo installer -pkg "$(find "$RUNNER_TEMP/packages" -name '*.pkg')" -target /
+          test ! -d /Library/Filesystems/macfuse.fs
+          pkg=$(find "$RUNNER_TEMP/packages" -name '*.pkg')
+          sudo installer -pkg "$pkg" -target /
           app=/Applications/Drivio.app/Contents
           plutil -lint "$app/Info.plist"
-          if "$app/Resources/macos-driver.sh" check; then
-            echo "Expected clean runner without a macFUSE runtime" >&2
-            exit 1
-          fi
           if [[ "$DRIVIO_BUNDLE_MACFUSE" == 1 ]]; then
-            vendor=$(find "$app/Resources" -type f -name '*.pkg')
-            test -f "$vendor"
-            pkgutil --check-signature "$vendor"
-            sudo installer -pkg "$vendor" -target /
+            "$app/Resources/macos-driver.sh" check
+            core=io.macfuse.installer.components.core
+            pkgutil --pkg-info "$core" > "$RUNNER_TEMP/first-receipt"
+            sudo installer -pkg "$pkg" -target /
+            pkgutil --pkg-info "$core" > "$RUNNER_TEMP/second-receipt"
+            cmp "$RUNNER_TEMP/first-receipt" "$RUNNER_TEMP/second-receipt"
           else
+            if "$app/Resources/macos-driver.sh" check; then exit 1; fi
             brew install --cask macfuse
           fi
           "$app/Resources/macos-driver.sh" check

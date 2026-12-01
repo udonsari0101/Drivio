@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$go = Get-Command go -CommandType Application -ErrorAction SilentlyContinue
+$go = Get-Command go -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $go) { throw 'Go is required to build the Drivio network helpers.' }
 
 $network = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../network'))

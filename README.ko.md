@@ -13,7 +13,7 @@
 - **Windows 설치판**. `Drivio-Setup-*.exe`를 실행하면 필요한 .NET Desktop Runtime과 WinFsp 2.2도 설치합니다. **Options**에서 설치 폴더, 바로가기, Windows 로그인 시 자동 실행을 선택할 수 있습니다.
 - **Windows 포터블**. 쓰기 가능한 폴더에 ZIP을 풀고 [WinFsp 2.2 이상](https://github.com/winfsp/winfsp/releases/tag/v2.2)을 설치한 뒤 `Drivio-Portable.cmd`를 실행합니다. 프로필은 같은 위치의 `data` 폴더에 저장됩니다.
 - **Linux 설치판**. Debian·Ubuntu에서는 다운로드 폴더에서 `sudo apt install ./drivio-0.1.14-linux-x64.deb`를 실행합니다. ARM 기기는 파일명의 `x64`를 `arm64`로 바꿉니다. APT가 FUSE 3도 함께 설치합니다.
-- **macOS 설치판**. Apple Silicon용(`arm64`) 또는 Intel용(`x64`) PKG를 설치하고 응용 프로그램에서 Drivio를 엽니다. 첫 실행 시 macFUSE가 필요하면 설치 프로그램이나 공식 다운로드 페이지를 열 수 있습니다. 확장 승인이 필요하면 **설정 → 일반 → macFUSE 설정… → 시스템 설정 열기**에서 macOS 안내를 따릅니다.
+- **macOS 설치판**. Apple Silicon용(`arm64`) 또는 Intel용(`x64`) PKG를 설치하고 응용 프로그램에서 Drivio를 엽니다. 공식 비상업 배포판은 필요한 macFUSE를 같은 설치 과정에서 함께 설치합니다. 확장 승인이 필요하면 **설정 → 일반 → macFUSE 설정… → 시스템 설정 열기**에서 macOS 안내를 따릅니다.
 - **Linux·macOS 포터블**. 쓰기 가능한 폴더에 압축을 풀고 `./drivio-portable`을 실행합니다. Linux에서 FUSE 3가 없으면 실행기가 패키지 설치를 제안합니다. 터미널에서 Linux는 `./setup-fuse`, macOS는 `./drivio-cli-portable setup-driver`로 설치를 다시 열 수 있습니다.
 
 **드라이브 추가**에서 저장소 종류를 고르고 접속 정보를 입력합니다. Windows에서는 검색과 함께 개인·비즈니스·엔터프라이즈·NAS 필터를 사용할 수 있습니다.
@@ -152,7 +152,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\engine\installer\build.ps1
 sh packaging/unix/build.sh 0.1.14 artifacts/release
 ```
 
-GitHub Actions의 **Build release packages**에서 각 운영체제용 설치 파일을 빌드하고 검사합니다. macOS 빌드에 `DRIVIO_BUNDLE_MACFUSE=1`을 지정하면 첫 실행에 사용할 공식 서명 설치 파일을 포함합니다. 비상업 배포이거나 공급자의 서면 허가가 있을 때 사용할 수 있습니다. [macFUSE 라이선스](https://github.com/macfuse/macfuse/blob/master/LICENSE.txt)
+GitHub Actions의 **Build release packages**에서 각 운영체제용 설치 파일을 빌드하고 검사합니다. macOS 빌드에 `DRIVIO_BUNDLE_MACFUSE=1`을 지정하면 PKG에서 Drivio와 macFUSE를 함께 설치하며 포터블에도 공식 서명 설치 파일을 포함합니다. 비상업 배포이거나 공급자의 서면 허가가 있을 때 사용할 수 있습니다. [macFUSE 라이선스](https://github.com/macfuse/macfuse/blob/master/LICENSE.txt)
+
+macOS 서명·공증을 사용하려면 GitHub 저장소 Secrets에 개인 키를 포함한 Developer ID 인증서 두 개(`MACOS_APPLICATION_P12`, `MACOS_INSTALLER_P12`, Base64), 공통 비밀번호(`MACOS_P12_PASSWORD`), App Store Connect 팀 키의 `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`, `APPLE_API_KEY_P8`(PEM 원문)을 등록합니다. 저장소 변수 `DRIVIO_REQUIRE_MACOS_SIGNING=1`을 설정하면 인증서가 빠진 릴리스는 중단됩니다.
 
 ## 라이선스
 
