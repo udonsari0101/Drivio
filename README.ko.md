@@ -13,7 +13,7 @@
 - **Windows 설치판**. `Drivio-Setup-*.exe`를 실행하면 필요한 .NET Desktop Runtime과 WinFsp 2.2도 설치합니다. **Options**에서 설치 폴더, 바로가기, Windows 로그인 시 자동 실행을 선택할 수 있습니다.
 - **Windows 포터블**. 쓰기 가능한 폴더에 ZIP을 풀고 [WinFsp 2.2 이상](https://github.com/winfsp/winfsp/releases/tag/v2.2)을 설치한 뒤 `Drivio-Portable.cmd`를 실행합니다. 프로필은 같은 위치의 `data` 폴더에 저장됩니다.
 - **Linux 설치판**. Debian·Ubuntu에서는 다운로드 폴더에서 `sudo apt install ./drivio-0.1.14-linux-x64.deb`를 실행합니다. ARM 기기는 파일명의 `x64`를 `arm64`로 바꿉니다. APT가 FUSE 3도 함께 설치합니다.
-- **macOS 설치판**. Apple Silicon용(`arm64`) 또는 Intel용(`x64`) PKG를 설치하고 응용 프로그램에서 Drivio를 엽니다. 첫 실행 시 macFUSE가 필요하면 설치 프로그램이나 공식 다운로드 페이지를 열 수 있습니다. macOS가 확장 승인이나 재시작을 요청하면 화면 안내를 따릅니다.
+- **macOS 설치판**. Apple Silicon용(`arm64`) 또는 Intel용(`x64`) PKG를 설치하고 응용 프로그램에서 Drivio를 엽니다. 첫 실행 시 macFUSE가 필요하면 설치 프로그램이나 공식 다운로드 페이지를 열 수 있습니다. 확장 승인이 필요하면 **설정 → 일반 → macFUSE 설정… → 시스템 설정 열기**에서 macOS 안내를 따릅니다.
 - **Linux·macOS 포터블**. 쓰기 가능한 폴더에 압축을 풀고 `./drivio-portable`을 실행합니다. Linux에서 FUSE 3가 없으면 실행기가 패키지 설치를 제안합니다. 터미널에서 Linux는 `./setup-fuse`, macOS는 `./drivio-cli-portable setup-driver`로 설치를 다시 열 수 있습니다.
 
 **드라이브 추가**에서 저장소 종류를 고르고 접속 정보를 입력합니다. Windows에서는 검색과 함께 개인·비즈니스·엔터프라이즈·NAS 필터를 사용할 수 있습니다.

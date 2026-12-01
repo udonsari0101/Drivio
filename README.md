@@ -13,7 +13,7 @@
 - **Windows installer**. Run `Drivio-Setup-*.exe` to install Drivio and any required .NET Desktop Runtime or WinFsp 2.2 components. Under **Options**, choose the installation folder, shortcuts, and whether to start at Windows sign-in.
 - **Windows portable**. Extract the ZIP to a writable folder, install [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2), and run `Drivio-Portable.cmd`. The profile is stored in the adjacent `data` folder.
 - **Linux installer**. On Debian or Ubuntu, open a terminal in the download folder and run `sudo apt install ./drivio-0.1.14-linux-x64.deb` (use `arm64` on ARM). APT installs the FUSE 3 runtime with Drivio.
-- **macOS installer**. Open the PKG for Apple Silicon (`arm64`) or Intel (`x64`), then open Drivio from Applications. On first launch Drivio checks for macFUSE and offers its installer or official download page if needed. Follow any extension approval or restart prompts from macOS.
+- **macOS installer**. Open the PKG for Apple Silicon (`arm64`) or Intel (`x64`), then open Drivio from Applications. On first launch Drivio checks for macFUSE and offers its installer or official download page if needed. For extension approval, choose **Settings → General → Set up macFUSE… → Open System Settings** and follow the macOS prompts.
 - **Linux and macOS portable**. Extract the archive to a writable folder and run `./drivio-portable`. On Linux the launcher offers to install missing FUSE 3 packages. You can also use `./setup-fuse` (Linux) or `./drivio-cli-portable setup-driver` (macOS).
 
 Choose **Add drive**, select a storage provider, and enter its connection details. On Windows, the provider list can be searched or filtered by Personal, Business, Enterprise, or NAS.

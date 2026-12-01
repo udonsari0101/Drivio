@@ -17,22 +17,24 @@ internal static class Program
 
         if (OperatingSystem.IsMacOS() && !options.Demo)
         {
-            string setup = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../Resources/macos-driver.sh"));
-            if (File.Exists(setup))
-            {
-                // Continue to the workspace when setup is deferred so profiles and diagnostics remain accessible.
-                using var prerequisite = Process.Start(new ProcessStartInfo("/bin/sh")
-                {
-                    UseShellExecute = false,
-                    ArgumentList = { setup, "auto" },
-                });
-                prerequisite?.WaitForExit();
-            }
+            // Continue to the workspace when setup is deferred so profiles and diagnostics remain accessible.
+            using var prerequisite = StartMacDriverSetup(interactive: false);
+            prerequisite?.WaitForExit();
         }
 
         return AppBuilder.Configure(() => new App(options))
             .UsePlatformDetect()
             .StartWithClassicDesktopLifetime([]);
+    }
+
+    internal static Process? StartMacDriverSetup(bool interactive)
+    {
+        string setup = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../Resources/macos-driver.sh"));
+        return File.Exists(setup) ? Process.Start(new ProcessStartInfo("/bin/sh")
+        {
+            UseShellExecute = false,
+            ArgumentList = { setup, interactive ? "setup" : "auto" },
+        }) : null;
     }
 }
 

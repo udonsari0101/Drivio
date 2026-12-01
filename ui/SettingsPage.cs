@@ -27,6 +27,8 @@ internal sealed partial class MainWindow
     private const double SettingsInputWidth = 360;
 
     private TextBlock? _settingsMessage;
+    private bool _macDriverSetupRunning;
+    private Button? _macDriverSetupButton;
 
     private int _settingsSelectedIndex;
     private UpdateCheckResult? _settingsUpdateResult;
@@ -75,6 +77,14 @@ internal sealed partial class MainWindow
         AutomationProperties.SetAutomationId(start, "Settings_General_StartWithWindows");
         string generalTitle = T("settings.section.general", U("General", "일반"));
         var general = Section("Settings_Section_General", generalTitle, open, start);
+        if (OperatingSystem.IsMacOS())
+        {
+            var setup = Ui.Button("Settings_MacFuseSetup", U("Set up macFUSE…", "macFUSE 설정…"));
+            setup.IsEnabled = !_options.Demo && !_macDriverSetupRunning;
+            setup.Click += async (_, _) => await OpenMacDriverSetupAsync();
+            _macDriverSetupButton = setup;
+            general.Children.Add(setup);
+        }
 
         // Appearance
         Choice<AppTheme>[] themes =
@@ -157,7 +167,7 @@ internal sealed partial class MainWindow
         form.Children.Add(appearance);
         form.Children.Add(caching);
         form.Children.Add(updates);
-        general.IsEnabled = appearance.IsEnabled = caching.IsEnabled = editable;
+        open.IsEnabled = start.IsEnabled = appearance.IsEnabled = caching.IsEnabled = editable;
         updates.IsEnabled = live;
 
         var scroll = new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = new FormColumn(688) { Child = form } };
@@ -341,6 +351,32 @@ internal sealed partial class MainWindow
         {
             _settingsUpdateChecking = false;
             RefreshSettingsUpdateStatus();
+        }
+    }
+
+    private async Task OpenMacDriverSetupAsync()
+    {
+        if (_macDriverSetupRunning || _closing || _macDriverSetupButton is null) return;
+        _macDriverSetupRunning = true;
+        _macDriverSetupButton.IsEnabled = false;
+        try
+        {
+            using var process = Program.StartMacDriverSetup(interactive: true);
+            if (process is not null)
+            {
+                await process.WaitForExitAsync();
+                if (process.ExitCode is 0 or 3) return; // Setup can be deferred in the native dialog.
+            }
+            SetMessage(U("Could not open macFUSE setup.", "macFUSE 설정을 열지 못했습니다."), error: true);
+        }
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            SetMessage(U("Could not open macFUSE setup.", "macFUSE 설정을 열지 못했습니다."), error: true);
+        }
+        finally
+        {
+            _macDriverSetupRunning = false;
+            _macDriverSetupButton.IsEnabled = true;
         }
     }
 
