@@ -1,0 +1,80 @@
+name: Check released macOS mounts
+on:
+  push:
+    branches: [build/macos-live-mount-0113]
+permissions:
+  contents: read
+jobs:
+  mount:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - name: Install public Drivio and macFUSE
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          brew install --cask macfuse
+          case "$(uname -m)" in arm64) arch=arm64;; x86_64) arch=x64;; *) exit 1;; esac
+          name="drivio-0.1.13-osx-$arch.pkg"
+          gh release download v0.1.13 --repo "$GITHUB_REPOSITORY" --pattern "$name"
+          gh release download v0.1.13 --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS-unix.txt
+          grep -F "  $name" SHA256SUMS-unix.txt | shasum -a 256 -c -
+          sudo installer -pkg "$name" -target /
+          /Applications/Drivio.app/Contents/Resources/cli/Drivio.Portable.Host doctor
+      - name: Start isolated loopback WebDAV and test the actual mount
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          python3 -m venv dav-venv
+          dav-venv/bin/pip --quiet install 'WsgiDAV>=4,<5' 'cheroot>=10,<13'
+          mkdir webroot "$HOME/drivio-test-mount"
+          printf 'hello from the DAV root\n' > webroot/seed.txt
+          dav-venv/bin/wsgidav --host=127.0.0.1 --port=18762 --root="$PWD/webroot" --auth=anonymous >dav.log 2>&1 &
+          dav=$!
+          trap 'kill "$dav" 2>/dev/null || true' EXIT
+          for _ in {1..15}; do if curl -fsS http://127.0.0.1:18762/seed.txt > /dev/null; then break; fi; sleep 1; done
+          curl --fail -sS -X PROPFIND http://127.0.0.1:18762/ >/dev/null
+          cli=/Applications/Drivio.app/Contents/Resources/cli/Drivio.Portable.Host
+          mountdir="$HOME/drivio-test-mount"
+          id=$("$cli" --data-root "$PWD/profile" add-webdav http://127.0.0.1:18762/ "$mountdir" DavTest | jq -er .Id)
+          "$cli" --data-root "$PWD/profile" connect "$id" >mount.log 2>&1 &
+          hostpid=$!
+          trap 'kill "$hostpid" "$dav" 2>/dev/null || true' EXIT
+          for _ in {1..70}; do
+            if grep -q ConnectMilliseconds mount.log; then break; fi
+            if ! kill -0 "$hostpid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          cat mount.log
+          if ! grep -q ConnectMilliseconds mount.log; then
+            echo "::error::Mount did not become ready"
+            exit 1
+          fi
+          cmp webroot/seed.txt "$mountdir/seed.txt"
+          printf 'round trip\n' > "$mountdir/created.txt"
+          cmp "$mountdir/created.txt" webroot/created.txt
+          mv "$mountdir/created.txt" "$mountdir/renamed.txt"
+          cmp webroot/renamed.txt "$mountdir/renamed.txt"
+          rm "$mountdir/renamed.txt"
+          test ! -e webroot/renamed.txt
+          kill -TERM "$hostpid"
+          wait "$hostpid"
+          if mount | grep -F " on $mountdir ("; then exit 1; fi
+          echo "Loopback mount read, write, rename, delete, and unmount passed"
+      - name: Diagnose system mount layer
+        if: failure()
+        run: |
+          set -u
+          sw_vers
+          csrutil status
+          pkgutil --pkgs | grep -i fuse
+          systemextensionsctl list
+          kmutil showloaded --list-only 2>&1 | grep -i fuse || true
+          mount | grep -i fuse || true
+          /usr/bin/log show --last 5m --style compact --predicate '(process == "kernelmanagerd" OR process == "kernel" OR process == "mount_macfuse" OR process == "syspolicyd" OR process == "amfid" OR process == "kmutil") AND (eventMessage CONTAINS[c] "macfuse" OR eventMessage CONTAINS[c] "blocked" OR eventMessage CONTAINS[c] "approv")' | tail -80
