@@ -1,0 +1,60 @@
+﻿name: Build Unix packages
+on:
+  push:
+    branches: [build/unix-v0.1.13]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: network/Drivio.Tailscale/go.mod
+          cache: false
+      - name: Install Linux prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fuse3 libfuse3-dev pkg-config xvfb
+      - name: Install macFUSE
+        if: runner.os == 'macOS'
+        run: brew install --cask macfuse
+      - name: Build installer and portable package
+        run: sh packaging/unix/build.sh 0.1.13 "$RUNNER_TEMP/packages"
+      - name: Install and check Linux package
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y "$RUNNER_TEMP"/packages/*.deb
+          drivio-cli --data-root "$RUNNER_TEMP/qa" list | jq -e 'type == "array" and length == 0'
+          xvfb-run -a drivio --demo --smoke
+          tar -tzf "$RUNNER_TEMP"/packages/*.tar.gz > "$RUNNER_TEMP/portable-list"
+          grep '/drivio-portable$' "$RUNNER_TEMP/portable-list"
+      - name: Install and check macOS package
+        if: runner.os == 'macOS'
+        run: |
+          sudo installer -pkg "$(find "$RUNNER_TEMP/packages" -name '*.pkg')" -target /
+          app=/Applications/Drivio.app/Contents
+          plutil -lint "$app/Info.plist"
+          "$app/Resources/cli/Drivio.Portable.Host" --data-root "$RUNNER_TEMP/qa" list | jq -e 'type == "array" and length == 0'
+          "$app/Resources/cli/Drivio.Portable.Host" --data-root "$RUNNER_TEMP/qa" doctor
+          "$app/MacOS/Drivio.Desktop" --demo --smoke
+          unzip -tq "$RUNNER_TEMP"/packages/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.runner }}
+          path: ${{ runner.temp }}/packages/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
