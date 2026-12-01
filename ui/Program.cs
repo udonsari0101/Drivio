@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Drivio.Core.Settings;
 
@@ -12,6 +13,21 @@ internal static class Program
         {
             Console.Error.WriteLine("Usage: Drivio.Desktop [--demo [--smoke [--capture <absolute folder>]] [--theme light|dark] [--lang <culture>]] [--host <absolute path>] [--instance <name>] [--data-root <absolute path>]");
             return 2;
+        }
+
+        if (OperatingSystem.IsMacOS() && !options.Demo)
+        {
+            string setup = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../Resources/macos-driver.sh"));
+            if (File.Exists(setup))
+            {
+                // Continue to the workspace when setup is deferred so profiles and diagnostics remain accessible.
+                using var prerequisite = Process.Start(new ProcessStartInfo("/bin/sh")
+                {
+                    UseShellExecute = false,
+                    ArgumentList = { setup, "auto" },
+                });
+                prerequisite?.WaitForExit();
+            }
         }
 
         return AppBuilder.Configure(() => new App(options))

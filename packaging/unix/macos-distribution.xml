@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Drivio</title>
+    <options customize="never" hostArchitectures="@CPU@"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <welcome file="Welcome.html" mime-type="text/html"/>
+    <choices-outline><line choice="drivio"/></choices-outline>
+    <choice id="drivio" visible="false"><pkg-ref id="app.drivio.desktop"/></choice>
+    <pkg-ref id="app.drivio.desktop" version="@VERSION@">Drivio.component.pkg</pkg-ref>
+</installer-gui-script>

@@ -95,8 +95,10 @@ if [ "$os" = linux ]; then
     copy_network_licenses "$bundle"
     cp "$root/assets/icons/drivio.png" "$bundle/"
     cp "$root/assets/icons/drivio-drive.png" "$bundle/"
-    make_launcher app/Drivio.Desktop "$bundle/drivio-portable"
-    make_launcher cli/Drivio.Portable.Host "$bundle/drivio-cli-portable"
+    install -m 755 "$root/packaging/unix/linux-setup-fuse.sh" "$bundle/setup-fuse"
+    for launcher in drivio-portable drivio-cli-portable; do
+        install -m 755 "$root/packaging/unix/linux-portable.sh" "$bundle/$launcher"
+    done
     tar -czf "$output/$product-portable.tar.gz" -C "$work" "$product"
 
     if [ "$install_package" = yes ]; then
@@ -138,15 +140,31 @@ else
     cp "$root/engine/THIRD-PARTY-NOTICES.md" "$resources/"
     copy_network_licenses "$resources"
     sed "s/@VERSION@/$version/g" "$root/packaging/unix/Info.plist" > "$bundle/Contents/Info.plist"
+    install -m 755 "$root/packaging/unix/macos-driver.sh" "$resources/macos-driver.sh"
+    case "${DRIVIO_BUNDLE_MACFUSE:-0}" in
+        0) driver_notice="When you first open Drivio, it can take you to the macFUSE download page." ;;
+        1) sh "$root/packaging/unix/macos-stage-driver.sh" "$resources"
+           driver_notice="When you first open Drivio, it can open the included official macFUSE installer." ;;
+        *) echo 'DRIVIO_BUNDLE_MACFUSE must be 0 or 1.' >&2; exit 2 ;;
+    esac
+    sh "$root/packaging/unix/signing/macos.sh" app "$bundle"
 
     portable="$work/$product-portable"
     mkdir "$portable"
-    cp -R "$bundle" "$portable/Drivio.app"
+    ditto "$bundle" "$portable/Drivio.app"
     make_launcher Drivio.app/Contents/MacOS/Drivio.Desktop "$portable/drivio-portable"
-    make_launcher Drivio.app/Contents/Resources/cli/Drivio.Portable.Host "$portable/drivio-cli-portable"
+    install -m 755 "$root/packaging/unix/macos-cli-portable.sh" "$portable/drivio-cli-portable"
     ditto -c -k --sequesterRsrc --keepParent "$portable" "$output/$product-portable.zip"
+    sh "$root/packaging/unix/signing/macos.sh" zip "$output/$product-portable.zip"
     if [ "$install_package" = yes ]; then
+        mkdir "$work/pkg-resources"
+        sed "s|@DRIVER@|$driver_notice|" "$root/packaging/unix/macos-welcome.html" > "$work/pkg-resources/Welcome.html"
+        sed -e "s/@CPU@/$(uname -m)/g" -e "s/@VERSION@/$version/g" \
+            "$root/packaging/unix/macos-distribution.xml" > "$work/Distribution.xml"
         pkgbuild --component "$bundle" --identifier app.drivio.desktop --version "$version" \
-            --install-location /Applications "$output/$product.pkg"
+            --install-location /Applications "$work/Drivio.component.pkg"
+        productbuild --distribution "$work/Distribution.xml" --package-path "$work" \
+            --resources "$work/pkg-resources" "$output/$product.pkg"
+        sh "$root/packaging/unix/signing/macos.sh" pkg "$output/$product.pkg"
     fi
 fi

@@ -1,0 +1,197 @@
+name: Build release packages
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to GitHub Releases after all package checks pass
+        type: boolean
+        default: false
+      bundle_macfuse:
+        description: Include the vendor installer (noncommercial distribution or written permission)
+        type: boolean
+        default: false
+      notes:
+        description: Release notes (Markdown)
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: packaging-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      number: ${{ steps.read.outputs.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: read
+        run: |
+          number=$(python3 -c "import xml.etree.ElementTree as e; print(e.parse('Version.props').findtext('PropertyGroup/Version'))")
+          [[ "$number" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+  unix:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.version.outputs.number }}
+      DRIVIO_BUNDLE_MACFUSE: ${{ inputs.bundle_macfuse && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: network/Drivio.Tailscale/go.mod
+          cache: false
+      - name: Build Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fuse3 libfuse3-dev pkg-config xvfb
+          sh packaging/unix/build.sh "$VERSION" "$RUNNER_TEMP/packages"
+      - name: Install macFUSE SDK
+        if: runner.os == 'macOS'
+        run: brew install --cask macfuse
+      - name: Build macOS packages
+        if: runner.os == 'macOS'
+        env:
+          MACOS_APPLICATION_P12: ${{ secrets.MACOS_APPLICATION_P12 }}
+          MACOS_INSTALLER_P12: ${{ secrets.MACOS_INSTALLER_P12 }}
+          MACOS_P12_PASSWORD: ${{ secrets.MACOS_P12_PASSWORD }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          DRIVIO_REQUIRE_MACOS_SIGNING: ${{ vars.DRIVIO_REQUIRE_MACOS_SIGNING || '0' }}
+        run: bash packaging/unix/signing/with-keychain.sh sh packaging/unix/build.sh "$VERSION" "$RUNNER_TEMP/packages"
+      - name: Install and exercise Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y "$RUNNER_TEMP"/packages/*.deb
+          drivio-cli --data-root "$RUNNER_TEMP/profile" list | jq -e '. == []'
+          xvfb-run -a drivio --demo --smoke
+          mkdir "$RUNNER_TEMP/extract"
+          tar -xzf "$RUNNER_TEMP"/packages/*.tar.gz -C "$RUNNER_TEMP/extract"
+          portable=$(find "$RUNNER_TEMP/extract" -name drivio-portable)
+          test -x "$(dirname "$portable")/setup-fuse"
+          "$(dirname "$portable")/drivio-cli-portable" --help
+          if [ -c /dev/fuse ] && [ -w /dev/fuse ]; then
+            "$(dirname "$portable")/setup-fuse"
+            python3 packaging/unix/tests/verify_webdav.py /opt/drivio/cli/Drivio.Portable.Host
+          fi
+      - name: Check macOS install and first-run prerequisites
+        if: runner.os == 'macOS'
+        run: |
+          brew uninstall --cask macfuse
+          sudo installer -pkg "$(find "$RUNNER_TEMP/packages" -name '*.pkg')" -target /
+          app=/Applications/Drivio.app/Contents
+          plutil -lint "$app/Info.plist"
+          if "$app/Resources/macos-driver.sh" check; then
+            echo "Expected clean runner without a macFUSE runtime" >&2
+            exit 1
+          fi
+          if [[ "$DRIVIO_BUNDLE_MACFUSE" == 1 ]]; then
+            vendor=$(find "$app/Resources" -type f -name '*.pkg')
+            test -f "$vendor"
+            pkgutil --check-signature "$vendor"
+            sudo installer -pkg "$vendor" -target /
+          else
+            brew install --cask macfuse
+          fi
+          "$app/Resources/macos-driver.sh" check
+          "$app/Resources/cli/Drivio.Portable.Host" --data-root "$RUNNER_TEMP/profile" doctor
+          "$app/Resources/cli/Drivio.Portable.Host" --data-root "$RUNNER_TEMP/profile" list | jq -e '. == []'
+          "$app/MacOS/Drivio.Desktop" --demo --smoke
+          unzip -tq "$RUNNER_TEMP"/packages/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.runner }}
+          path: ${{ runner.temp }}/packages/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+  windows:
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: network/Drivio.Tailscale/go.mod
+          cache: false
+      - name: Build Windows packages
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = New-Item -ItemType Directory "$env:RUNNER_TEMP/packages"
+          ./packaging/windows/New-Portable.ps1 -Architecture x64 -OutputPath $out.FullName
+          $build = "$env:RUNNER_TEMP/drivio-build"
+          ./engine/installer/build.ps1 -Architecture x64 -ArtifactsPath $build
+          Copy-Item "$build/installer/out/*.exe","$build/installer/out/*.msi" $out.FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-windows
+          path: ${{ runner.temp }}/packages/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+  release:
+    if: inputs.publish
+    needs: [version, windows, unix]
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.number }}
+      NOTES: ${{ inputs.notes }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          pattern: packages-*
+          merge-multiple: true
+      - name: Verify files and publish
+        working-directory: packages
+        run: |
+          files=("Drivio-$VERSION-x64.msi" "Drivio-Setup-$VERSION-x64.exe" "Drivio-Portable-$VERSION-win-x64.zip")
+          for arch in arm64 x64; do
+            files+=("drivio-$VERSION-linux-$arch.deb" "drivio-$VERSION-linux-$arch-portable.tar.gz")
+            files+=("drivio-$VERSION-osx-$arch.pkg" "drivio-$VERSION-osx-$arch-portable.zip")
+          done
+          for file in "${files[@]}"; do test -s "$file"; done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "The release $tag already exists." >&2
+            exit 1
+          fi
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Drivio $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}" SHA256SUMS.txt
+          release_id=$(gh release view "$tag" --json apiUrl --jq .apiUrl)
+          gh api "$release_id" --jq '.assets[] | [.name,.digest] | @tsv' > "$RUNNER_TEMP/digests"
+          for file in "${files[@]}" SHA256SUMS.txt; do
+            digest=$(sha256sum "$file" | cut -d' ' -f1)
+            grep -Fx "$(printf '%s\tsha256:%s' "$file" "$digest")" "$RUNNER_TEMP/digests"
+          done
+          gh release edit "$tag" --draft=false --latest
