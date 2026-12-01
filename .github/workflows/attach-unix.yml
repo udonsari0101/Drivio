@@ -1,0 +1,54 @@
+﻿name: Attach verified v0.1.13 packages
+on:
+  push:
+    branches: [build/publish-unix-v0.1.13]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: "46622467335"
+    steps:
+      - name: Verify build identity and result
+        run: |
+          set -eu
+          for n in {1..90}; do
+            state=$(gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN")
+            jq -e '.head_branch == "build/unix-v0.1.13" and .event == "push" and (.head_sha | startswith("648f0a2"))' <<<"$state" >/dev/null
+            if jq -e '.status == "completed"' <<<"$state" >/dev/null; then
+              jq -e '.conclusion == "success"' <<<"$state"
+              exit
+            fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.BUILD_RUN }}
+          path: packages
+          pattern: packages-*
+          merge-multiple: true
+      - name: Attach installers and portable archives
+        working-directory: packages
+        run: |
+          set -euo pipefail
+          files=()
+          for arch in arm64 x64; do
+            files+=("drivio-0.1.13-linux-$arch.deb" "drivio-0.1.13-linux-$arch-portable.tar.gz")
+            files+=("drivio-0.1.13-osx-$arch.pkg" "drivio-0.1.13-osx-$arch-portable.zip")
+          done
+          test "$(find . -type f | wc -l)" -eq "${#files[@]}"
+          for f in "${files[@]}"; do test -s "$f"; done
+          sha256sum "${files[@]}" > SHA256SUMS-unix.txt
+          gh release upload v0.1.13 "${files[@]}" SHA256SUMS-unix.txt
+          gh api "repos/$GH_REPO/releases/tags/v0.1.13" --jq '.assets[]|[.name,.digest]|@tsv' > "$RUNNER_TEMP/digests"
+          for f in "${files[@]}" SHA256SUMS-unix.txt; do
+            expected=$(sha256sum "$f" | cut -d' ' -f1)
+            grep -Fx "$(printf '%s\tsha256:%s' "$f" "$expected")" "$RUNNER_TEMP/digests"
+          done
