@@ -1,0 +1,49 @@
+name: Probe combined macFUSE Installer on Apple Silicon
+on:
+  push:
+    branches: [build/macfuse-install-probe-0114]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble the exact 0.1.14 driver distribution with a marker component
+        run: |
+          set -euxo pipefail
+          work="$RUNNER_TEMP/probe"
+          mkdir -p "$work/resources" "$work/marker"
+          cp packaging/unix/macos-driver.sh "$work/resources/"
+          sh packaging/unix/macos-stage-driver.sh "$work/resources"
+          printf 'package probe\n' > "$work/marker/probe.txt"
+          pkgbuild --root "$work/marker" --identifier app.drivio.desktop --version 0.1.14 --install-location /private/tmp/DrivioProbe "$work/Drivio.component.pkg"
+          pkgutil --expand "$work/resources/macFUSE/macFUSE.pkg" "$work/combined"
+          pkgutil --expand "$work/Drivio.component.pkg" "$work/combined/Drivio.component.pkg"
+          sed 's|@DRIVER@|Install macFUSE as part of setup.|' packaging/unix/macos-welcome.html > "$work/combined/Resources/DrivioWelcome.html"
+          python3 packaging/unix/macos-combine-installer.py "$work/combined/Distribution" "$(uname -m)" 0.1.14
+          pkgutil --flatten "$work/combined" "$work/combined.pkg"
+      - name: Install from clean state and verify repeat installation
+        run: |
+          set -euxo pipefail
+          work="$RUNNER_TEMP/probe"
+          core=io.macfuse.installer.components.core
+          test ! -e /Library/Filesystems/macfuse.fs/Contents/Info.plist
+          if pkgutil --pkg-info "$core"; then exit 1; fi
+          installer -showChoicesXML -pkg "$work/combined.pkg" -target /
+          sudo installer -verboseR -dumplog -pkg "$work/combined.pkg" -target /
+          test -s /private/tmp/DrivioProbe/probe.txt
+          test -s /usr/local/lib/libfuse.2.dylib
+          test -s /Library/Filesystems/macfuse.fs/Contents/Info.plist
+          pkgutil --pkg-info "$core" > "$work/first"
+          cat "$work/first"
+          sleep 2
+          installer -showChoicesXML -pkg "$work/combined.pkg" -target /
+          sudo installer -verboseR -dumplog -pkg "$work/combined.pkg" -target /
+          pkgutil --pkg-info "$core" > "$work/second"
+          cmp "$work/first" "$work/second"
+      - if: failure()
+        run: sudo tail -150 /var/log/install.log
