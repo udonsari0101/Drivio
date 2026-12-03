@@ -27,51 +27,26 @@ public static class ShellRegistration
     public const string HandlerName = ExplorerIntegrationIdentity.HandlerName;
 
     /// <summary>The description of the classes.</summary>
-    public const string Description = "Drivio shell extension";
+    public const string Description = ExplorerIntegrationIdentity.Description;
 
     /// <summary>The key of the classes, relative to the user's root.</summary>
-    public const string ClassesKey = @"Software\Classes";
+    public const string ClassesKey = ExplorerIntegrationIdentity.ClassesKey;
 
     /// <summary>The key of the user's approved extensions, relative to the user's root.</summary>
-    public const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved";
+    public const string ApprovedKey = ExplorerIntegrationIdentity.ApprovedKey;
 
     /// <summary>The classes the context-menu handler is registered for.</summary>
-    public static IReadOnlyList<string> ContextMenuClasses { get; } = ["*", "Directory", @"Directory\Background", "Folder", "Drive", "InternetShortcut"];
+    public static IReadOnlyList<string> ContextMenuClasses => ExplorerIntegrationIdentity.ContextMenuClasses;
 
     /// <summary>The classes the drag-and-drop handler is registered for.</summary>
-    public static IReadOnlyList<string> DragDropClasses { get; } = ["Directory", "Folder", "Drive"];
+    public static IReadOnlyList<string> DragDropClasses => ExplorerIntegrationIdentity.DragDropClasses;
 
     /// <summary>Every value the registration writes.</summary>
     /// <param name="modulePath">The full path of the native DLL.</param>
     /// <returns>The values, keys before their sub-keys.</returns>
-    public static IReadOnlyList<RegistryValue> Plan(string modulePath)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(modulePath);
-        string handler = ShellExtensionClasses.ContextMenuHandler.ToString("B").ToUpperInvariant();
-        string command = ShellExtensionClasses.ExplorerCommand.ToString("B").ToUpperInvariant();
-        var values = new List<RegistryValue>
-        {
-            new($@"{ClassesKey}\CLSID\{handler}", null, Description),
-            new($@"{ClassesKey}\CLSID\{handler}\InprocServer32", null, modulePath),
-            new($@"{ClassesKey}\CLSID\{handler}\InprocServer32", "ThreadingModel", "Apartment"),
-            new($@"{ClassesKey}\CLSID\{command}", null, "Drivio Explorer command"),
-            new($@"{ClassesKey}\CLSID\{command}\InprocServer32", null, modulePath),
-            new($@"{ClassesKey}\CLSID\{command}\InprocServer32", "ThreadingModel", "Apartment"),
-        };
-
-        foreach (string shellClass in ContextMenuClasses)
-        {
-            values.Add(new($@"{ClassesKey}\{shellClass}\shellex\ContextMenuHandlers\{HandlerName}", null, handler));
-        }
-
-        foreach (string shellClass in DragDropClasses)
-        {
-            values.Add(new($@"{ClassesKey}\{shellClass}\shellex\DragDropHandlers\{HandlerName}", null, handler));
-        }
-
-        values.Add(new(ApprovedKey, handler, Description));
-        return values;
-    }
+    public static IReadOnlyList<RegistryValue> Plan(string modulePath) =>
+        [.. ExplorerIntegrationIdentity.ClassicRegistrationValues(modulePath)
+            .Select(value => new RegistryValue(value.SubKey, value.ValueName, value.Value))];
 
     /// <summary>Writes the registration below a root key.</summary>
     /// <param name="root">The root: HKEY_CURRENT_USER, or a key standing in for it in tests.</param>

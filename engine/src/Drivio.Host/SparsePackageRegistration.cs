@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Drivio.Core.Hosting;
 using Windows.ApplicationModel;
 using Windows.Management.Deployment;
 
@@ -121,7 +122,7 @@ internal sealed class UnavailableSparsePackageRegistration : ISparsePackageRegis
 internal sealed class SparsePackageRegistration : ISparsePackageRegistration
 {
     internal const string PackageName = "Drivio.Shell";
-    internal const string PackageFileName = "Drivio.Shell.msix";
+    internal const string PackageFileName = ExplorerIntegrationIdentity.SparsePackageFileName;
     internal const string IdentityFileName = "Drivio.Shell.identity.xml";
 
     private readonly string _packagePath;
