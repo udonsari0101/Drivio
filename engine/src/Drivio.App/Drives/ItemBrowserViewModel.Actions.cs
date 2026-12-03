@@ -231,7 +231,7 @@ internal sealed partial class ItemBrowserViewModel
 
         string? destination = kind == ItemOperationKind.Delete ? null : _dialogs.PickFolder(new FileDialogRequest
         {
-            Title = _text[EngineStringKeys.MenuVerbTitle(verb)],
+            Title = _text[EngineStringKeys.MenuVerbTitle(verb) ?? EngineStringKeys.Items.QuickCopy],
             InitialDirectory = kind == ItemOperationKind.Download ? null : _root,
         });
         if (kind != ItemOperationKind.Delete && destination is null)
@@ -285,6 +285,7 @@ internal sealed partial class ItemBrowserViewModel
         if (state.Error is { } errorResult)
             return await ReportAsync(errorResult).ConfigureAwait(true);
         if (state.Drive is not { } drive || drive.DriveId != _driveId || state.Items.Count != paths.Length
+            || !drive.Roots.Any(root => string.Equals(Path.TrimEndingDirectorySeparator(root), Path.TrimEndingDirectorySeparator(_root), StringComparison.OrdinalIgnoreCase))
             || drive.IsReadOnly || !(kind == ItemOperationKind.Move ? drive.CanMove : drive.CanCopyInternal))
             return await ReportAsync(invalid).ConfigureAwait(true);
         for (int i = 0; i < paths.Length; i++)
