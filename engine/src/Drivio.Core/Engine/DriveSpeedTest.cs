@@ -82,6 +82,12 @@ public enum DriveSpeedTestPhase
 /// <summary>Progress within one transfer phase, with independent counters for upload and download.</summary>
 public sealed record DriveSpeedTestProgress
 {
+    /// <summary>Time since this transfer direction started, measured on the engine.</summary>
+    public TimeSpan Elapsed { get; init; }
+    /// <summary>Bytes transferred per second since the previous timed sample, including zero during stalls.</summary>
+    public double? BytesPerSecond { get; init; }
+    /// <summary>Final or partial measurement when this direction stops, before cleanup begins.</summary>
+    public DriveSpeedTestMeasurement? Measurement { get; init; }
     /// <summary>Phase to which the counters apply.</summary>
     public DriveSpeedTestPhase Phase { get; init; }
     /// <summary>Transferred bytes in the current direction so far.</summary>

@@ -27,6 +27,8 @@ internal sealed class DriveSpeedTestDialog : Window
     private readonly TextBlock _message = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _upload = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _download = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly SpeedChart _uploadChart = new("Upload", "Accent");
+    private readonly SpeedChart _downloadChart = new("Download", "Success");
     private readonly TextBlock _space = new() { TextWrapping = TextWrapping.Wrap };
     private readonly ProgressBar _progress = new() { Maximum = 1, Height = 6, Margin = new Thickness(0, 8, 0, 8) };
     private readonly Button _start;
@@ -122,7 +124,7 @@ internal sealed class DriveSpeedTestDialog : Window
         _close.Click += (_, _) => Close();
 
         var body = new StackPanel { Margin = new Thickness(20, 16, 20, 12) };
-        foreach (FrameworkElement child in new FrameworkElement[] { intro, _parameters, _trashDisabled, _progress, _status, _message, _upload, _download, _space })
+        foreach (FrameworkElement child in new FrameworkElement[] { intro, _parameters, _trashDisabled, _progress, _status, _message, _upload, _uploadChart, _download, _downloadChart, _space })
             body.Children.Add(child);
         var footer = new WrapPanel { Margin = new Thickness(20, 8, 20, 16), HorizontalAlignment = HorizontalAlignment.Right };
         foreach (Button button in new[] { _start, _cancel, _retry, _close })
@@ -226,6 +228,8 @@ internal sealed class DriveSpeedTestDialog : Window
         UpdateText(_message, _model.Message);
         UpdateText(_upload, _model.UploadResult);
         UpdateText(_download, _model.DownloadResult);
+        _uploadChart.ShowTrace(_model.UploadTrace);
+        _downloadChart.ShowTrace(_model.DownloadTrace);
         UpdateText(_space, _model.SpaceResult);
     }
 
@@ -233,6 +237,32 @@ internal sealed class DriveSpeedTestDialog : Window
     {
         block.Text = value;
         block.Visibility = value.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private sealed class SpeedChart : Border
+    {
+        private readonly System.Windows.Shapes.Polyline _line = new() { StrokeThickness = 2 };
+        private IReadOnlyList<(double X, double Y)> _points = [];
+        public SpeedChart(string direction, string color)
+        {
+            Height = 38;
+            BorderThickness = new Thickness(0, 0, 0, 1);
+            SetResourceReference(BorderBrushProperty, "Drivio.Brushes.Border");
+            _line.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Drivio.Brushes." + color);
+            Child = new Canvas { ClipToBounds = true, Children = { _line } };
+            AutomationProperties.SetAutomationId(this, "DriveSpeedTest_" + direction + "Chart");
+            Visibility = Visibility.Collapsed;
+            SizeChanged += (_, _) => Draw();
+        }
+        public void ShowTrace(SpeedTestTrace trace)
+        {
+            if (ReferenceEquals(_points, trace.Points)) return;
+            _points = trace.Points;
+            Visibility = _points.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Draw();
+        }
+        private void Draw() => _line.Points = new System.Windows.Media.PointCollection(
+            _points.Select(p => new Point(1 + p.X * Math.Max(0, ActualWidth - 2), 1 + p.Y * (Height - 4))));
     }
 
     private void OnLockChanged(object? sender, AppLockChangedEventArgs e)

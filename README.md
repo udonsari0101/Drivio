@@ -12,7 +12,7 @@
 
 - **Windows installer**. Run `Drivio-Setup-*.exe` to install Drivio and any required .NET Desktop Runtime or WinFsp 2.2 components. Under **Options**, choose the installation folder, shortcuts, and whether to start at Windows sign-in.
 - **Windows portable**. Extract the ZIP to a writable folder, install [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2), and run `Drivio-Portable.cmd`. The profile is stored in the adjacent `data` folder.
-- **Linux installer**. On Debian or Ubuntu, open a terminal in the download folder and run `sudo apt install ./drivio-0.1.17-linux-x64.deb` (use `arm64` on ARM). APT installs the FUSE 3 runtime with Drivio.
+- **Linux installer**. On Debian or Ubuntu, open a terminal in the download folder and run `sudo apt install ./drivio-0.1.18-linux-x64.deb` (use `arm64` on ARM). APT installs the FUSE 3 runtime with Drivio.
 - **macOS installer**. Open the PKG for Apple Silicon (`arm64`) or Intel (`x64`), then open Drivio from Applications. The official noncommercial PKG installs macFUSE with Drivio when needed. For extension approval, choose **Settings → General → Set up macFUSE… → Open System Settings** and follow the macOS prompts.
 - **Linux and macOS portable**. Extract the archive to a writable folder and run `./drivio-portable`. On Linux the launcher offers to install missing FUSE 3 packages. You can also use `./setup-fuse` (Linux) or `./drivio-cli-portable setup-driver` (macOS).
 
@@ -83,7 +83,7 @@ When a system VPN is active, the operating system first chooses the route to the
 | **Background upload** | **Drive options → Transfers**. Keep working after closing a file while Drivio uploads the staged changes. Check **Activity → Pending uploads** for confirmation that they reached the storage. |
 | **Pending uploads and conflicts** | **Activity → Pending uploads**. Retry a failed transfer, save the local changes to another location, or resolve a conflict by uploading your version or keeping both files. |
 | **Transfer limits** | **Drive options → Transfers**. Set separate download and upload limits for mounted file transfers on a drive. |
-| **Speed test** | Open **Speed test** from the drive menu. Browse to a writable folder on the mounted drive or enter its full path. Choose the number and size of files to measure upload and download speeds. |
+| **Speed test** | Choose a writable folder on the mounted drive, then set the file count and size. Watch upload and download speeds on separate live graphs. Cancel at any time to keep the measurements so far and remove the test files. |
 | **Read and write cache** | **Settings → Cache**. Choose the cache folder and separate retention times. The Windows client also lets you set a size limit per drive, inspect cached files, and clear the cache. Resolve pending uploads before moving the profile. |
 | **Cache encryption** | **Settings → Cache** in the Windows client. On a cache disk that supports Windows file encryption (EFS), this encrypts newly cached files. |
 | **Previews and refresh** | **Drive options → Files**. Control file previews, preservation of supported metadata, and background refresh of remote listings. |
@@ -149,7 +149,7 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 Build on the target OS with the .NET 10 SDK, Go 1.27.4 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
-sh packaging/unix/build.sh 0.1.17 artifacts/release
+sh packaging/unix/build.sh 0.1.18 artifacts/release
 ```
 
 The **Build release packages** GitHub Actions workflow builds and checks each installer on its target OS. macOS builds with `DRIVIO_BUNDLE_MACFUSE=1` install macFUSE alongside Drivio in the PKG and include the signed vendor installer in the portable ZIP. Use this option for a noncommercial distribution or with written permission from the vendor. [macFUSE license](https://github.com/macfuse/macfuse/blob/master/LICENSE.txt)

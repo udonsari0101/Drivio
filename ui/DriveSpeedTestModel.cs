@@ -31,6 +31,8 @@ internal sealed class DriveSpeedTestModel(DriveSnapshot drive, IDriveItemService
     private DriveSpeedTestResult? _result;
 
     public event EventHandler? Changed;
+    public SpeedTestTrace UploadTrace { get; } = new();
+    public SpeedTestTrace DownloadTrace { get; } = new();
 
     public static string Title(ILocalizer localizer) => IsKorean(localizer) ? "속도 테스트" : "Speed test";
 
@@ -104,7 +106,7 @@ internal sealed class DriveSpeedTestModel(DriveSnapshot drive, IDriveItemService
             if (_result?.CleanupError is not null)
                 return Format(Local("Deletion is incomplete for test files named {0}…", "{0}… 이름으로 시작하는 시험 파일의 삭제가 완료되지 않았습니다."),
                     _result.TemporaryLocation ?? Local("Drivio test", "Drivio 시험"));
-            if (_result?.Cancelled == true) return Local("The test was cancelled.", "테스트를 취소했습니다.");
+            if (_result?.Cancelled == true) return Local("Test stopped. Results include data transferred before stopping.", "테스트를 중단했습니다. 중단할 때까지 전송한 결과입니다.");
             if (_cleanupFinished) return Local("Remaining test files were permanently deleted.", "남은 시험 파일을 영구 삭제했습니다.");
             return _result is { Error: null, Upload: not null, Download: not null }
                 ? Local("Test completed. The test files were permanently deleted.", "테스트가 끝났으며 시험 파일을 영구 삭제했습니다.")
@@ -116,8 +118,8 @@ internal sealed class DriveSpeedTestModel(DriveSnapshot drive, IDriveItemService
         ?? (_result?.CleanupError is { } cleanup ? text.GetText(cleanup) : null)
         ?? (_result?.Error is { } error ? text.GetText(error) : string.Empty);
 
-    public string UploadResult => Measurement(_result?.Upload, Local("Upload", "업로드"));
-    public string DownloadResult => Measurement(_result?.Download, Local("Download", "다운로드"));
+    public string UploadResult => DirectionResult(UploadTrace, _result?.Upload, Local("Upload", "업로드"));
+    public string DownloadResult => DirectionResult(DownloadTrace, _result?.Download, Local("Download", "다운로드"));
 
     public string SpaceResult
     {
@@ -190,6 +192,8 @@ internal sealed class DriveSpeedTestModel(DriveSnapshot drive, IDriveItemService
         _failure = null;
         _progress = null;
         _result = null;
+        UploadTrace.Clear();
+        DownloadTrace.Clear();
         Notify();
 
         var request = new DriveSpeedTestRequest
@@ -206,6 +210,8 @@ internal sealed class DriveSpeedTestModel(DriveSnapshot drive, IDriveItemService
             if (_running && _runId == request.RunId)
             {
                 _progress = value;
+                if (value.Phase == DriveSpeedTestPhase.Uploading) UploadTrace.Add(value);
+                if (value.Phase == DriveSpeedTestPhase.Downloading) DownloadTrace.Add(value);
                 Notify();
             }
         });
@@ -305,12 +311,18 @@ internal sealed class DriveSpeedTestModel(DriveSnapshot drive, IDriveItemService
         ServerTrashDisabled = _trashDisabled,
     };
 
-    private string Measurement(DriveSpeedTestMeasurement? value, string label)
+    private string DirectionResult(SpeedTestTrace trace, DriveSpeedTestMeasurement? result, string label)
     {
+        var value = result ?? trace.Measurement;
         if (value is null)
+        {
+            if (_running && trace.LatestRate is { } rate)
+                return Format("{0}  {1}", label, text.FormatSpeed((long)rate));
+            if (_running || _result?.Cancelled == true)
+                return label + "  " + (_result?.Cancelled == true ? Local("Not measured", "미측정") : Local("Waiting…", "대기 중…"));
             return string.Empty;
-        long speed = value.BytesPerSecond is >= 0 and < long.MaxValue ? (long)value.BytesPerSecond : 0;
-        return Format("{0}  {1} · {2} · {3}", label, text.FormatSpeed(speed),
+        }
+        return Format(Local("{0} average  {1} · {2} · {3}", "{0} 평균  {1} · {2} · {3}"), label, text.FormatSpeed((long)value.BytesPerSecond),
             text.FormatSize(value.Bytes), text.FormatDuration(value.Elapsed));
     }
 
@@ -319,4 +331,34 @@ internal sealed class DriveSpeedTestModel(DriveSnapshot drive, IDriveItemService
     private static bool IsKorean(ILocalizer text) => text.Culture.TwoLetterISOLanguageName == "ko";
     private string Local(string english, string korean) => IsKorean(text) ? korean : english;
     private void Notify() => Changed?.Invoke(this, EventArgs.Empty);
+}
+
+/// <summary>The last minute of engine-timed samples for one direction. The trace stays visible after the transfer stops.</summary>
+internal sealed class SpeedTestTrace
+{
+    private readonly List<(double Time, double Rate)> _samples = [];
+    public double? LatestRate => _samples.Count == 0 ? null : _samples[^1].Rate;
+    public DriveSpeedTestMeasurement? Measurement { get; private set; }
+    public IReadOnlyList<(double X, double Y)> Points { get; private set; } = [];
+
+    public void Clear()
+    {
+        _samples.Clear();
+        Measurement = null;
+        Points = [];
+    }
+
+    public void Add(DriveSpeedTestProgress progress)
+    {
+        Measurement ??= progress.Measurement;
+        if (progress.BytesPerSecond is not (>= 0 and < long.MaxValue) || progress.Elapsed <= TimeSpan.Zero) return;
+        double time = progress.Elapsed.TotalSeconds;
+        if (_samples.Count > 0 && time <= _samples[^1].Time) return;
+        if (_samples.Count == 0) _samples.Add((0, 0));
+        _samples.Add((time, progress.BytesPerSecond.Value));
+        double start = Math.Max(0, time - 60);
+        _samples.RemoveAll(sample => sample.Time < start);
+        double peak = Math.Max(1, _samples.Max(sample => sample.Rate));
+        Points = _samples.Select(sample => ((sample.Time - start) / (time - start), 1 - sample.Rate / peak)).ToArray();
+    }
 }

@@ -101,7 +101,8 @@ internal sealed partial class DriveItemService
         DriveConnection connection, IStorageProvider provider, IProgress<DriveSpeedTestProgress>? progress, CancellationToken token)
     {
         long total = request.FileSizeBytes * request.FileCount;
-        var report = new SpeedTestReporter(progress, total, request.FileCount);
+        using var report = new SpeedTestReporter(progress, total, request.FileCount, _engine.Time);
+        using var cancellation = token.Register(report.StopClock);
         report.Report(DriveSpeedTestPhase.Preparing, 0, 0, force: true);
         StorageItem folder = await ResolveSpeedTestFolderAsync(connection, request.FolderPath, token).ConfigureAwait(false);
         SpaceInfo? before = await ReadSpeedTestSpaceAsync(provider, token).ConfigureAwait(false);
@@ -159,12 +160,15 @@ internal sealed partial class DriveItemService
                 report.Report(DriveSpeedTestPhase.Uploading, baseBytes + request.FileSizeBytes, index + 1, force: true);
             }
             result = result with { Upload = new DriveSpeedTestMeasurement(total, uploadTime) };
+            report.Finish(result.Upload);
 
+            token.ThrowIfCancellationRequested();
             report.Report(DriveSpeedTestPhase.Downloading, 0, 0, force: true);
             var buffer = new byte[TransferBudgetChunkBytes];
             long startedDownload = Stopwatch.GetTimestamp();
             for (int index = 0; index < uploaded.Count; index++)
             {
+                token.ThrowIfCancellationRequested();
                 if (CheckLock() is { } locked)
                 {
                     throw new EngineException(locked);
@@ -175,8 +179,9 @@ internal sealed partial class DriveItemService
                 report.Report(DriveSpeedTestPhase.Downloading, baseBytes + request.FileSizeBytes, index + 1, force: true);
             }
             result = result with { Download = new DriveSpeedTestMeasurement(total, Stopwatch.GetElapsedTime(startedDownload)) };
+            report.Finish(result.Download);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (Exception exception) when (token.IsCancellationRequested && exception is not OutOfMemoryException)
         {
             result = result with { Cancelled = true };
         }
@@ -186,6 +191,9 @@ internal sealed partial class DriveItemService
         }
         finally
         {
+            if (report.Finish(null) is { } partial)
+                result = report.Phase == DriveSpeedTestPhase.Uploading
+                    ? result with { Upload = partial } : result with { Download = partial };
             if (recovery.Attempts != 0)
             {
                 report.Report(DriveSpeedTestPhase.CleaningUp, 0, 0, force: true);
@@ -219,8 +227,9 @@ internal sealed partial class DriveItemService
         {
             throw new StorageException(StorageErrorKind.Integrity, "The downloaded test file does not match the generated data.");
         }
-        await session.ReserveTransferAsync(TransferDirection.Download, marker.Length, cancellationToken).ConfigureAwait(false);
         long count = marker.Length;
+        reporter.Report(DriveSpeedTestPhase.Downloading, baseBytes + count, index);
+        await session.ReserveTransferAsync(TransferDirection.Download, marker.Length, cancellationToken).ConfigureAwait(false);
         int read;
         while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) != 0)
         {
@@ -229,8 +238,8 @@ internal sealed partial class DriveItemService
             {
                 break;
             }
-            await session.ReserveTransferAsync(TransferDirection.Download, read, cancellationToken).ConfigureAwait(false);
             reporter.Report(DriveSpeedTestPhase.Downloading, baseBytes + count, index);
+            await session.ReserveTransferAsync(TransferDirection.Download, read, cancellationToken).ConfigureAwait(false);
         }
         if (count != length)
         {
@@ -304,41 +313,106 @@ internal sealed partial class DriveItemService
         public void Dispose() => Cancellation.Dispose();
     }
 
-    private sealed class SpeedTestReporter(IProgress<DriveSpeedTestProgress>? progress, long totalBytes, int totalFiles)
+    private sealed class SpeedTestReporter : IDisposable
     {
         private readonly object _gate = new();
-        private long _reportedAt;
-        private DriveSpeedTestPhase _phase;
-        private long _completedBytes;
+        private readonly IProgress<DriveSpeedTestProgress>? _progress;
+        private readonly long _totalBytes;
+        private readonly int _totalFiles;
+        private readonly TimeProvider _clock;
+        private readonly ITimer? _timer;
+        private long _started, _sampledAt, _sampledBytes, _bytes;
+        private long? _stoppedAt;
+        private int _files;
+        private bool _measuring;
+        public DriveSpeedTestPhase Phase { get; private set; }
+
+        public SpeedTestReporter(IProgress<DriveSpeedTestProgress>? progress, long totalBytes, int totalFiles, TimeProvider clock)
+        {
+            _progress = progress;
+            _totalBytes = totalBytes;
+            _totalFiles = totalFiles;
+            _clock = clock;
+            if (progress is not null)
+                _timer = clock.CreateTimer(_ => Tick(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
 
         public void Report(DriveSpeedTestPhase phase, long bytes, int files, bool force = false)
         {
-            if (progress is null)
-            {
-                return;
-            }
             lock (_gate)
             {
-                if (phase < _phase || phase == _phase && bytes < _completedBytes
-                    || !force && Stopwatch.GetElapsedTime(_reportedAt).TotalMilliseconds < 125)
+                if (phase < Phase || phase == Phase && bytes < _bytes) return;
+                if (phase != Phase)
                 {
-                    return;
+                    Phase = phase;
+                    _measuring = phase is DriveSpeedTestPhase.Uploading or DriveSpeedTestPhase.Downloading;
+                    _started = _sampledAt = _clock.GetTimestamp();
+                    _sampledBytes = 0;
+                    if (_measuring)
+                        _timer?.Change(TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(500));
                 }
-                _phase = phase;
-                _completedBytes = bytes;
-                _reportedAt = Stopwatch.GetTimestamp();
-                try
-                {
-                    progress.Report(new DriveSpeedTestProgress
-                    {
-                        Phase = phase, BytesCompleted = bytes, TotalBytes = totalBytes, FilesCompleted = files, TotalFiles = totalFiles,
-                    });
-                }
-                catch (Exception exception) when (exception is not OutOfMemoryException)
-                {
-                    // Loss of a progress recipient must not prevent cleanup.
-                }
+                _bytes = bytes;
+                _files = files;
+                if (force) Publish(TimeSpan.Zero, null, null);
             }
+        }
+
+        public void StopClock()
+        {
+            lock (_gate) _stoppedAt ??= _clock.GetTimestamp();
+        }
+
+        private void Tick()
+        {
+            lock (_gate)
+                if (_measuring && _stoppedAt is null) Sample(_clock.GetTimestamp(), null);
+        }
+
+        public DriveSpeedTestMeasurement? Finish(DriveSpeedTestMeasurement? completed)
+        {
+            lock (_gate)
+            {
+                if (!_measuring) return null;
+                _measuring = false;
+                _timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                long end = Math.Max(_started, _stoppedAt ?? _clock.GetTimestamp());
+                var measurement = completed ?? new DriveSpeedTestMeasurement(_bytes, _clock.GetElapsedTime(_started, end));
+                Sample(end, measurement);
+                return measurement;
+            }
+        }
+
+        private void Sample(long now, DriveSpeedTestMeasurement? measurement)
+        {
+            var interval = _clock.GetElapsedTime(_sampledAt, now);
+            // A transfer can finish immediately after a tick. Don't plot a spurious zero-length sample.
+            double? rate = interval.TotalSeconds > 0 && (measurement is null || _bytes != _sampledBytes)
+                ? (_bytes - _sampledBytes) / interval.TotalSeconds : null;
+            Publish(_clock.GetElapsedTime(_started, now), rate, measurement);
+            _sampledAt = now;
+            _sampledBytes = _bytes;
+        }
+
+        private void Publish(TimeSpan elapsed, double? rate, DriveSpeedTestMeasurement? measurement)
+        {
+            try
+            {
+                _progress?.Report(new DriveSpeedTestProgress
+                {
+                    Phase = Phase, BytesCompleted = _bytes, TotalBytes = _totalBytes, FilesCompleted = _files,
+                    TotalFiles = _totalFiles, Elapsed = elapsed, BytesPerSecond = rate, Measurement = measurement,
+                });
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // Losing a progress recipient must not prevent cleanup.
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (_gate) _measuring = false;
+            _timer?.Dispose();
         }
     }
 }

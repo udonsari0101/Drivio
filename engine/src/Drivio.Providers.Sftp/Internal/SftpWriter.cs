@@ -46,6 +46,11 @@ internal static class SftpWriter
                 {
                     read = await content.ReadAtLeastAsync(buffer.AsMemory(0, wanted), wanted, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
                 }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                    throw;
+                }
                 catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
                     ArrayPool<byte>.Shared.Return(buffer);
@@ -80,7 +85,6 @@ internal static class SftpWriter
                 Report(progress, acknowledged, clock, ref lastReport, final: false);
             }
 
-            Report(progress, acknowledged, clock, ref lastReport, final: true);
             if (length is { } expected && sent != expected)
             {
                 throw StorageException.Integrity($"the content ended after {sent} of {expected} bytes");
@@ -94,10 +98,11 @@ internal static class SftpWriter
             // and their outcome is observed; the first failure is the one reported.
             while (inFlight.Count > 0)
             {
-                (Task write, byte[] buffer, _) = inFlight.Dequeue();
+                (Task write, byte[] buffer, int pendingLength) = inFlight.Dequeue();
                 try
                 {
                     await write.ConfigureAwait(false);
+                    acknowledged += pendingLength;
                 }
                 catch (Exception)
                 {
@@ -108,6 +113,7 @@ internal static class SftpWriter
                     ArrayPool<byte>.Shared.Return(buffer);
                 }
             }
+            Report(progress, acknowledged, clock, ref lastReport, final: true);
         }
     }
 

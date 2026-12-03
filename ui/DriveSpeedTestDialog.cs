@@ -51,6 +51,8 @@ internal static class DriveSpeedTestDialog
         var message = Ui.Text(string.Empty, "danger");
         var upload = Ui.Text(string.Empty);
         var download = Ui.Text(string.Empty);
+        var uploadChart = new SpeedChart("Upload", "AccentBrush");
+        var downloadChart = new SpeedChart("Download", "SuccessBrush");
         var space = Ui.Text(string.Empty, "secondary");
         var progress = new ProgressBar { Maximum = 1, Height = 6 };
         AutomationProperties.SetAutomationId(progress, "DriveSpeedTest_Progress");
@@ -60,7 +62,7 @@ internal static class DriveSpeedTestDialog
         var body = new StackPanel
         {
             Spacing = 10,
-            Children = { Ui.Text(model.Introduction), parameters, trashDisabled, progress, status, message, upload, download, space },
+            Children = { Ui.Text(model.Introduction), parameters, trashDisabled, progress, status, message, upload, uploadChart, download, downloadChart, space },
         };
 
         var start = Ui.Button("DriveSpeedTest_Start", model.Start, "primary dialog");
@@ -121,6 +123,8 @@ internal static class DriveSpeedTestDialog
             UpdateText(message, model.Message);
             UpdateText(upload, model.UploadResult);
             UpdateText(download, model.DownloadResult);
+            uploadChart.ShowTrace(model.UploadTrace);
+            downloadChart.ShowTrace(model.DownloadTrace);
             UpdateText(space, model.SpaceResult);
         }
 
@@ -194,5 +198,31 @@ internal static class DriveSpeedTestDialog
     {
         block.Text = value;
         block.IsVisible = value.Length != 0;
+    }
+
+    private sealed class SpeedChart : Border
+    {
+        private readonly Avalonia.Controls.Shapes.Polyline _line = new() { StrokeThickness = 2 };
+        private IReadOnlyList<(double X, double Y)> _points = [];
+        public SpeedChart(string direction, string color)
+        {
+            Height = 38;
+            BorderThickness = new Thickness(0, 0, 0, 1);
+            this.Bind(BorderBrushProperty, this.GetResourceObservable("LineBrush"));
+            _line.Bind(Avalonia.Controls.Shapes.Shape.StrokeProperty, this.GetResourceObservable(color));
+            Child = new Canvas { ClipToBounds = true, Children = { _line } };
+            AutomationProperties.SetAutomationId(this, "DriveSpeedTest_" + direction + "Chart");
+            IsVisible = false;
+            SizeChanged += (_, _) => Draw();
+        }
+        public void ShowTrace(SpeedTestTrace trace)
+        {
+            if (ReferenceEquals(_points, trace.Points)) return;
+            _points = trace.Points;
+            IsVisible = _points.Count > 0;
+            Draw();
+        }
+        private void Draw() => _line.Points = _points.Select(p =>
+            new Point(1 + p.X * Math.Max(0, Bounds.Width - 2), 1 + p.Y * (Height - 4))).ToList();
     }
 }

@@ -94,11 +94,12 @@ internal sealed class UploadContent : HttpContent
                 }
             }
 
-            _progress?.Report(Interlocked.Read(ref _sent));
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
+            // Include the tail since the last throttled callback if a PUT is interrupted.
+            _progress?.Report(Interlocked.Read(ref _sent));
         }
     }
 
