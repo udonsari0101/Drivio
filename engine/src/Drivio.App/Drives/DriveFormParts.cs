@@ -540,7 +540,7 @@ internal sealed partial class AdvancedOptionsViewModel : ObservableObject, Syste
         _loading = true;
         try
         {
-            ConflictOptions = [.. Enum.GetValues<QuickOperationConflictPolicy>().Select(policy => new ConflictOptionViewModel(policy, this))];
+            ConflictOptions = [.. QuickOperationSettings.ConflictChoices.Select(policy => new ConflictOptionViewModel(policy, this))];
             RefreshIntervals = BuildIntervals(localizer);
             ProcessAccess = new ProcessAccessPolicyViewModel(Edited);
             SelectedRefreshInterval = RefreshIntervals[0];

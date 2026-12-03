@@ -568,7 +568,7 @@ public sealed record MonitoringOptions
 /// <summary>What happens when a quick copy or move meets an existing target.</summary>
 public enum QuickOperationConflictPolicy
 {
-    /// <summary>Replace the target. The default.</summary>
+    /// <summary>Replace the target.</summary>
     Overwrite = 0,
 
     /// <summary>Keep the target and give the incoming item a new name.</summary>
@@ -576,6 +576,9 @@ public enum QuickOperationConflictPolicy
 
     /// <summary>Keep the target and skip the incoming item.</summary>
     Skip = 2,
+
+    /// <summary>Ask the user when a target exists. The default for new drives.</summary>
+    Ask = 3,
 }
 
 /// <summary>Who performs a copy, move or delete that the user starts in the file manager inside a drive.</summary>
@@ -609,14 +612,14 @@ public sealed record ShellIntegrationOptions
 
     /// <summary>
     /// Conflict handling of quick copy and move: the drive's own stored choice. Default
-    /// <see cref="QuickOperationConflictPolicy.Overwrite"/>.
+    /// <see cref="QuickOperationConflictPolicy.Ask"/>.
     /// </summary>
     /// <remarks>
     /// Who handles a plain drag-and-drop or delete, and how many items are processed at the same time, are
     /// deliberately not options of a volume: they are application settings that apply at once, and the
     /// engine reads them whenever it composes a menu, fills the marker or starts an operation.
     /// </remarks>
-    public QuickOperationConflictPolicy ConflictPolicy { get; init; } = QuickOperationConflictPolicy.Overwrite;
+    public QuickOperationConflictPolicy ConflictPolicy { get; init; } = QuickOperationConflictPolicy.Ask;
 }
 
 /// <summary>"File lock": protecting a file that is open for editing against being overwritten by other users of the storage.</summary>

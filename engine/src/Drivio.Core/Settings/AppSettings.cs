@@ -549,6 +549,10 @@ public sealed record QuickOperationSettings
     /// <summary>Largest value of <see cref="Parallelism"/>. Own choice.</summary>
     public const int MaxParallelism = 8;
 
+    /// <summary>The choices in the global and per-drive conflict settings, with the interactive default first.</summary>
+    public static IReadOnlyList<QuickOperationConflictPolicy> ConflictChoices { get; } =
+        [QuickOperationConflictPolicy.Ask, QuickOperationConflictPolicy.Overwrite, QuickOperationConflictPolicy.Rename, QuickOperationConflictPolicy.Skip];
+
     /// <summary>Use the Explorer integration for this Windows user at all. Default false.</summary>
     public bool Enabled { get; init; }
 
@@ -563,10 +567,10 @@ public sealed record QuickOperationSettings
     /// What happens when the target name exists: the preselected choice of new drives. Every drive stores
     /// its own choice (<c>DriveAdvancedOptions.QuickOperationConflict</c>), which
     /// <c>DriveDefinition.CreateNew</c> initialises from this value; changing the setting does not change
-    /// existing drives. Default <see cref="QuickOperationConflictPolicy.Overwrite"/>.
+    /// existing drives. Default <see cref="QuickOperationConflictPolicy.Ask"/>.
     /// </summary>
     [JsonConverter(typeof(JsonStringEnumConverter<QuickOperationConflictPolicy>))]
-    public QuickOperationConflictPolicy ConflictPolicy { get; init; } = QuickOperationConflictPolicy.Overwrite;
+    public QuickOperationConflictPolicy ConflictPolicy { get; init; } = QuickOperationConflictPolicy.Ask;
 }
 
 /// <summary>How the drive list is ordered; set from the list's sort menu.</summary>

@@ -233,13 +233,47 @@ internal sealed partial class ItemBrowserViewModel
         if (kind != ItemOperationKind.Delete && destination is null)
             return false;
 
-        ItemOperationResult result = await items.RunOperationAsync(new ItemOperationRequest
+        var request = new ItemOperationRequest
         {
             Kind = kind,
             Sources = sources,
             Destination = destination,
-        }, _actionProgress, ActionCancellationToken).ConfigureAwait(true);
+        };
+        var token = ActionCancellationToken;
+        ItemOperationResult result = await ItemConflictResolver.RunAsync(request,
+            operation => items.RunOperationAsync(operation, _actionProgress, token).AsTask(),
+            (source, folder, more) => AskItemConflictAsync(source, folder, more, token), token).ConfigureAwait(true);
+        if (result.State == ItemOperationState.Cancelled && result.Succeeded > 0)
+            return true;
         return await ReportOperationAsync(result).ConfigureAwait(true);
+    }
+
+    private async Task<ItemConflictDecision> AskItemConflictAsync(string source, string folder, bool more, CancellationToken token)
+    {
+        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(source));
+        var applyToRemaining = more ? new DialogCheckBox(_text[UiStringKeys.Items.QuickConflictApplyToAll]) : null;
+        DialogButton answer = await _dialogs.ShowMessageAsync(new MessageRequest
+        {
+            Title = _text[UiStringKeys.Items.QuickConflictTitle],
+            Message = string.Join(Environment.NewLine,
+                _text.Format(UiStringKeys.Items.QuickConflictText, name),
+                $"{_text[UiStringKeys.Items.QuickConflictSource]}  {source}",
+                $"{_text[UiStringKeys.Items.QuickConflictDestination]}  {Path.Combine(folder, name)}"),
+            CheckBox = applyToRemaining,
+            Severity = DialogSeverity.Question,
+            PrimaryText = _text["settings.quickops.conflict.overwrite"],
+            Auxiliary1Text = _text["ui.uploads.conflict.keep.both"],
+            Auxiliary2Text = _text["settings.quickops.conflict.skip"],
+            SecondaryText = _text[UiStringKeys.Common.Cancel],
+            DefaultButton = DialogButton.Secondary,
+        }, token).ConfigureAwait(true);
+        return new ItemConflictDecision(answer switch
+        {
+            DialogButton.Primary => BulkConflictPolicy.Overwrite,
+            DialogButton.Auxiliary1 => BulkConflictPolicy.Rename,
+            DialogButton.Auxiliary2 => BulkConflictPolicy.Skip,
+            _ => null,
+        }, applyToRemaining?.IsChecked == true);
     }
 
     private async Task<bool> RunTrashAsync(IDriveItemService items, TrashActionKind kind, bool elsewhere = false)

@@ -1667,6 +1667,9 @@
                 <DockPanel>
                     <ContentPresenter DockPanel.Dock="Top" Content="{TemplateBinding DialogTop}" />
                     <ContentPresenter DockPanel.Dock="Bottom" Content="{TemplateBinding DialogBottom}" />
+                    <CheckBox x:Name="DialogCheck" DockPanel.Dock="Bottom" Margin="0,4,0,10"
+                              Content="{Binding Path=(shell:DialogAssist.CheckBox).Caption, RelativeSource={RelativeSource Self}}"
+                              IsChecked="{Binding Path=(shell:DialogAssist.CheckBox).IsChecked, RelativeSource={RelativeSource Self}, Mode=TwoWay}" />
                     <DockPanel DockPanel.Dock="Top">
                         <Grid x:Name="Mark"
                               Width="14"
@@ -1706,6 +1709,9 @@
             <EventTrigger RoutedEvent="Loaded">
                 <BeginStoryboard Storyboard="{StaticResource MahApps.Storyboard.Dialogs.Show}" />
             </EventTrigger>
+            <Trigger Property="shell:DialogAssist.CheckBox" Value="{x:Null}">
+                <Setter TargetName="DialogCheck" Property="Visibility" Value="Collapsed" />
+            </Trigger>
             <Trigger Property="shell:DialogAssist.Severity" Value="{x:Static shellDialogs:DialogSeverity.Information}">
                 <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
                 <Setter TargetName="Information" Property="Visibility" Value="Visible" />

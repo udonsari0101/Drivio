@@ -1878,6 +1878,15 @@ public static partial class UiStringKeys
         /// <summary>Question of a quick operation when the target name is taken. Argument: item name.</summary>
         public const string QuickConflictText = "ui.items.quick.conflict.text";
 
+        /// <summary>Title of the name collision dialog.</summary>
+        public const string QuickConflictTitle = "ui.items.quick.conflict.title";
+
+        /// <summary>Label of the source path in the name collision dialog.</summary>
+        public const string QuickConflictSource = "ui.items.quick.conflict.source";
+
+        /// <summary>Label of the destination path in the name collision dialog.</summary>
+        public const string QuickConflictDestination = "ui.items.quick.conflict.destination";
+
         /// <summary>Check box of the conflict question.</summary>
         public const string QuickConflictApplyToAll = "ui.items.quick.conflict.apply.to.all";
 
@@ -1899,7 +1908,7 @@ public static partial class UiStringKeys
             LinkCreated, LinkCopied, LinkCopyFailed, LinkOptions, LinkManage, LinkAudience, LinkAudienceAnyone,
             LinkAudienceOrganization, LinkAudienceExisting, LinkRole, LinkRoleView, LinkRoleEdit, LinkValidHours,
             LinkOptionsNote, LinkOptionsUnconfirmed, LinkRevoke, LinkRevokeConfirm, LinkRevoked, LinkChanged,
-            QuickProgress, QuickCurrent, QuickConflictText,
+            QuickProgress, QuickCurrent, QuickConflictText, QuickConflictTitle, QuickConflictSource, QuickConflictDestination,
             QuickConflictApplyToAll, QuickDeleteConfirm,
         ];
     }

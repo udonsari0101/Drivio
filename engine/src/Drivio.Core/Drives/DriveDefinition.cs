@@ -472,12 +472,12 @@ public sealed record DriveAdvancedOptions
 
     /// <summary>
     /// "If the name already exists" for quick copy and move. Default
-    /// <see cref="QuickOperationConflictPolicy.Overwrite"/>; a new drive starts with the application's
+    /// <see cref="QuickOperationConflictPolicy.Ask"/>; a new drive starts with the application's
     /// preselected choice (<see cref="QuickOperationSettings.ConflictPolicy"/>, see
     /// <see cref="DriveDefinition.CreateNew"/>).
     /// </summary>
     [JsonConverter(typeof(JsonStringEnumConverter<QuickOperationConflictPolicy>))]
-    public QuickOperationConflictPolicy QuickOperationConflict { get; init; } = QuickOperationConflictPolicy.Overwrite;
+    public QuickOperationConflictPolicy QuickOperationConflict { get; init; } = QuickOperationConflictPolicy.Ask;
 
     /// <summary>
     /// What deleting on the drive does in the storage: move to the storage's trash where it has one (the
@@ -879,7 +879,7 @@ public sealed record DriveDefinition
     /// "use proxy" starts ticked (<see cref="DriveProxyMode.Application"/>) when an application proxy is
     /// configured, and "if the name already exists" starts with the application's preselected choice
     /// (<see cref="QuickOperationSettings.ConflictPolicy"/>). Without settings both keep their own defaults
-    /// (no proxy, overwrite).
+    /// (no proxy, ask on name conflicts).
     /// </remarks>
     /// <param name="descriptor">The storage kind; must not be <see langword="null"/>.</param>
     /// <param name="name">The drive name, normally from <see cref="DriveNaming.GetUniqueName"/>; must not be <see langword="null"/>.</param>

@@ -103,7 +103,7 @@ internal sealed partial class DriveEditorAdvancedOptions
         _quick = Toggle("Advanced_QuickOperations", T("field.advanced.quick.ops", "Quick copy, move and delete inside the storage", "저장소 안에서 빠른 복사, 이동 및 삭제"), options.QuickOperations);
         _conflictRow = Fields(Ui.Text(T("settings.quickops.conflict", "If the name is already taken", "이미 같은 이름이 있는 경우")));
         _conflictRow.Margin = new Thickness(24, 0, 0, 0);
-        foreach (QuickOperationConflictPolicy policy in Enum.GetValues<QuickOperationConflictPolicy>())
+        foreach (QuickOperationConflictPolicy policy in QuickOperationSettings.ConflictChoices)
         {
             string caption = _owner.T(SettingsStringKeys.ConflictPolicyLabel(policy), policy.ToString());
             var option = new RadioButton { Content = caption, GroupName = "DriveFormConflict", IsChecked = options.QuickOperationConflict == policy };

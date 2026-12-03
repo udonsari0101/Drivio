@@ -963,6 +963,7 @@ public static partial class StringKeyCatalog
         ("settings.quickops.conflict", SettingsQuickOperations, "Caption: if the name already exists.", []),
         ("settings.quickops.conflict.overwrite", SettingsQuickOperations, "Conflict choice: overwrite the target.", []),
         ("settings.quickops.conflict.rename", SettingsQuickOperations, "Conflict choice: rename the incoming item.", []),
+        ("settings.quickops.conflict.scope", SettingsQuickOperations, "Hint: the default for new drives and where to edit existing drives.", []),
         ("settings.quickops.conflict.skip", SettingsQuickOperations, "Conflict choice: skip the incoming item.", []),
         ("settings.quickops.default.action", SettingsQuickOperations, "Caption: who handles copy, move and delete inside a drive.", []),
         ("settings.quickops.enabled", SettingsQuickOperations, "Check box: use quick copy, move and delete in the file manager.", []),

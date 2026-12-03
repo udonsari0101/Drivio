@@ -12,7 +12,7 @@
 
 - **Windows installer**. Run `Drivio-Setup-*.exe` to install Drivio and any required .NET Desktop Runtime or WinFsp 2.2 components. Under **Options**, choose the installation folder, shortcuts, and whether to start at Windows sign-in.
 - **Windows portable**. Extract the ZIP to a writable folder, install [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2), and run `Drivio-Portable.cmd`. The profile is stored in the adjacent `data` folder.
-- **Linux installer**. On Debian or Ubuntu, open a terminal in the download folder and run `sudo apt install ./drivio-0.1.15-linux-x64.deb` (use `arm64` on ARM). APT installs the FUSE 3 runtime with Drivio.
+- **Linux installer**. On Debian or Ubuntu, open a terminal in the download folder and run `sudo apt install ./drivio-0.1.16-linux-x64.deb` (use `arm64` on ARM). APT installs the FUSE 3 runtime with Drivio.
 - **macOS installer**. Open the PKG for Apple Silicon (`arm64`) or Intel (`x64`), then open Drivio from Applications. The official noncommercial PKG installs macFUSE with Drivio when needed. For extension approval, choose **Settings → General → Set up macFUSE… → Open System Settings** and follow the macOS prompts.
 - **Linux and macOS portable**. Extract the archive to a writable folder and run `./drivio-portable`. On Linux the launcher offers to install missing FUSE 3 packages. You can also use `./setup-fuse` (Linux) or `./drivio-cli-portable setup-driver` (macOS).
 
@@ -102,7 +102,7 @@ Select a connected drive and open **Files, versions and trash** from its details
 | **Trash** | Browse items in the provider's trash and restore them where supported. Some providers also offer permanent deletion or restoration to another folder. |
 | **Share links** | Create, copy, or open a share link for the selected item. Link settings and revocation appear when the provider offers them. |
 | **Lock and check out** | For compatible providers, apply or release a lock manually or use the provider's check-out and check-in commands. |
-| **Quick copy, move, and delete** | Enable the feature under **Settings → Quick copy, move and delete**. The Windows Explorer extension offers applicable actions for supported mounts. When the provider can perform an operation on the storage side, Drivio can use that path. |
+| **Quick copy, move, and delete** | Enable this under **Settings → Quick copy, move and delete** to let the storage handle supported operations from File Explorer. Choose **Ask each time** for name conflicts to replace the destination, keep both names, or skip a conflicting item during a quick copy or move. For an existing drive, disconnect it and open **Edit → Options → Quick operations**. |
 
 ### Activity and access controls
 
@@ -149,7 +149,7 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 Build on the target OS with the .NET 10 SDK, Go 1.27.4 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
-sh packaging/unix/build.sh 0.1.15 artifacts/release
+sh packaging/unix/build.sh 0.1.16 artifacts/release
 ```
 
 The **Build release packages** GitHub Actions workflow builds and checks each installer on its target OS. macOS builds with `DRIVIO_BUNDLE_MACFUSE=1` install macFUSE alongside Drivio in the PKG and include the signed vendor installer in the portable ZIP. Use this option for a noncommercial distribution or with written permission from the vendor. [macFUSE license](https://github.com/macfuse/macfuse/blob/master/LICENSE.txt)

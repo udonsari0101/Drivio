@@ -630,7 +630,7 @@ internal sealed partial class DriveEditorPage
         AutomationProperties.SetAutomationId(_optionFields, "DriveForm_AdvancedOptions");
         _advanced = new DriveEditorAdvancedOptions(_owner, _existing?.Advanced ?? new DriveAdvancedOptions
         {
-            QuickOperationConflict = _engine?.Settings.Current.QuickOperations.ConflictPolicy ?? QuickOperationConflictPolicy.Overwrite,
+            QuickOperationConflict = _engine?.Settings.Current.QuickOperations.ConflictPolicy ?? QuickOperationConflictPolicy.Ask,
         }, MarkChanged);
         var providerOptions = new StackPanel { Spacing = 8, Children = { _optionsQuestion, _optionFields } };
         _optionsForm = new StackPanel

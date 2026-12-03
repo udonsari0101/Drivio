@@ -816,6 +816,7 @@
                           SelectedValue="{Binding ConflictPolicy}"
                           AutomationProperties.AutomationId="Settings_QuickOps_Conflict"
                           AutomationProperties.Name="{loc:Text settings.quickops.conflict}" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Text="{loc:Text settings.quickops.conflict.scope}" />
             </StackPanel>
         </StackPanel>
     </DataTemplate>

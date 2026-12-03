@@ -147,18 +147,29 @@ internal static class VerbRunner
             Origin = DriveCommandOrigin.Shell,
         };
 
-        ShellCallResult<ItemOperationResult> result;
-        using (IOperationUi progress = ui.BeginOperation(owner, kind, sources[0], destination))
+        ShellCallResult<ItemOperationResult>? transportFailure = null;
+        Task<ItemOperationResult> RunRequest(ItemOperationRequest part)
         {
-            result = ShellPipeClient.CallWithProgress(selection.PipeName, ShellMethods.RunOperation, request, progress.Report, () => progress.IsCancelled);
+            using IOperationUi progress = ui.BeginOperation(owner, kind, part.Sources[0], destination);
+            var reply = ShellPipeClient.CallWithProgress(selection.PipeName, ShellMethods.RunOperation, part, progress.Report, () => progress.IsCancelled);
+            if (reply.Value is { } value)
+                return Task.FromResult(value);
+
+            transportFailure = reply;
+            return Task.FromResult(new ItemOperationResult { State = ItemOperationState.Cancelled });
         }
+
+        // The synchronous delegates keep Explorer's dialogs on this operation's STA.
+        ItemOperationResult result = ItemConflictResolver.RunAsync(request, RunRequest,
+            (source, folder, more) => Task.FromResult(ui.AskConflict(owner, source, folder, more)),
+            CancellationToken.None).GetAwaiter().GetResult();
 
         foreach (string changed in ChangedFolders(kind, sources, destination))
         {
             ui.FolderChanged(changed);
         }
 
-        return ReportOperation(result, ui, owner);
+        return ReportOperation(transportFailure ?? new ShellCallResult<ItemOperationResult>(result, ShellCallFailure.None), ui, owner);
     }
 
     /// <summary>Shows the outcome of an operation: nothing when everything went well or the user cancelled, otherwise the failure or a summary with the failed items.</summary>

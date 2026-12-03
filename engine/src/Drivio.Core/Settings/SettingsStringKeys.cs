@@ -41,6 +41,7 @@ public static class SettingsStringKeys
     /// <returns>A key of <see cref="QuickOperations"/>.</returns>
     public static string ConflictPolicyLabel(QuickOperationConflictPolicy policy) => policy switch
     {
+        QuickOperationConflictPolicy.Ask => QuickOperations.ActionAsk,
         QuickOperationConflictPolicy.Rename => QuickOperations.ConflictRename,
         QuickOperationConflictPolicy.Skip => QuickOperations.ConflictSkip,
         _ => QuickOperations.ConflictOverwrite,
@@ -554,6 +555,9 @@ public static class SettingsStringKeys
         /// <summary>Caption: if the name already exists.</summary>
         public const string Conflict = "settings.quickops.conflict";
 
+        /// <summary>Explains where to change the conflict policy of an existing drive.</summary>
+        public const string ConflictScope = "settings.quickops.conflict.scope";
+
         /// <summary>Conflict choice: overwrite the target.</summary>
         public const string ConflictOverwrite = "settings.quickops.conflict.overwrite";
 
@@ -566,7 +570,7 @@ public static class SettingsStringKeys
         internal static IReadOnlyList<string> All { get; } =
         [
             Enabled, Parallelism, DefaultAction, ActionAsk, ActionSystem, ActionStorage, Conflict, ConflictOverwrite,
-            ConflictRename, ConflictSkip,
+            ConflictRename, ConflictScope, ConflictSkip,
         ];
     }
 

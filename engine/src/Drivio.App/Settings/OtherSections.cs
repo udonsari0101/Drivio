@@ -214,7 +214,7 @@ internal sealed partial class QuickOperationsSection : SettingsSection
                 .Select(count => new Choice<int>(count, l => count.ToString(l.Culture), services.Localizer)),
         ];
         Actions = [.. Enum.GetValues<QuickOperationDefaultAction>().Select(action => new Choice<QuickOperationDefaultAction>(action, l => l[SettingsStringKeys.DefaultActionLabel(action)], services.Localizer))];
-        Conflicts = [.. Enum.GetValues<QuickOperationConflictPolicy>().Select(policy => new Choice<QuickOperationConflictPolicy>(policy, l => l[SettingsStringKeys.ConflictPolicyLabel(policy)], services.Localizer))];
+        Conflicts = [.. QuickOperationSettings.ConflictChoices.Select(policy => new Choice<QuickOperationConflictPolicy>(policy, l => l[SettingsStringKeys.ConflictPolicyLabel(policy)], services.Localizer))];
     }
 
     /// <summary>True when the integration exists in this build and on this machine.</summary>

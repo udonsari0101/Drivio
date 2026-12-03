@@ -30,6 +30,10 @@ internal sealed unsafe class Win32ShellUi : IShellUi
     public DropChoice AskDropChoice(nint owner, string quickCaption) => DropChoiceDialog.Ask(owner, quickCaption);
 
     /// <inheritdoc />
+    public ItemConflictDecision AskConflict(nint owner, string source, string destinationFolder, bool hasMoreConflicts) =>
+        new ConflictDialog(source, destinationFolder, hasMoreConflicts).Ask(owner);
+
+    /// <inheritdoc />
     public CommandPromptAnswer? AskPrompt(nint owner, ProviderCommandPrompt prompt)
     {
         string title = Texts.Find(prompt.TitleKey) ?? Caption;

@@ -94,6 +94,8 @@ internal sealed class MetroDialogService : IDialogService
         // The button that cancels goes last in the row (DialogAssist.ArrangesButtons), inherited the same way.
         object previous = _window.ReadLocalValue(DialogAssist.SeverityProperty);
         object previousCancel = _window.ReadLocalValue(DialogAssist.CancelButtonProperty);
+        object previousCheckBox = _window.ReadLocalValue(DialogAssist.CheckBoxProperty);
+        DialogAssist.SetCheckBox(_window, request.CheckBox);
         DialogAssist.SetSeverity(_window, request.Severity);
         DialogAssist.SetCancelButton(_window, request.CancelButton);
         MessageDialogResult result;
@@ -106,6 +108,7 @@ internal sealed class MetroDialogService : IDialogService
         {
             Restore(DialogAssist.SeverityProperty, previous);
             Restore(DialogAssist.CancelButtonProperty, previousCancel);
+            Restore(DialogAssist.CheckBoxProperty, previousCheckBox);
         }
 
         return result switch
