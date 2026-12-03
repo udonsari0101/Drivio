@@ -21,6 +21,7 @@ internal sealed class DriveSpeedTestDialog : Window
     private readonly ComboBox _unit = new() { Width = 86 };
     private readonly CheckBox _trashDisabled = new() { Margin = new Thickness(0, 8, 0, 8) };
     private readonly StackPanel _parameters = new();
+    private readonly TextBox _folder = new();
     private readonly TextBlock _plan = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _message = new() { TextWrapping = TextWrapping.Wrap };
@@ -37,7 +38,7 @@ internal sealed class DriveSpeedTestDialog : Window
     public DriveSpeedTestDialog(DriveSnapshot drive, IDriveItemService items, IEngineSession session, ILocalizer text)
     {
         _session = session;
-        _model = new DriveSpeedTestModel(drive.Definition, items, text, session.ReportUnreachable);
+        _model = new DriveSpeedTestModel(drive, items, text, session.ReportUnreachable);
 
         Window? owner = Application.Current?.MainWindow;
         Owner = owner;
@@ -76,6 +77,32 @@ internal sealed class DriveSpeedTestDialog : Window
         fields.Children.Add(Field("FileCount", _model.FileCount, _count));
         fields.Children.Add(Field("FileSize", _model.FileSize, _size));
         fields.Children.Add(Field("SizeUnit", _model.FileUnit, _unit));
+        _folder.Text = _model.MountRoot;
+        _folder.TextChanged += (_, _) =>
+        {
+            if (_model.NeedsCleanup) return;
+            _trashDisabled.IsChecked = false;
+            _model.SelectFolder(_folder.Text);
+        };
+        var browse = ButtonFor("Browse", _model.Browse);
+        browse.VerticalAlignment = VerticalAlignment.Bottom;
+        browse.Click += (_, _) =>
+        {
+            try
+            {
+                var picker = new Microsoft.Win32.OpenFolderDialog { Title = _model.FolderLabel, InitialDirectory = _model.MountRoot };
+                if (picker.ShowDialog(this) == true) _folder.Text = picker.FolderName;
+            }
+            catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                _model.ReportPickerFailure();
+            }
+        };
+        var location = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        DockPanel.SetDock(browse, Dock.Right);
+        location.Children.Add(browse);
+        location.Children.Add(Field("Folder", _model.FolderLabel, _folder));
+        _parameters.Children.Add(location);
         _parameters.Children.Add(presets);
         _parameters.Children.Add(fields);
         _parameters.Children.Add(_plan);
@@ -179,6 +206,11 @@ internal sealed class DriveSpeedTestDialog : Window
     private void OnModelChanged(object? sender, EventArgs e)
     {
         _parameters.IsEnabled = !_model.Busy && !_model.NeedsCleanup;
+        if (_model.PendingFolder is { } folder)
+        {
+            if (_folder.Text != folder) _folder.Text = folder;
+            if (_trashDisabled.IsChecked != _model.TrashDisabled) _trashDisabled.IsChecked = _model.TrashDisabled;
+        }
         _trashDisabled.IsEnabled = !_model.Busy;
         _plan.Text = _model.Plan;
         _start.IsEnabled = _model.CanStart;

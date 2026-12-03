@@ -26,6 +26,14 @@ public sealed record DriveSpeedTestRequest
     /// <summary>Length in bytes of each file in the test.</summary>
     public required long FileSizeBytes { get; init; }
 
+    /// <summary>Existing test folder within the mounted storage, using slash-separated provider names.</summary>
+    public string FolderPath { get; init; } = "/";
+
+    /// <summary>Accepts only canonical paths within this drive; never normalizes a traversal to the root.</summary>
+    public static bool IsValidFolderPath(string? path) => path == "/"
+        || path is { Length: > 1 and <= 4096 } && path[0] == '/' && !path.Contains('\\')
+        && !path.Any(char.IsControl) && path[1..].Split('/').All(StoragePath.IsValidSegment);
+
     /// <summary>The user confirmed the server's own recycle bin is disabled at the test location.</summary>
     public bool ServerTrashDisabled { get; init; }
 
@@ -113,6 +121,9 @@ public sealed record DriveSpeedTestResult
     public Guid? CleanupRunId { get; init; }
     /// <summary>The generated file-name prefix when the test requires cleanup.</summary>
     public string? TemporaryLocation { get; init; }
+
+    /// <summary>The original folder whose server trash policy must be confirmed for a pending cleanup.</summary>
+    public string? CleanupFolderPath { get; init; }
     /// <summary>Fresh provider space information from before any test file was created, if reported.</summary>
     public SpaceInfo? SpaceBefore { get; init; }
     /// <summary>Fresh provider space information after cleanup, if reported. Quotas may be delayed.</summary>

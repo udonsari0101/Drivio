@@ -48,8 +48,8 @@ internal sealed partial class DriveItemService
             using var cleanupTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, connection!.Lifetime.Token);
             cleanupTimeout.CancelAfter(TimeSpan.FromMinutes(5));
             IStorageProvider provider = connection.Provider;
-            StorageItem root = await provider.GetRootAsync(cleanupTimeout.Token).ConfigureAwait(false);
-            return await CompleteSpeedTestCleanupAsync(saved, drive!, connection, provider, root.Id, cleanupTimeout.Token).ConfigureAwait(false);
+            StorageItem folder = await ResolveSpeedTestFolderAsync(connection, saved.FolderPath, cleanupTimeout.Token).ConfigureAwait(false);
+            return await CompleteSpeedTestCleanupAsync(saved, drive!, connection, provider, folder.Id, cleanupTimeout.Token).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -99,7 +99,7 @@ internal sealed partial class DriveItemService
             return NeedsSpeedTestCleanup(record, EngineError.Create(EngineErrorKind.StoreWriteFailed,
                 "The files are gone but the speed test recovery record could not be removed.", record.DriveId));
         }
-        connection.Session.MarkStale("\\", recursive: false);
+        connection.Session.MarkStale(record.FolderPath.Replace('/', '\\'), recursive: false);
         // Quotas may lag or include another device's activity. They are reported for comparison, not used
         // to prove deletion. The completed per-item deletes and independent lookups prove namespace cleanup.
         using var quotaTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -213,14 +213,14 @@ internal sealed partial class DriveItemService
 
     private static async Task<SpeedTestRecovery?> ReadSpeedTestRecoveryAsync(string path, CancellationToken cancellationToken)
     {
-        byte[]? bytes = await AtomicFile.ReadAsync(path, 4096, cancellationToken).ConfigureAwait(false);
+        byte[]? bytes = await AtomicFile.ReadAsync(path, 32 * 1024, cancellationToken).ConfigureAwait(false);
         if (bytes is null)
         {
             return null;
         }
         SpeedTestRecovery? record = JsonSerializer.Deserialize<SpeedTestRecovery>(bytes);
         if (record is null || record.Seed is not { Length: 32 } || record.Destination is not { Length: 64 }
-            || record.DriveId == Guid.Empty || record.RunId == Guid.Empty
+            || !DriveSpeedTestRequest.IsValidFolderPath(record.FolderPath) || record.DriveId == Guid.Empty || record.RunId == Guid.Empty
             || record.Attempts is < 1 or > DriveSpeedTestRequest.MaxFileCount
             || record.FileSizeBytes is < DriveSpeedTestRequest.MinFileSizeBytes or > DriveSpeedTestRequest.MaxFileSizeBytes)
         {
@@ -234,17 +234,21 @@ internal sealed partial class DriveItemService
         SpaceBefore = record.SpaceBefore,
         CleanupError = error,
         CleanupRunId = record.RunId,
-        TemporaryLocation = record.FilePrefix,
+        TemporaryLocation = StoragePath.Parse(record.FolderPath).Child(record.FilePrefix).Value,
+        CleanupFolderPath = record.FolderPath,
     };
 
     private sealed record SpeedTestRecovery(Guid DriveId, Guid RunId, string Destination, byte[] Seed,
         int Attempts, long FileSizeBytes, SpaceInfo? SpaceBefore)
     {
+        public string FolderPath { get; init; } = "/";
+
         [System.Text.Json.Serialization.JsonIgnore]
         public string FilePrefix => "Drivio-speed-test-" + Convert.ToHexStringLower(Seed.AsSpan(0, 16));
 
         public static SpeedTestRecovery Create(DriveSpeedTestRequest request, string destination, SpaceInfo? before) =>
-            new(request.DriveId, request.RunId, destination, RandomNumberGenerator.GetBytes(32), 0, request.FileSizeBytes, before);
+            new(request.DriveId, request.RunId, destination, RandomNumberGenerator.GetBytes(32), 0, request.FileSizeBytes, before)
+            { FolderPath = request.FolderPath };
 
         public string GetFileName(int index) => string.Create(CultureInfo.InvariantCulture, $"{FilePrefix}-{index + 1:D3}.bin");
 

@@ -24,7 +24,7 @@ internal sealed partial class DriveItemService
         {
             return new DriveSpeedTestResult
             {
-                Error = ToError(StorageException.InvalidConfiguration("speedTest", "Invalid speed test size or file count."), id),
+                Error = ToError(StorageException.InvalidConfiguration("speedTest", "Invalid speed test folder, file count, size or identifier."), id),
             };
         }
 
@@ -103,9 +103,10 @@ internal sealed partial class DriveItemService
         long total = request.FileSizeBytes * request.FileCount;
         var report = new SpeedTestReporter(progress, total, request.FileCount);
         report.Report(DriveSpeedTestPhase.Preparing, 0, 0, force: true);
-        StorageItem root = await provider.GetRootAsync(token).ConfigureAwait(false);
+        StorageItem folder = await ResolveSpeedTestFolderAsync(connection, request.FolderPath, token).ConfigureAwait(false);
         SpaceInfo? before = await ReadSpeedTestSpaceAsync(provider, token).ConfigureAwait(false);
-        if (before?.FreeBytes is { } free && total > free)
+        // The provider reports space for its configured root. A nested NAS share can have its own quota.
+        if (request.FolderPath == "/" && before?.FreeBytes is { } free && total > free)
         {
             return new DriveSpeedTestResult
             {
@@ -115,7 +116,7 @@ internal sealed partial class DriveItemService
             };
         }
 
-        SpeedTestRecovery recovery = SpeedTestRecovery.Create(request, SpeedTestDestination(drive, connection, provider, root.Id), before);
+        SpeedTestRecovery recovery = SpeedTestRecovery.Create(request, SpeedTestDestination(drive, connection, provider, folder.Id), before);
         var result = new DriveSpeedTestResult { SpaceBefore = before };
         var uploaded = new List<StorageItem>(request.FileCount);
         var uploadOptions = new UploadOptions { Conflict = ConflictPolicy.Fail, AllowPartialNewFile = true };
@@ -131,9 +132,9 @@ internal sealed partial class DriveItemService
                     throw new EngineException(locked);
                 }
                 string name = recovery.GetFileName(index);
-                if (await provider.TryGetChildAsync(root.Id, name, token).ConfigureAwait(false) is not null)
+                if (await provider.TryGetChildAsync(folder.Id, name, token).ConfigureAwait(false) is not null)
                 {
-                    throw StorageException.AlreadyExists(root.Id, name);
+                    throw StorageException.AlreadyExists(folder.Id, name);
                 }
                 // Persist the attempted index before a server can commit anything. Recovery can recognize the
                 // exact bytes even when the final upload response is lost or the host is restarted.
@@ -147,7 +148,7 @@ internal sealed partial class DriveItemService
                 var transferred = new InlineProgress<long>(sent => report.Report(DriveSpeedTestPhase.Uploading,
                     baseBytes + Math.Clamp(sent, 0, request.FileSizeBytes), completedFiles));
                 long started = Stopwatch.GetTimestamp();
-                StorageItem item = await provider.UploadAsync(UploadTarget.NewChild(root.Id, name), budgeted,
+                StorageItem item = await provider.UploadAsync(UploadTarget.NewChild(folder.Id, name), budgeted,
                     request.FileSizeBytes, uploadOptions, transferred, token).ConfigureAwait(false);
                 uploadTime += Stopwatch.GetElapsedTime(started);
                 if (item.Kind != ItemKind.File || item.Name != name || item.Size is { } size && size != request.FileSizeBytes)
@@ -194,12 +195,13 @@ internal sealed partial class DriveItemService
         if (recovery.Attempts > 0)
         {
             using var cleanupTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-            DriveSpeedTestResult cleanup = await CompleteSpeedTestCleanupAsync(recovery, drive, connection, provider, root.Id,
+            DriveSpeedTestResult cleanup = await CompleteSpeedTestCleanupAsync(recovery, drive, connection, provider, folder.Id,
                 cleanupTimeout.Token).ConfigureAwait(false);
             result = result with
             {
                 CleanupError = cleanup.CleanupError,
                 CleanupRunId = cleanup.CleanupRunId,
+                CleanupFolderPath = cleanup.CleanupFolderPath,
                 TemporaryLocation = cleanup.TemporaryLocation,
                 SpaceAfter = cleanup.SpaceAfter,
             };
@@ -262,8 +264,32 @@ internal sealed partial class DriveItemService
         return (drive, connection, null);
     }
 
+    private static async Task<StorageItem> ResolveSpeedTestFolderAsync(DriveConnection connection, string path, CancellationToken token)
+    {
+        IStorageProvider provider = connection.Provider;
+        StorageItem folder = await provider.GetRootAsync(token).ConfigureAwait(false);
+        string mountedPath = "\\";
+        foreach (string name in StoragePath.Parse(path).Segments)
+        {
+            mountedPath = VfsPath.Combine(mountedPath, name);
+            // The mounted spelling can differ from the service name (reserved characters or case collisions).
+            VolumeItemReference? reference = await connection.Session.ResolveItemAsync(mountedPath, token).ConfigureAwait(false);
+            StorageItem? child = reference is null
+                ? await provider.TryGetChildAsync(folder.Id, name, token).ConfigureAwait(false)
+                : await provider.TryGetItemAsync(reference.Id, token).ConfigureAwait(false);
+            if (child is null)
+                throw StorageException.NotFound(StoragePath.Parse(path));
+            if (child.Kind != ItemKind.Folder || child.LinkTarget is not null || child.TargetId is not null
+                || child.ParentId is { } parent && parent != folder.Id)
+                throw StorageException.InvalidConfiguration("speedTestFolder", "Choose an existing folder inside this drive.");
+            folder = child;
+        }
+        return folder;
+    }
+
     private static bool ValidSpeedTestRequest(DriveSpeedTestRequest request) =>
         request.DriveId != Guid.Empty && request.RunId != Guid.Empty
+        && DriveSpeedTestRequest.IsValidFolderPath(request.FolderPath)
         && request.FileCount is >= 1 and <= DriveSpeedTestRequest.MaxFileCount
         && request.FileSizeBytes is >= DriveSpeedTestRequest.MinFileSizeBytes and <= DriveSpeedTestRequest.MaxFileSizeBytes
         && request.FileSizeBytes * request.FileCount <= DriveSpeedTestRequest.MaxTotalBytes;

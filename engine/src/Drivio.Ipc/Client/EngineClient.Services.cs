@@ -735,7 +735,7 @@ public sealed partial class EngineClient
 
         public ValueTask<DriveSpeedTestResult> RunSpeedTestAsync(DriveSpeedTestRequest request,
             IProgress<DriveSpeedTestProgress>? progress, CancellationToken cancellationToken) =>
-            client.InvokeAsync(ControlMethods.RunDriveSpeedTest, request, cancellationToken,
+            client.InvokeAsync(ControlMethods.SpeedTestMethod(request), request, cancellationToken,
                 progress: ProgressOf(ControlEvents.DriveSpeedTestProgress, progress));
 
         public ValueTask<EngineResult> CancelSpeedTestAsync(DriveSpeedTestControlRequest request, CancellationToken cancellationToken) =>

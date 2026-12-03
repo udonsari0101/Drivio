@@ -1,3 +1,4 @@
+using System.IO;
 using Drivio.Core.Drives;
 using Drivio.Core.Engine;
 using Drivio.Core.Storage;
@@ -12,13 +13,14 @@ internal enum SpeedTestFileUnit
     GiB = 1024 * 1024 * 1024,
 }
 
-internal sealed class DriveSpeedTestModel(DriveDefinition drive, IDriveItemService items, ILocalizer text,
+internal sealed class DriveSpeedTestModel(DriveSnapshot drive, IDriveItemService items, ILocalizer text,
     Action<EngineException>? onEngineError = null)
 {
     private Guid _runId;
     private int _fileCount;
     private long _fileSizeBytes;
     private bool _trashDisabled;
+    private string? _folderPath = "/";
     private bool _running;
     private bool _cancelling;
     private bool _cancelRequested;
@@ -32,9 +34,17 @@ internal sealed class DriveSpeedTestModel(DriveDefinition drive, IDriveItemServi
 
     public static string Title(ILocalizer localizer) => IsKorean(localizer) ? "속도 테스트" : "Speed test";
 
-    public bool RequiresTrashConfirmation => DriveSpeedTestRequest.RequiresServerTrashConfirmation(drive);
+    public bool RequiresTrashConfirmation => DriveSpeedTestRequest.RequiresServerTrashConfirmation(drive.Definition);
+    public string MountRoot { get; } = drive.Status.Mount?.RootPath ?? drive.Definition.Mount.GetMountPointText();
+    public string FolderLabel => Local("Test folder", "테스트 폴더");
+    public string Browse => Local("Browse…", "찾아보기…");
+    public string FolderHint => Local("Choose a folder on this drive.", "이 드라이브 안의 폴더를 선택하세요.");
+    public string PickerUnavailable => Local("Enter the folder path directly.", "폴더 경로를 직접 입력하세요.");
+    public string? PendingFolder => NeedsCleanup && _folderPath is not null
+        ? Path.Combine(MountRoot, _folderPath[1..].Replace('/', Path.DirectorySeparatorChar)) : null;
+    public bool TrashDisabled => _trashDisabled;
     public bool Busy => _running || _cancelling || _retryingCleanup;
-    public bool CanStart => !Busy && !NeedsCleanup && ValidPlan && TrashConfirmed;
+    public bool CanStart => !Busy && !NeedsCleanup && ValidPlan && _folderPath is not null && TrashConfirmed;
     public bool CanCancel => _running && !_cancelRequested && _progress?.Phase != DriveSpeedTestPhase.CleaningUp;
     public bool NeedsCleanup => _result?.CleanupError is not null;
     public bool CanRetryCleanup => !Busy && NeedsCleanup && TrashConfirmed;
@@ -52,8 +62,8 @@ internal sealed class DriveSpeedTestModel(DriveDefinition drive, IDriveItemServi
         "Drivio uploads temporary test files, downloads them, then permanently deletes them.",
         "Drivio가 시험 파일을 업로드하고 다운로드한 뒤 영구 삭제합니다.");
     public string TrashConfirmation => Local(
-        "I have disabled the server’s trash or recycle bin for this drive’s folder.",
-        "이 드라이브의 폴더에 적용되는 서버 휴지통을 껐습니다.");
+        "The server’s recycle bin is disabled for the selected test folder.",
+        "선택한 테스트 폴더에 적용되는 서버 휴지통이 꺼져 있습니다.");
     public string SmallFiles => Local("Small files", "작은 파일 여러 개");
     public string LargeFiles => Local("Large files", "큰 파일 여러 개");
     public string FileCount => Local("Number of files", "파일 개수");
@@ -102,7 +112,7 @@ internal sealed class DriveSpeedTestModel(DriveDefinition drive, IDriveItemServi
         }
     }
 
-    public string Message => _failure
+    public string Message => _folderPath is null ? FolderHint : _failure
         ?? (_result?.CleanupError is { } cleanup ? text.GetText(cleanup) : null)
         ?? (_result?.Error is { } error ? text.GetText(error) : string.Empty);
 
@@ -142,6 +152,32 @@ internal sealed class DriveSpeedTestModel(DriveDefinition drive, IDriveItemServi
         Notify();
     }
 
+    public void SelectFolder(string path)
+    {
+        if (Busy || NeedsCleanup) return;
+        _folderPath = null;
+        _trashDisabled = false;
+        _failure = null;
+        if (Path.IsPathFullyQualified(path) && Path.IsPathFullyQualified(MountRoot))
+        {
+            try
+            {
+                string relative = Path.GetRelativePath(MountRoot, path).Replace(Path.DirectorySeparatorChar, '/');
+                string candidate = relative == "." ? "/" : "/" + relative.TrimEnd('/');
+                if (!Path.IsPathRooted(relative) && DriveSpeedTestRequest.IsValidFolderPath(candidate))
+                    _folderPath = candidate;
+            }
+            catch (Exception error) when (error is ArgumentException or IOException or NotSupportedException) { }
+        }
+        Notify();
+    }
+
+    public void ReportPickerFailure()
+    {
+        _failure = PickerUnavailable;
+        Notify();
+    }
+
     public async Task RunAsync()
     {
         if (!CanStart)
@@ -158,11 +194,12 @@ internal sealed class DriveSpeedTestModel(DriveDefinition drive, IDriveItemServi
 
         var request = new DriveSpeedTestRequest
         {
-            DriveId = drive.Id,
+            DriveId = drive.Definition.Id,
             RunId = _runId,
             FileCount = _fileCount,
             FileSizeBytes = _fileSizeBytes,
             ServerTrashDisabled = _trashDisabled,
+            FolderPath = _folderPath!,
         };
         var progress = new Progress<DriveSpeedTestProgress>(value =>
         {
@@ -175,6 +212,11 @@ internal sealed class DriveSpeedTestModel(DriveDefinition drive, IDriveItemServi
         try
         {
             _result = await items.RunSpeedTestAsync(request, progress, CancellationToken.None);
+            if (_result.CleanupError is not null && (_result.CleanupFolderPath ?? "/") != _folderPath)
+            {
+                _folderPath = _result.CleanupFolderPath ?? "/";
+                _trashDisabled = false;
+            }
         }
         catch (EngineException exception)
         {
@@ -258,7 +300,7 @@ internal sealed class DriveSpeedTestModel(DriveDefinition drive, IDriveItemServi
 
     private DriveSpeedTestControlRequest Control(Guid runId) => new()
     {
-        DriveId = drive.Id,
+        DriveId = drive.Definition.Id,
         RunId = runId,
         ServerTrashDisabled = _trashDisabled,
     };

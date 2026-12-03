@@ -340,10 +340,10 @@ internal static class ControlHandlers
             ControlMethods.RunItemOperation,
             (c, r, ct) => c.Engine.Items.RunOperationAsync(r, c.Progress(ControlEvents.ItemProgress), ct),
             (_, _, _) => ValueTask.FromResult(LockedItemOperation()));
-        table.Add(
-            ControlMethods.RunDriveSpeedTest,
-            (c, r, ct) => c.Engine.Items.RunSpeedTestAsync(r, c.Progress(ControlEvents.DriveSpeedTestProgress), ct),
-            (_, _, _) => ValueTask.FromResult(new DriveSpeedTestResult { Error = LockAnswers.LockedError() }));
+        foreach (var method in new[] { ControlMethods.RunDriveSpeedTest, ControlMethods.RunDriveFolderSpeedTest })
+            table.Add(method,
+                (c, r, ct) => c.Engine.Items.RunSpeedTestAsync(r, c.Progress(ControlEvents.DriveSpeedTestProgress), ct),
+                (_, _, _) => ValueTask.FromResult(new DriveSpeedTestResult { Error = LockAnswers.LockedError() }));
         table.Add(ControlMethods.CancelDriveSpeedTest, (c, r, ct) => c.Engine.Items.CancelSpeedTestAsync(r, ct));
         table.Add(
             ControlMethods.RetryDriveSpeedTestCleanup,

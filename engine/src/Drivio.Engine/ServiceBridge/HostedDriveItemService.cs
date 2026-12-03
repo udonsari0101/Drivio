@@ -49,7 +49,7 @@ internal sealed class HostedDriveItemService(IDriveItemService local, DriveManag
     public ValueTask<DriveSpeedTestResult> RunSpeedTestAsync(DriveSpeedTestRequest request,
         IProgress<DriveSpeedTestProgress>? progress, CancellationToken cancellationToken) =>
         drives.IsServiceHosted(request.DriveId)
-            ? service.ForwardAsync(ControlMethods.RunDriveSpeedTest, request, progress is null ? null
+            ? service.ForwardAsync(ControlMethods.SpeedTestMethod(request), request, progress is null ? null
                 : payload => progress.Report(IpcSerializer.FromPayload<DriveSpeedTestProgress>(IpcChannel.Control, payload)), cancellationToken)
             : local.RunSpeedTestAsync(request, progress, cancellationToken);
 

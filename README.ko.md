@@ -12,7 +12,7 @@
 
 - **Windows 설치판**. `Drivio-Setup-*.exe`를 실행하면 필요한 .NET Desktop Runtime과 WinFsp 2.2도 설치합니다. **Options**에서 설치 폴더, 바로가기, Windows 로그인 시 자동 실행을 선택할 수 있습니다.
 - **Windows 포터블**. 쓰기 가능한 폴더에 ZIP을 풀고 [WinFsp 2.2 이상](https://github.com/winfsp/winfsp/releases/tag/v2.2)을 설치한 뒤 `Drivio-Portable.cmd`를 실행합니다. 프로필은 같은 위치의 `data` 폴더에 저장됩니다.
-- **Linux 설치판**. Debian·Ubuntu에서는 다운로드 폴더에서 `sudo apt install ./drivio-0.1.16-linux-x64.deb`를 실행합니다. ARM 기기는 파일명의 `x64`를 `arm64`로 바꿉니다. APT가 FUSE 3도 함께 설치합니다.
+- **Linux 설치판**. Debian·Ubuntu에서는 다운로드 폴더에서 `sudo apt install ./drivio-0.1.17-linux-x64.deb`를 실행합니다. ARM 기기는 파일명의 `x64`를 `arm64`로 바꿉니다. APT가 FUSE 3도 함께 설치합니다.
 - **macOS 설치판**. Apple Silicon용(`arm64`) 또는 Intel용(`x64`) PKG를 설치하고 응용 프로그램에서 Drivio를 엽니다. 공식 비상업 배포판은 필요한 macFUSE를 같은 설치 과정에서 함께 설치합니다. 확장 승인이 필요하면 **설정 → 일반 → macFUSE 설정… → 시스템 설정 열기**에서 macOS 안내를 따릅니다.
 - **Linux·macOS 포터블**. 쓰기 가능한 폴더에 압축을 풀고 `./drivio-portable`을 실행합니다. Linux에서 FUSE 3가 없으면 실행기가 패키지 설치를 제안합니다. 터미널에서 Linux는 `./setup-fuse`, macOS는 `./drivio-cli-portable setup-driver`로 설치를 다시 열 수 있습니다.
 
@@ -83,7 +83,7 @@ WireGuard는 WebDAV, SFTP, 호환되는 클라우드·오브젝트 저장소의 
 | **백그라운드 업로드** | **드라이브 옵션 → 전송**에서 설정합니다. 파일을 닫아도 Drivio가 변경 내용을 계속 올립니다. 저장소에 반영됐는지는 **활동 → 업로드 대기 목록**에서 확인합니다. |
 | **업로드 대기와 충돌 처리** | **활동 → 업로드 대기 목록**에서 실패한 전송을 다시 시도하거나 변경 내용을 다른 위치에 저장할 수 있습니다. 파일이 충돌하면 내 버전을 올리거나 두 버전을 모두 보존할 수 있습니다. |
 | **대역폭 제한** | **드라이브 옵션 → 전송**에서 드라이브별 다운로드와 업로드 속도 상한을 각각 정합니다. |
-| **속도 테스트** | 지원되는 연결된 드라이브의 메뉴에서 **속도 테스트**를 엽니다. 작은 파일 또는 큰 파일 묶음을 고르거나 개수와 크기를 지정합니다. 업로드와 다운로드 결과를 각각 확인할 수 있습니다. |
+| **속도 테스트** | 드라이브 메뉴에서 **속도 테스트**를 열고, **찾아보기**로 드라이브 안의 쓰기 가능한 폴더를 선택하거나 전체 경로를 입력합니다. 파일 개수와 크기를 정해 업로드·다운로드 속도를 각각 측정합니다. |
 | **읽기·쓰기 캐시** | **설정 → 캐시**에서 캐시 폴더와 읽기·쓰기 보존 시간을 고릅니다. Windows에서는 드라이브별 캐시 크기를 제한하고 캐시 파일을 조회하거나 정리할 수 있습니다. 프로필을 옮기기 전에 업로드 대기 목록을 확인합니다. |
 | **캐시 암호화** | Windows 앱의 **설정 → 캐시**에서 켭니다. 캐시 디스크가 Windows 파일 암호화(EFS)를 지원하면 새로 저장되는 캐시 파일을 암호화합니다. |
 | **미리 보기와 새로 고침** | **드라이브 옵션 → 파일**에서 미리 보기, 지원되는 파일 메타데이터 유지, 원격 목록의 백그라운드 갱신을 설정합니다. |
@@ -149,7 +149,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\engine\installer\build.ps1
 대상 OS에서 .NET 10 SDK, Go 1.27.4 이상, C 도구로 빌드합니다. Linux는 FUSE 3 개발 헤더와 `pkg-config`가 필요하며 macOS는 macFUSE SDK가 필요합니다. 포터블만 빌드하려면 `--portable-only`를 추가합니다.
 
 ```sh
-sh packaging/unix/build.sh 0.1.16 artifacts/release
+sh packaging/unix/build.sh 0.1.17 artifacts/release
 ```
 
 GitHub Actions의 **Build release packages**에서 각 운영체제용 설치 파일을 빌드하고 검사합니다. macOS 빌드에 `DRIVIO_BUNDLE_MACFUSE=1`을 지정하면 PKG에서 Drivio와 macFUSE를 함께 설치하며 포터블에도 공식 서명 설치 파일을 포함합니다. 비상업 배포이거나 공급자의 서면 허가가 있을 때 사용할 수 있습니다. [macFUSE 라이선스](https://github.com/macfuse/macfuse/blob/master/LICENSE.txt)

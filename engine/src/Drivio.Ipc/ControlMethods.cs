@@ -438,6 +438,15 @@ public static class ControlMethods
         DefineItem<DriveSpeedTestRequest, DriveSpeedTestResult>(
             "items.speedtest.run", "IDriveItemService.RunSpeedTestAsync", Long, ControlEvents.DriveSpeedTestProgress);
 
+    /// <summary>A separate method prevents older hosts from ignoring the folder and writing to the drive root.</summary>
+    public static IpcMethod<DriveSpeedTestRequest, DriveSpeedTestResult> RunDriveFolderSpeedTest { get; } =
+        DefineItem<DriveSpeedTestRequest, DriveSpeedTestResult>(
+            "items.speedtest.folder.run", "IDriveItemService.RunSpeedTestAsync", Long, ControlEvents.DriveSpeedTestProgress);
+
+    /// <summary>Selects the wire method for either a root or a folder test.</summary>
+    public static IpcMethod<DriveSpeedTestRequest, DriveSpeedTestResult> SpeedTestMethod(DriveSpeedTestRequest request) =>
+        request.FolderPath == "/" ? RunDriveSpeedTest : RunDriveFolderSpeedTest;
+
     /// <summary>Stops the transfers of a running speed test and lets it complete cleanup, even while locked.</summary>
     public static IpcMethod<DriveSpeedTestControlRequest, EngineResult> CancelDriveSpeedTest { get; } =
         Define<DriveSpeedTestControlRequest, EngineResult>("items.speedtest.cancel", "IDriveItemService.CancelSpeedTestAsync");

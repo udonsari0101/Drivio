@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Drivio.Core.Drives;
 using Drivio.Core.Engine;
@@ -18,7 +19,14 @@ internal static class DriveSpeedTestDialog
         if (lockToken.IsCancellationRequested || owner.Engine is not { } engine || !DriveSpeedTestRequest.CanRun(drive))
             return;
 
-        var model = new DriveSpeedTestModel(drive.Definition, engine.Items, owner.Localizer);
+        var model = new DriveSpeedTestModel(drive, engine.Items, owner.Localizer);
+        var folder = new TextBox { Text = model.MountRoot };
+        var browse = Ui.Button("DriveSpeedTest_Browse", model.Browse, "dialog");
+        browse.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom;
+        var location = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        location.Children.Add(Field("Folder", model.FolderLabel, folder));
+        Grid.SetColumn(browse, 1);
+        location.Children.Add(browse);
         var count = new TextBox { Width = 90, MaxLength = 3 };
         var size = new TextBox { Width = 90, MaxLength = 9 };
         var unit = new ComboBox { Width = 90, ItemsSource = Enum.GetValues<SpeedTestFileUnit>() };
@@ -48,7 +56,7 @@ internal static class DriveSpeedTestDialog
         AutomationProperties.SetAutomationId(progress, "DriveSpeedTest_Progress");
         AutomationProperties.SetAutomationId(status, "DriveSpeedTest_Status");
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
-        var parameters = new StackPanel { Spacing = 8, Children = { presets, fields, plan } };
+        var parameters = new StackPanel { Spacing = 8, Children = { location, presets, fields, plan } };
         var body = new StackPanel
         {
             Spacing = 10,
@@ -65,9 +73,39 @@ internal static class DriveSpeedTestDialog
         AutomationProperties.SetAutomationId(dialog, "DriveSpeedTest_Dialog");
         bool closingForLock = false;
 
+        browse.Click += async (_, _) =>
+        {
+            try
+            {
+                using var root = await dialog.StorageProvider.TryGetFolderFromPathAsync(model.MountRoot);
+                var selected = await dialog.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                {
+                    Title = model.FolderLabel, SuggestedStartLocation = root,
+                });
+                using var picked = selected.FirstOrDefault();
+                if (picked?.TryGetLocalPath() is { } path && !lockToken.IsCancellationRequested)
+                    folder.Text = path;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                model.ReportPickerFailure();
+            }
+        };
+        folder.TextChanged += (_, _) =>
+        {
+            if (model.NeedsCleanup) return;
+            trashDisabled.IsChecked = false;
+            model.SelectFolder(folder.Text ?? string.Empty);
+        };
+
         void Refresh()
         {
             parameters.IsEnabled = !model.Busy && !model.NeedsCleanup;
+            if (model.PendingFolder is { } original)
+            {
+                if (folder.Text != original) folder.Text = original;
+                if (trashDisabled.IsChecked != model.TrashDisabled) trashDisabled.IsChecked = model.TrashDisabled;
+            }
             trashDisabled.IsEnabled = !model.Busy;
             plan.Text = model.Plan;
             start.IsEnabled = model.CanStart;
