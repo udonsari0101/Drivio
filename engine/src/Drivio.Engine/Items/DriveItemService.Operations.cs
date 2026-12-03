@@ -109,7 +109,8 @@ internal sealed partial class DriveItemService
         }
 
         DriveDefinition definition = anchor.Drive.Definition;
-        bool ask = request.Conflict is null && definition.Advanced.QuickOperationConflict == QuickOperationConflictPolicy.Ask
+        // A headless caller cannot show Explorer's conflict picker. Never overwrite on its behalf.
+        bool failOnNameConflict = request.Conflict is null && definition.Advanced.QuickOperationConflict == QuickOperationConflictPolicy.Ask
             && request.Kind is ItemOperationKind.Copy or ItemOperationKind.Move;
         BulkConflictPolicy conflict = request.Conflict ?? definition.Advanced.QuickOperationConflict switch
         {
@@ -159,7 +160,7 @@ internal sealed partial class DriveItemService
                 && (bulk.SupportedActions & (request.Kind == ItemOperationKind.Copy ? BulkActions.Copy : BulkActions.Move)) != 0)
             {
                 BulkTransferDispatch dispatch = await TryRunBulkTransferAsync(bulk, request.Kind, sources, request.Sources,
-                    destinationItem!, request.Destination!, conflict, ask, request.SupportsConflictPrompts, parallelism, anchor.Drive.Id, tracker,
+                    destinationItem!, request.Destination!, conflict, failOnNameConflict, parallelism, anchor.Drive.Id, tracker,
                     cancellationToken).ConfigureAwait(false);
                 handledByBulk = dispatch == BulkTransferDispatch.Handled;
                 if (!handledByBulk)
@@ -190,7 +191,7 @@ internal sealed partial class DriveItemService
                 {
                     try
                     {
-                        await ProcessItemAsync(request, sourcePath, source, anchor, destination, destinationItem, conflict, ask, deleteMode, tracker, cancellationToken).ConfigureAwait(false);
+                        await ProcessItemAsync(request, sourcePath, source, anchor, destination, destinationItem, conflict, failOnNameConflict, deleteMode, tracker, cancellationToken).ConfigureAwait(false);
                     }
                     finally
                     {
@@ -225,20 +226,17 @@ internal sealed partial class DriveItemService
             ItemOperationKind.Delete => "delete",
             _ => "copy",
         };
-        if (result.Conflicts.Count == 0)
+        _engine.Notices.RaiseVolume(EngineNotification.Create(EngineNotificationKind.QuickOperationCompleted, anchor.Drive.Id, _engine.Time) with
         {
-            _engine.Notices.RaiseVolume(EngineNotification.Create(EngineNotificationKind.QuickOperationCompleted, anchor.Drive.Id, _engine.Time) with
+            Arguments = new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                Arguments = new Dictionary<string, string>(StringComparer.Ordinal)
-                {
-                    [FileSystemStringKeys.Arguments.Operation] = operation,
-                    [FileSystemStringKeys.Arguments.Total] = result.Total.ToString(CultureInfo.InvariantCulture),
-                    [FileSystemStringKeys.Arguments.Succeeded] = result.Succeeded.ToString(CultureInfo.InvariantCulture),
-                    [FileSystemStringKeys.Arguments.Failed] = result.Failed.ToString(CultureInfo.InvariantCulture),
-                    [FileSystemStringKeys.Arguments.Skipped] = result.Skipped.ToString(CultureInfo.InvariantCulture),
-                },
-            });
-        }
+                [FileSystemStringKeys.Arguments.Operation] = operation,
+                [FileSystemStringKeys.Arguments.Total] = result.Total.ToString(CultureInfo.InvariantCulture),
+                [FileSystemStringKeys.Arguments.Succeeded] = result.Succeeded.ToString(CultureInfo.InvariantCulture),
+                [FileSystemStringKeys.Arguments.Failed] = result.Failed.ToString(CultureInfo.InvariantCulture),
+                [FileSystemStringKeys.Arguments.Skipped] = result.Skipped.ToString(CultureInfo.InvariantCulture),
+            },
+        });
         foreach (ItemFailure failure in result.Failures.Take(20))
         {
             _engine.Notices.RaiseVolume(EngineNotification.Create(EngineNotificationKind.QuickOperationItemFailed, anchor.Drive.Id, _engine.Time) with
@@ -356,7 +354,7 @@ internal sealed partial class DriveItemService
     private async Task<BulkTransferDispatch> TryRunBulkTransferAsync(
         IBulkOperations bulk, ItemOperationKind kind, IReadOnlyList<ItemTarget> sources,
         IReadOnlyList<string> paths, StorageItem destination, string destinationPath,
-        BulkConflictPolicy conflict, bool ask, bool supportsConflictPrompts, int parallelism, Guid driveId, OperationTracker tracker,
+        BulkConflictPolicy conflict, bool failOnNameConflict, int parallelism, Guid driveId, OperationTracker tracker,
         CancellationToken cancellationToken)
     {
         var ready = new List<(ItemId Id, string Path)>();
@@ -376,9 +374,9 @@ internal sealed partial class DriveItemService
                 StorageItem item = await ResolveItemAsync(sources[index], cancellationToken).ConfigureAwait(false);
                 if (!seen.Add(item.Id))
                     return BulkTransferDispatch.FallbackSequential; // The bulk contract forbids duplicate handles.
-                // A partially processed folder must never be replayed to resolve one descendant.
-                // Non-colliding files retain the provider's bulk API, even when prompting is enabled.
-                if ((ask && item.IsFolder) || (kind == ItemOperationKind.Copy && item.ParentId == destination.Id))
+                // A bulk Skip can hide a nested collision. Check folders individually when the caller
+                // requires a conflict error. Files can still use the provider's bulk endpoint.
+                if ((failOnNameConflict && item.IsFolder) || (kind == ItemOperationKind.Copy && item.ParentId == destination.Id))
                     return BulkTransferDispatch.FallbackSequential;
                 if (kind == ItemOperationKind.Move && item.ParentId == destination.Id)
                     sameParentMoves.Add(paths[index]);
@@ -443,15 +441,15 @@ internal sealed partial class DriveItemService
             BulkResult result = kind == ItemOperationKind.Copy
                 ? await bulk.CopyAsync(ids, destination.Id, options, progress, cancellationToken).ConfigureAwait(false)
                 : await bulk.MoveAsync(ids, destination.Id, options, progress, cancellationToken).ConfigureAwait(false);
-            RecordBulkTransferResult(result, ready, driveId, tracker, ask, supportsConflictPrompts, cancellationToken);
+            RecordBulkTransferResult(result, ready, driveId, tracker, failOnNameConflict, cancellationToken);
         }
         catch (BulkPartialCancellationException exception)
         {
-            RecordBulkTransferResult(exception.PartialResult, ready, driveId, tracker, ask, supportsConflictPrompts, cancellationToken);
+            RecordBulkTransferResult(exception.PartialResult, ready, driveId, tracker, failOnNameConflict, cancellationToken);
         }
         catch (BulkPartialStorageException exception)
         {
-            RecordBulkTransferResult(exception.PartialResult, ready, driveId, tracker, ask, supportsConflictPrompts, cancellationToken);
+            RecordBulkTransferResult(exception.PartialResult, ready, driveId, tracker, failOnNameConflict, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -468,7 +466,7 @@ internal sealed partial class DriveItemService
     }
 
     private static void RecordBulkTransferResult(BulkResult result, IReadOnlyList<(ItemId Id, string Path)> ready,
-        Guid driveId, OperationTracker tracker, bool ask, bool supportsConflictPrompts, CancellationToken cancellationToken)
+        Guid driveId, OperationTracker tracker, bool failOnNameConflict, CancellationToken cancellationToken)
     {
         for (int index = 0; index < ready.Count; index++)
         {
@@ -486,16 +484,12 @@ internal sealed partial class DriveItemService
                 case BulkItemOutcome.Succeeded:
                     tracker.Succeeded(path);
                     break;
-                case BulkItemOutcome.Skipped when ask:
-                case BulkItemOutcome.Failed when ask && item.Error?.Kind == StorageErrorKind.AlreadyExists:
-                    if (supportsConflictPrompts)
-                        tracker.NeedsDecision(path);
-                    else
-                        tracker.Failed(path, EngineError.FromStorage(new StorageError
-                        {
-                            Kind = StorageErrorKind.AlreadyExists,
-                            Message = "The destination item already exists.",
-                        }, driveId));
+                case BulkItemOutcome.Skipped when failOnNameConflict:
+                    tracker.Failed(path, EngineError.FromStorage(new StorageError
+                    {
+                        Kind = StorageErrorKind.AlreadyExists,
+                        Message = "The destination item already exists.",
+                    }, driveId));
                     break;
                 case BulkItemOutcome.Skipped:
                     tracker.Skipped(path);
@@ -520,7 +514,7 @@ internal sealed partial class DriveItemService
 
     private async Task ProcessItemAsync(
         ItemOperationRequest request, string sourcePath, ItemTarget? source, ItemTarget anchor, ItemTarget? destination,
-        StorageItem? destinationItem, BulkConflictPolicy conflict, bool ask, DeleteMode deleteMode, OperationTracker tracker, CancellationToken cancellationToken)
+        StorageItem? destinationItem, BulkConflictPolicy conflict, bool failOnNameConflict, DeleteMode deleteMode, OperationTracker tracker, CancellationToken cancellationToken)
     {
         IStorageProvider provider = anchor.Connection.Provider;
         try
@@ -533,8 +527,8 @@ internal sealed partial class DriveItemService
             bool skipped = request.Kind switch
             {
                 ItemOperationKind.Delete => await DeleteAsync(provider, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), deleteMode, cancellationToken).ConfigureAwait(false),
-                ItemOperationKind.Copy => await CopyAsync(provider, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), destinationItem!, ask ? null : conflict, tracker, cancellationToken).ConfigureAwait(false),
-                ItemOperationKind.Move => await MoveAsync(provider, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), destinationItem!, ask ? null : conflict, cancellationToken).ConfigureAwait(false),
+                ItemOperationKind.Copy => await CopyAsync(provider, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), destinationItem!, failOnNameConflict ? null : conflict, tracker, cancellationToken).ConfigureAwait(false),
+                ItemOperationKind.Move => await MoveAsync(provider, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), destinationItem!, failOnNameConflict ? null : conflict, cancellationToken).ConfigureAwait(false),
                 ItemOperationKind.Download => await DownloadAsync(provider, anchor.Connection.Session, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), request.Destination!, conflict, tracker, cancellationToken).ConfigureAwait(false),
                 _ => await UploadAsync(provider, anchor.Connection.Session, sourcePath, destinationItem!, conflict, tracker, cancellationToken).ConfigureAwait(false),
             };
@@ -547,10 +541,6 @@ internal sealed partial class DriveItemService
             {
                 tracker.Succeeded(sourcePath);
             }
-        }
-        catch (StorageException exception) when (ask && request.SupportsConflictPrompts && exception.Kind == StorageErrorKind.AlreadyExists)
-        {
-            tracker.NeedsDecision(sourcePath);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -988,7 +978,6 @@ internal sealed partial class DriveItemService
         private readonly IProgress<ItemOperationProgress>? _progress;
         private readonly TimeProvider _time;
         private readonly List<ItemFailure> _failures = [];
-        private readonly List<string> _conflicts = [];
         private long _total;
         private long _done;
         private int _topLevelTotal;
@@ -1079,12 +1068,6 @@ internal sealed partial class DriveItemService
             Send(force: false);
         }
 
-        public void NeedsDecision(string source)
-        {
-            lock (_gate)
-                _conflicts.Add(source);
-        }
-
         public void Failed(string source, EngineError error)
         {
             var failure = new ItemFailure(source, error);
@@ -1106,7 +1089,7 @@ internal sealed partial class DriveItemService
             lock (_gate)
             {
                 _state = state;
-                int counted = _succeeded + _failed + _skipped + _conflicts.Count;
+                int counted = _succeeded + _failed + _skipped;
                 if (state == ItemOperationState.Cancelled && counted < _topLevelTotal)
                 {
                     _skipped += _topLevelTotal - counted;
@@ -1124,7 +1107,6 @@ internal sealed partial class DriveItemService
                     Failed = _failed,
                     Skipped = _skipped,
                     Failures = [.. _failures],
-                    Conflicts = [.. _conflicts],
                 };
             }
         }

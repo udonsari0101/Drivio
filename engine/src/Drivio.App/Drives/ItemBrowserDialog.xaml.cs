@@ -3,6 +3,8 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.ComponentModel;
 using System.Windows.Input;
+using System.Windows.Interop;
+using Drivio.Windows;
 using MahApps.Metro.Controls;
 using Drivio.App.Shell.Dialogs;
 using Drivio.Core.Drives;
@@ -21,7 +23,8 @@ internal sealed class ItemBrowserLauncher(DriveScreenServices services) : IItemB
         var dialog = new ItemBrowserDialog { Owner = Application.Current?.MainWindow };
         IDialogService dialogs = services.Dialogs is MetroDialogService metro ? metro.ForWindow(dialog) : services.Dialogs;
         var model = new ItemBrowserViewModel(drive, services.Session, new MountedItemBrowserFileSource(),
-            dialogs, services.Shell, services.Localizer, new ItemShareLinkInteraction(dialog, services.Localizer));
+            dialogs, services.Shell, services.Localizer, new ItemShareLinkInteraction(dialog, services.Localizer),
+            (kind, sources, destination) => ExplorerFileOperation.Transfer(new WindowInteropHelper(dialog).Handle, kind, sources, destination));
         dialog.SetModel(model);
         dialog.ContentRendered += LoadFirstFolder;
         dialog.ShowDialog();

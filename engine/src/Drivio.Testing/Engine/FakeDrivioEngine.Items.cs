@@ -759,6 +759,7 @@ public sealed partial class FakeDrivioEngine
                 Verbs = Verbs(target),
                 ShareLinks = target.Provider.GetFeature<IShareLinkOperations>()?.Support,
                 DefaultAction = engine.SettingsImpl.Stored.QuickOperations.DefaultAction,
+                ConflictPolicy = target.Drive.Definition.Advanced.QuickOperationConflict,
                 Roots = [.. RootsOf(target.Drive.Status.Mount!)],
             };
         }

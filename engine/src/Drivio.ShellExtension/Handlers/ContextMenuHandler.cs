@@ -252,7 +252,7 @@ internal sealed partial class ContextMenuHandler : IShellExtInit, IContextMenu3,
         QuickOperationDefaultAction action = selection.Marker.Capabilities.DefaultAction;
         if (!defaultOnly)
         {
-            if (preferred is not null && action == QuickOperationDefaultAction.Storage)
+            if (preferred is not null && action == QuickOperationDefaultAction.Storage && !MenuModel.UsesExplorerTransfer(selection, preferred.Operation))
             {
                 preferred.IsDefault = true;
             }
@@ -260,8 +260,9 @@ internal sealed partial class ContextMenuHandler : IShellExtInit, IContextMenu3,
             return entries;
         }
 
-        if (preferred is null || action == QuickOperationDefaultAction.System)
+        if (preferred is null || action == QuickOperationDefaultAction.System || MenuModel.UsesExplorerTransfer(selection, preferred.Operation))
         {
+            // Windows owns this drop, including its progress and conflict prompts.
             return [];
         }
 

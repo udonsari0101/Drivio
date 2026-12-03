@@ -101,6 +101,10 @@ public sealed record DriveItemCapabilities
     /// </summary>
     public QuickOperationDefaultAction DefaultAction { get; init; } = QuickOperationDefaultAction.Ask;
 
+    /// <summary>The drive's name-conflict policy. Ask uses the Windows copy engine for Explorer transfers.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<QuickOperationConflictPolicy>))]
+    public QuickOperationConflictPolicy ConflictPolicy { get; init; } = QuickOperationConflictPolicy.Ask;
+
     /// <summary>
     /// The spellings of the drive's root as programs see it, each with a trailing backslash: the letter root
     /// (<c>R:\</c>), the network name (<c>\\Server\Share\</c>) for a network drive, the mount folder for a
@@ -474,9 +478,6 @@ public sealed record ItemOperationRequest
     /// <summary>What to do when a target name exists; <see langword="null"/> uses the drive's setting.</summary>
     public BulkConflictPolicy? Conflict { get; init; }
 
-    /// <summary>The caller can prompt for and retry only the source paths returned in a conflict list.</summary>
-    public bool SupportsConflictPrompts { get; init; }
-
     /// <summary>For delete: to the storage's trash or permanently; <see langword="null"/> uses the drive's delete policy.</summary>
     public DeleteMode? Delete { get; init; }
 
@@ -541,9 +542,6 @@ public sealed record ItemOperationResult
     /// <summary>The failed items, at most the first 100. Never <see langword="null"/>.</summary>
     public IReadOnlyList<ItemFailure> Failures { get; init; } = [];
 
-    /// <summary>Original source paths waiting for a conflict decision. These items have not been replaced and do not count as successes, failures, or skips.</summary>
-    public IReadOnlyList<string> Conflicts { get; init; } = [];
-
     /// <summary>A text the storage service returned for the user (version actions, commands), as is; <see langword="null"/> for none.</summary>
     public string? Message { get; init; }
 
@@ -552,7 +550,7 @@ public sealed record ItemOperationResult
 
     /// <summary>True when the operation ran to its end and no item failed.</summary>
     [JsonIgnore]
-    public bool IsCompleteSuccess => Error is null && State == ItemOperationState.Completed && Failed == 0 && Conflicts.Count == 0;
+    public bool IsCompleteSuccess => Error is null && State == ItemOperationState.Completed && Failed == 0;
 }
 
 /// <summary>A request for one page of a drive's trash.</summary>

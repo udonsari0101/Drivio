@@ -1,4 +1,5 @@
 using Drivio.Core.Engine;
+using Drivio.Core.FileSystem;
 using Drivio.Core.Storage;
 
 namespace Drivio.ShellExtension.Shell;
@@ -99,6 +100,9 @@ internal static class MenuModel
     /// <returns>The entry, or <see langword="null"/> when none matches the effect.</returns>
     public static MenuItem? DefaultDropEntry(List<MenuItem> entries, Selection selection, bool control, bool shift)
     {
+        if (control && shift)
+            return null; // Explorer creates a shortcut.
+
         ItemOperationKind wanted = selection.Drop switch
         {
             DropKind.Internal => control ? ItemOperationKind.Copy : shift ? ItemOperationKind.Move
@@ -114,6 +118,11 @@ internal static class MenuModel
 
         return entries.Find(entry => entry.Operation == wanted);
     }
+
+    /// <summary>Explorer owns the whole in-drive transfer when it must ask about duplicate names.</summary>
+    public static bool UsesExplorerTransfer(Selection selection, ItemOperationKind? kind) =>
+        kind is ItemOperationKind.Copy or ItemOperationKind.Move
+        && selection.Marker.Capabilities.ConflictPolicy == QuickOperationConflictPolicy.Ask;
 
     /// <summary>The menu of selected items or of a folder's background: the engine's entries for the selection, then quick delete.</summary>
     /// <param name="selection">The selection.</param>

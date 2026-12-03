@@ -127,6 +127,14 @@ internal static class VerbRunner
             return Win32.S_OK; // The user cancelled the choice of the target folder.
         }
 
+        if (sources.Count > 0 && destination is not null && MenuModel.UsesExplorerTransfer(selection, kind))
+        {
+            int hr = ui.TransferWithExplorer(owner, kind, sources, destination);
+            if (hr < 0)
+                ui.ShowError(owner, Texts.Get("ui.explorer.failed", "The action could not be completed ({0}).", $"0x{hr:X8}"));
+            return hr;
+        }
+
         if (sources.Count == 0 || !MenuModel.FitsOneRequest([.. sources, destination ?? string.Empty]))
         {
             ui.ShowError(owner, Texts.Get(EngineStringKeys.Items.TooManyItems, "Too many items are selected for one operation."));
@@ -147,29 +155,18 @@ internal static class VerbRunner
             Origin = DriveCommandOrigin.Shell,
         };
 
-        ShellCallResult<ItemOperationResult>? transportFailure = null;
-        Task<ItemOperationResult> RunRequest(ItemOperationRequest part)
+        ShellCallResult<ItemOperationResult> result;
+        using (IOperationUi progress = ui.BeginOperation(owner, kind, sources[0], destination))
         {
-            using IOperationUi progress = ui.BeginOperation(owner, kind, part.Sources[0], destination);
-            var reply = ShellPipeClient.CallWithProgress(selection.PipeName, ShellMethods.RunOperation, part, progress.Report, () => progress.IsCancelled);
-            if (reply.Value is { } value)
-                return Task.FromResult(value);
-
-            transportFailure = reply;
-            return Task.FromResult(new ItemOperationResult { State = ItemOperationState.Cancelled });
+            result = ShellPipeClient.CallWithProgress(selection.PipeName, ShellMethods.RunOperation, request, progress.Report, () => progress.IsCancelled);
         }
-
-        // The synchronous delegates keep Explorer's dialogs on this operation's STA.
-        ItemOperationResult result = ItemConflictResolver.RunAsync(request, RunRequest,
-            (source, folder, more) => Task.FromResult(ui.AskConflict(owner, source, folder, more)),
-            CancellationToken.None).GetAwaiter().GetResult();
 
         foreach (string changed in ChangedFolders(kind, sources, destination))
         {
             ui.FolderChanged(changed);
         }
 
-        return ReportOperation(transportFailure ?? new ShellCallResult<ItemOperationResult>(result, ShellCallFailure.None), ui, owner);
+        return ReportOperation(result, ui, owner);
     }
 
     /// <summary>Shows the outcome of an operation: nothing when everything went well or the user cancelled, otherwise the failure or a summary with the failed items.</summary>

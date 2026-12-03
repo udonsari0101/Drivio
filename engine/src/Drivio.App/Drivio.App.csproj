@@ -53,6 +53,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\..\ui\DriveSpeedTestModel.cs" Link="Drives\DriveSpeedTestModel.cs" />
+    <Compile Include="..\Drivio.ShellExtension\Interop\ExplorerFileOperation.cs" Link="Drives\ExplorerFileOperation.cs" />
     <ProjectReference Include="..\Drivio.Core\Drivio.Core.csproj" />
     <ProjectReference Include="..\Drivio.Ipc\Drivio.Ipc.csproj" />
     <ProjectReference Include="..\Drivio.Localization\Drivio.Localization.csproj" />

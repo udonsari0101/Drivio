@@ -102,7 +102,7 @@ Select a connected drive and open **Files, versions and trash** from its details
 | **Trash** | Browse items in the provider's trash and restore them where supported. Some providers also offer permanent deletion or restoration to another folder. |
 | **Share links** | Create, copy, or open a share link for the selected item. Link settings and revocation appear when the provider offers them. |
 | **Lock and check out** | For compatible providers, apply or release a lock manually or use the provider's check-out and check-in commands. |
-| **Quick copy, move, and delete** | Enable this under **Settings → Quick copy, move and delete** to let the storage handle supported operations from File Explorer. Choose **Ask each time** for name conflicts to replace the destination, keep both names, or skip a conflicting item during a quick copy or move. For an existing drive, disconnect it and open **Edit → Options → Quick operations**. |
+| **Quick copy, move, and delete** | Enable this under **Settings → Quick copy, move and delete**. Choose **Ask each time** for name conflicts to use Windows File Explorer’s copy and move dialog. A move within one WebDAV mount can run on the server. In this mode, a copy can pass through the PC. For an existing drive, disconnect it and open **Edit → Options → Quick operations**. |
 
 ### Activity and access controls
 

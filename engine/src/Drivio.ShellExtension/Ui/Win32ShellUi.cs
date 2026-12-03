@@ -2,6 +2,7 @@ using Drivio.Core.Engine;
 using Drivio.Core.Storage;
 using Drivio.ShellExtension.Interop;
 using Drivio.ShellExtension.Shell;
+using Drivio.Windows;
 
 namespace Drivio.ShellExtension.Ui;
 
@@ -30,8 +31,8 @@ internal sealed unsafe class Win32ShellUi : IShellUi
     public DropChoice AskDropChoice(nint owner, string quickCaption) => DropChoiceDialog.Ask(owner, quickCaption);
 
     /// <inheritdoc />
-    public ItemConflictDecision AskConflict(nint owner, string source, string destinationFolder, bool hasMoreConflicts) =>
-        new ConflictDialog(source, destinationFolder, hasMoreConflicts).Ask(owner);
+    public int TransferWithExplorer(nint owner, ItemOperationKind kind, IReadOnlyList<string> sources, string destinationFolder) =>
+        ExplorerFileOperation.Transfer(owner, kind, sources, destinationFolder);
 
     /// <inheritdoc />
     public CommandPromptAnswer? AskPrompt(nint owner, ProviderCommandPrompt prompt)

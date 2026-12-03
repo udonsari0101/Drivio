@@ -1,8 +1,12 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using CommunityToolkit.Mvvm.Input;
 using Drivio.App.Shell.Dialogs;
+using Drivio.Core.Drives;
 using Drivio.Core.Engine;
+using Drivio.Core.FileSystem;
+using Drivio.Core.Security;
 using Drivio.Core.Storage;
 using Drivio.Localization;
 
@@ -227,11 +231,21 @@ internal sealed partial class ItemBrowserViewModel
 
         string? destination = kind == ItemOperationKind.Delete ? null : _dialogs.PickFolder(new FileDialogRequest
         {
-            Title = _text[kind == ItemOperationKind.Download ? EngineStringKeys.Items.QuickDownload : EngineStringKeys.Items.QuickCopy],
+            Title = _text[EngineStringKeys.MenuVerbTitle(verb)],
             InitialDirectory = kind == ItemOperationKind.Download ? null : _root,
         });
         if (kind != ItemOperationKind.Delete && destination is null)
             return false;
+
+        var token = ActionCancellationToken;
+        if (kind is ItemOperationKind.Copy or ItemOperationKind.Move)
+        {
+            var current = _session.Drives.FirstOrDefault(drive => drive.Definition.Id == _driveId);
+            if (current?.Status.Mount is null)
+                return await ReportAsync(EngineError.Create(EngineErrorKind.NotConnected)).ConfigureAwait(true);
+            if (current.Definition.Advanced.QuickOperationConflict == QuickOperationConflictPolicy.Ask)
+                return await RunExplorerTransferAsync(items, kind, sources, destination!, token).ConfigureAwait(true);
+        }
 
         var request = new ItemOperationRequest
         {
@@ -239,41 +253,69 @@ internal sealed partial class ItemBrowserViewModel
             Sources = sources,
             Destination = destination,
         };
-        var token = ActionCancellationToken;
-        ItemOperationResult result = await ItemConflictResolver.RunAsync(request,
-            operation => items.RunOperationAsync(operation, _actionProgress, token).AsTask(),
-            (source, folder, more) => AskItemConflictAsync(source, folder, more, token), token).ConfigureAwait(true);
+        ItemOperationResult result = await items.RunOperationAsync(request, _actionProgress, token).ConfigureAwait(true);
         if (result.State == ItemOperationState.Cancelled && result.Succeeded > 0)
             return true;
         return await ReportOperationAsync(result).ConfigureAwait(true);
     }
 
-    private async Task<ItemConflictDecision> AskItemConflictAsync(string source, string folder, bool more, CancellationToken token)
+    // The app lock guards the item browser even though any process can use a mounted drive. Ask the
+    // engine about the complete selection after the folder picker closes and before handing it to Windows.
+    private async Task<bool> RunExplorerTransferAsync(IDriveItemService items, ItemOperationKind kind,
+        IReadOnlyList<string> sources, string folder, CancellationToken token)
     {
-        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(source));
-        var applyToRemaining = more ? new DialogCheckBox(_text[UiStringKeys.Items.QuickConflictApplyToAll]) : null;
-        DialogButton answer = await _dialogs.ShowMessageAsync(new MessageRequest
+        var invalid = EngineError.Create(EngineErrorKind.NotSupported, driveId: _driveId);
+        if (_explorerTransfer is null || sources.Count == 0 || sources.Sum(path => (long)path.Length) + folder.Length > IDriveItemService.MaxPathListLength)
+            return await ReportAsync(invalid).ConfigureAwait(true);
+
+        string[] paths = [.. sources, folder];
+        try
         {
-            Title = _text[UiStringKeys.Items.QuickConflictTitle],
-            Message = string.Join(Environment.NewLine,
-                _text.Format(UiStringKeys.Items.QuickConflictText, name),
-                $"{_text[UiStringKeys.Items.QuickConflictSource]}  {source}",
-                $"{_text[UiStringKeys.Items.QuickConflictDestination]}  {Path.Combine(folder, name)}"),
-            CheckBox = applyToRemaining,
-            Severity = DialogSeverity.Question,
-            PrimaryText = _text["settings.quickops.conflict.overwrite"],
-            Auxiliary1Text = _text["ui.uploads.conflict.keep.both"],
-            Auxiliary2Text = _text["settings.quickops.conflict.skip"],
-            SecondaryText = _text[UiStringKeys.Common.Cancel],
-            DefaultButton = DialogButton.Secondary,
-        }, token).ConfigureAwait(true);
-        return new ItemConflictDecision(answer switch
+            if (paths.Any(path => !Path.IsPathFullyQualified(path)))
+                return await ReportAsync(invalid).ConfigureAwait(true);
+            for (int i = 0; i < paths.Length; i++)
+                paths[i] = Path.GetFullPath(paths[i]);
+        }
+        catch (Exception error) when (error is ArgumentException or IOException or NotSupportedException)
         {
-            DialogButton.Primary => BulkConflictPolicy.Overwrite,
-            DialogButton.Auxiliary1 => BulkConflictPolicy.Rename,
-            DialogButton.Auxiliary2 => BulkConflictPolicy.Skip,
-            _ => null,
-        }, applyToRemaining?.IsChecked == true);
+            return await ReportAsync(invalid).ConfigureAwait(true);
+        }
+
+        ItemStateResult state = await items.GetStateAsync(new ItemStateRequest { Paths = paths, Parts = ItemStateParts.Basic }, token).ConfigureAwait(true);
+        if (state.Error is { } errorResult)
+            return await ReportAsync(errorResult).ConfigureAwait(true);
+        if (state.Drive is not { } drive || drive.DriveId != _driveId || state.Items.Count != paths.Length
+            || drive.IsReadOnly || !(kind == ItemOperationKind.Move ? drive.CanMove : drive.CanCopyInternal))
+            return await ReportAsync(invalid).ConfigureAwait(true);
+        for (int i = 0; i < paths.Length; i++)
+        {
+            ItemState entry = state.Items[i];
+            if (entry.Error is { } error)
+                return await ReportAsync(error).ConfigureAwait(true);
+            if (!entry.Exists || !string.Equals(entry.Path, paths[i], StringComparison.Ordinal)
+                || (i == paths.Length - 1 ? !entry.IsFolder : entry.IsRoot))
+                return await ReportAsync(invalid).ConfigureAwait(true);
+        }
+        token.ThrowIfCancellationRequested();
+        if (!AppLockPolicy.IsAllowed(_session.LockStatus.State, GuardedOperation.ItemOperations))
+            return await ReportAsync(EngineError.Create(EngineErrorKind.AppLocked)).ConfigureAwait(true);
+        if (drive.ConflictPolicy != QuickOperationConflictPolicy.Ask)
+            return await ReportOperationAsync(await items.RunOperationAsync(new ItemOperationRequest
+            {
+                Kind = kind, Sources = paths[..^1], Destination = paths[^1],
+            }, _actionProgress, token).ConfigureAwait(true)).ConfigureAwait(true);
+
+        // The native copy engine owns the progress window, cancel button and conflict decisions.
+        IsActionRunning = false;
+        CanCancelAction = false;
+        int hr = _explorerTransfer(kind, paths[..^1], paths[^1]);
+        if (hr < 0)
+        {
+            string message = Marshal.GetExceptionForHR(hr, new IntPtr(-1))?.Message ?? $"0x{hr:X8}";
+            await _dialogs.ShowMessageAsync(new MessageRequest { Message = message, Severity = DialogSeverity.Error }).ConfigureAwait(true);
+        }
+        // An abort or error can follow a successful transfer of earlier items. Refresh the listing in all cases.
+        return true;
     }
 
     private async Task<bool> RunTrashAsync(IDriveItemService items, TrashActionKind kind, bool elsewhere = false)

@@ -363,16 +363,6 @@ public static class SearchBoxAssist
 /// </summary>
 public static class DialogAssist
 {
-    /// <summary>The optional check box of the active message dialog.</summary>
-    public static readonly DependencyProperty CheckBoxProperty = DependencyProperty.RegisterAttached(
-        "CheckBox", typeof(Dialogs.DialogCheckBox), typeof(DialogAssist), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits));
-
-    /// <summary>Gets the active message's check box.</summary>
-    public static Dialogs.DialogCheckBox? GetCheckBox(DependencyObject element) => (Dialogs.DialogCheckBox?)element.GetValue(CheckBoxProperty);
-
-    /// <summary>Sets the active message's check box.</summary>
-    public static void SetCheckBox(DependencyObject element, Dialogs.DialogCheckBox? value) => element.SetValue(CheckBoxProperty, value);
-
     /// <summary>The severity of the dialog(s) under the element; <see langword="null"/> for none.</summary>
     public static readonly DependencyProperty SeverityProperty = DependencyProperty.RegisterAttached(
         "Severity", typeof(Dialogs.DialogSeverity?), typeof(DialogAssist), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits));

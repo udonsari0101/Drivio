@@ -46,8 +46,8 @@ internal interface IShellUi
     /// <summary>Asks who handles a plain drop: the quick operation, Explorer, or nobody.</summary>
     DropChoice AskDropChoice(nint owner, string quickCaption);
 
-    /// <summary>Chooses how to resolve a name collision in this copy or move.</summary>
-    ItemConflictDecision AskConflict(nint owner, string source, string destinationFolder, bool hasMoreConflicts);
+    /// <summary>Performs the selection through Windows, including its standard progress and conflict UI.</summary>
+    int TransferWithExplorer(nint owner, ItemOperationKind kind, IReadOnlyList<string> sources, string destinationFolder);
 
     /// <summary>Asks the question of a storage command; <see langword="null"/> when the user cancelled.</summary>
     CommandPromptAnswer? AskPrompt(nint owner, ProviderCommandPrompt prompt);
@@ -99,7 +99,7 @@ internal sealed class SilentShellUi : IShellUi
     public DropChoice AskDropChoice(nint owner, string quickCaption) => DropChoice.Quick;
 
     /// <inheritdoc />
-    public ItemConflictDecision AskConflict(nint owner, string source, string destinationFolder, bool hasMoreConflicts) => new(null);
+    public int TransferWithExplorer(nint owner, ItemOperationKind kind, IReadOnlyList<string> sources, string destinationFolder) => Interop.Win32.S_FALSE;
 
     /// <inheritdoc />
     public CommandPromptAnswer? AskPrompt(nint owner, ProviderCommandPrompt prompt)

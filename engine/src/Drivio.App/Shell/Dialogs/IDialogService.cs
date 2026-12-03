@@ -38,16 +38,6 @@ public enum DialogButton
     Auxiliary2 = 4,
 }
 
-/// <summary>An optional check box scoped to a single message dialog.</summary>
-public sealed class DialogCheckBox(string caption)
-{
-    /// <summary>Caption shown beside the check box.</summary>
-    public string Caption { get; } = caption;
-
-    /// <summary>Whether the user checked the box.</summary>
-    public bool IsChecked { get; set; }
-}
-
 /// <summary>A message dialog with up to four buttons. Texts are final texts (already localised).</summary>
 public sealed record MessageRequest
 {
@@ -56,9 +46,6 @@ public sealed record MessageRequest
 
     /// <summary>The message.</summary>
     public required string Message { get; init; }
-
-    /// <summary>An optional check box read by the caller after the dialog closes.</summary>
-    public DialogCheckBox? CheckBox { get; init; }
 
     /// <summary>How serious it is.</summary>
     public DialogSeverity Severity { get; init; }

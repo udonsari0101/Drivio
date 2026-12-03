@@ -1026,6 +1026,7 @@ internal sealed partial class DriveItemService : IDriveItemService, IShellChanne
             Verbs = verbs,
             ShareLinks = shareLinks,
             DefaultAction = _engine.CurrentSettings.QuickOperations.DefaultAction,
+            ConflictPolicy = drive.Definition.Advanced.QuickOperationConflict,
             Roots = drive.Status.Mount is { } mount ? GetRoots(mount) : [],
         };
     }

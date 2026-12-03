@@ -67,6 +67,8 @@ internal sealed partial class ItemBrowserViewModel : ObservableObject
     private readonly IItemShareLinkInteraction _shareLinks;
     private readonly ILocalizer _text;
     private readonly string _root;
+    private readonly Guid _driveId;
+    private readonly Func<ItemOperationKind, IReadOnlyList<string>, string, int>? _explorerTransfer;
     private readonly string _driveName;
     private readonly bool _supportsObjectRetention;
     private string? _revisionPath;
@@ -80,7 +82,8 @@ internal sealed partial class ItemBrowserViewModel : ObservableObject
     private bool _settingSelection;
 
     public ItemBrowserViewModel(DriveSnapshot drive, IEngineSession session, IItemBrowserFileSource files,
-        IDialogService dialogs, IDriveShell shell, ILocalizer text, IItemShareLinkInteraction? shareLinks = null)
+        IDialogService dialogs, IDriveShell shell, ILocalizer text, IItemShareLinkInteraction? shareLinks = null,
+        Func<ItemOperationKind, IReadOnlyList<string>, string, int>? explorerTransfer = null)
     {
         ArgumentNullException.ThrowIfNull(drive);
         _session = session;
@@ -89,6 +92,8 @@ internal sealed partial class ItemBrowserViewModel : ObservableObject
         _shell = shell;
         _shareLinks = shareLinks ?? new ItemShareLinkInteraction(null, text);
         _text = text;
+        _driveId = drive.Definition.Id;
+        _explorerTransfer = explorerTransfer;
         _root = drive.Status.Mount?.RootPath ?? throw new ArgumentException("A mounted drive is needed.", nameof(drive));
         _driveName = drive.Definition.DisplayLabel;
         _supportsObjectRetention = (drive.Definition.FindDescriptor()?.TypicalCapabilities & ProviderCapabilities.ObjectRetention) != 0;

@@ -353,6 +353,7 @@ public sealed class ShellChannelHost : IAsyncDisposable
         IsReadOnly = drive.Status.Access != DriveAccessMode.ReadWrite,
         HasCustomMenu = true,
         DefaultAction = settings.QuickOperations.DefaultAction,
+        ConflictPolicy = drive.Definition.Advanced.QuickOperationConflict,
         Roots = RootsOf(drive),
     };
 
@@ -368,7 +369,11 @@ public sealed class ShellChannelHost : IAsyncDisposable
     internal static DriveItemCapabilities Published(DriveItemCapabilities fromEngine, DriveSnapshot drive, AppSettings settings)
     {
         IReadOnlyList<string> roots = fromEngine.Roots.Count > 0 ? fromEngine.Roots : RootsOf(drive);
-        return fromEngine with { HasCustomMenu = true, Roots = roots, DefaultAction = settings.QuickOperations.DefaultAction };
+        return fromEngine with
+        {
+            HasCustomMenu = true, Roots = roots, DefaultAction = settings.QuickOperations.DefaultAction,
+            ConflictPolicy = drive.Definition.Advanced.QuickOperationConflict,
+        };
     }
 
     /// <summary>One work item of the loop: a drive, a full look at all drives, or a barrier.</summary>
@@ -465,6 +470,7 @@ public sealed class ShellChannelHost : IAsyncDisposable
                     _capabilities = _capabilities with
                     {
                         DefaultAction = host._engine.Settings.Current.QuickOperations.DefaultAction,
+                        ConflictPolicy = drive.Definition.Advanced.QuickOperationConflict,
                         IsReadOnly = _capabilities.IsReadOnly || drive.Status.Access != DriveAccessMode.ReadWrite,
                         Roots = RootsOf(drive),
                     };
