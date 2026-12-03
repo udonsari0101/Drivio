@@ -169,7 +169,8 @@ internal sealed partial class DriveItemService
 
         if (!handledByBulk)
         {
-            if (ask && sources.Select(source => VfsPath.GetName(source.SeamPath)).Distinct(StringComparer.OrdinalIgnoreCase).Count() < sources.Count)
+            if (request.Kind is ItemOperationKind.Copy or ItemOperationKind.Move
+                && sources.Select(source => VfsPath.GetName(source.SeamPath)).Distinct(StringComparer.OrdinalIgnoreCase).Count() < sources.Count)
                 parallelism = 1;
             using var limiter = new SemaphoreSlim(parallelism);
             var work = new List<Task>(request.Sources.Count);
@@ -383,7 +384,7 @@ internal sealed partial class DriveItemService
                     sameParentMoves.Add(paths[index]);
                 else
                 {
-                    if (!seenNames.Add(item.Name) && conflict is (BulkConflictPolicy.Rename or BulkConflictPolicy.Skip))
+                    if (!seenNames.Add(item.Name))
                         return BulkTransferDispatch.FallbackSequential; // Preplanned destinations can collide.
                     ready.Add((item.Id, paths[index]));
                     if (!byDisplayName.TryAdd(item.Name, paths[index]))
