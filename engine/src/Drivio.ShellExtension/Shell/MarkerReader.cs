@@ -39,7 +39,9 @@ internal static class MarkerReader
     /// <summary>Reads the marker of a folder.</summary>
     /// <param name="folder">A full path of a folder (with or without trailing backslash).</param>
     /// <returns>The marker, or <see langword="null"/> when the folder is not a folder of the product.</returns>
-    public static ShellMarker? Read(string? folder)
+    public static ShellMarker? Read(string? folder) => Read(folder, refresh: false);
+
+    internal static ShellMarker? Read(string? folder, bool refresh)
     {
         string? normalised = ShellPath.Normalise(folder);
         if (normalised is null)
@@ -48,12 +50,12 @@ internal static class MarkerReader
         }
 
         long now = Stopwatch.GetTimestamp();
-        if (Cache.TryGetValue(normalised, out CacheEntry? cached) && Stopwatch.GetElapsedTime(cached.Timestamp, now) < CacheLifetime)
+        if (!refresh && Cache.TryGetValue(normalised, out CacheEntry? cached) && Stopwatch.GetElapsedTime(cached.Timestamp, now) < CacheLifetime)
         {
             return cached.Marker;
         }
 
-        ShellMarker? marker = ProbeOverride is { } probe ? probe(normalised) : ProbeWithTimeout(normalised);
+        ShellMarker? marker = ProbeOverride is { } probe ? probe(normalised) : ProbeWithTimeout(normalised, refresh ? TimeSpan.FromSeconds(5) : ProbeTimeout);
         if (Cache.Count >= MaxCacheEntries)
         {
             Cache.Clear();
@@ -113,7 +115,7 @@ internal static class MarkerReader
         return type is Win32.DRIVE_FIXED or Win32.DRIVE_REMOTE or Win32.DRIVE_RAMDISK;
     }
 
-    private static ShellMarker? ProbeWithTimeout(string folder)
+    private static ShellMarker? ProbeWithTimeout(string folder, TimeSpan timeout)
     {
         if (!IsProbeable(folder))
         {
@@ -123,7 +125,7 @@ internal static class MarkerReader
         Task<ShellMarker?> probe = Task.Run(() => ReadFile(folder));
         try
         {
-            return probe.Wait(ProbeTimeout) ? probe.Result : null;
+            return probe.Wait(timeout) ? probe.Result : null;
         }
         catch (AggregateException)
         {

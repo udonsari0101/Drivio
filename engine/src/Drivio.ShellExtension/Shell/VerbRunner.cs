@@ -1,6 +1,7 @@
 using System.Text;
 using Drivio.Core.Drives;
 using Drivio.Core.Engine;
+using Drivio.Core.FileSystem;
 using Drivio.Core.Storage;
 using Drivio.Ipc;
 using Drivio.Ipc.Messages;
@@ -128,12 +129,7 @@ internal static class VerbRunner
         }
 
         if (sources.Count > 0 && destination is not null && MenuModel.UsesExplorerTransfer(selection, kind))
-        {
-            int hr = ui.TransferWithExplorer(owner, kind, sources, destination);
-            if (hr < 0)
-                ui.ShowError(owner, Texts.Get("ui.explorer.failed", "The action could not be completed ({0}).", $"0x{hr:X8}"));
-            return hr;
-        }
+            return TransferWithExplorer(ui, owner, kind, sources, destination);
 
         if (sources.Count == 0 || !MenuModel.FitsOneRequest([.. sources, destination ?? string.Empty]))
         {
@@ -147,8 +143,13 @@ internal static class VerbRunner
             return Win32.S_OK;
         }
 
+        bool interactive = kind is ItemOperationKind.Copy or ItemOperationKind.Move
+            && selection.Marker.Capabilities.CanDeferExplorerConflicts
+            && selection.Marker.Capabilities.ConflictPolicy == QuickOperationConflictPolicy.Ask;
         var request = new ItemOperationRequest
         {
+            DeferExplorerConflicts = interactive,
+            Conflict = interactive ? BulkConflictPolicy.Skip : null,
             Kind = kind,
             Sources = sources,
             Destination = destination,
@@ -156,9 +157,11 @@ internal static class VerbRunner
         };
 
         ShellCallResult<ItemOperationResult> result;
+        bool cancelled;
         using (IOperationUi progress = ui.BeginOperation(owner, kind, sources[0], destination))
         {
             result = ShellPipeClient.CallWithProgress(selection.PipeName, ShellMethods.RunOperation, request, progress.Report, () => progress.IsCancelled);
+            cancelled = progress.IsCancelled;
         }
 
         foreach (string changed in ChangedFolders(kind, sources, destination))
@@ -166,7 +169,33 @@ internal static class VerbRunner
             ui.FolderChanged(changed);
         }
 
-        return ReportOperation(result, ui, owner);
+        int status = ReportOperation(result, ui, owner);
+        if (!interactive || cancelled || result.Failure != ShellCallFailure.None || result.Value is not { State: ItemOperationState.Completed, Error: null } completed)
+            return status;
+        var remaining = completed.GetExplorerSources(sources);
+        if (remaining is null)
+        {
+            ui.ShowError(owner, DescribeFailure(ShellCallFailure.Broken, null));
+            return Win32.E_FAIL;
+        }
+        if (remaining.Count == 0)
+            return status;
+        var current = MarkerReader.Read(destination, refresh: true);
+        if (current?.DriveId != selection.Marker.DriveId || current.PipeName != selection.PipeName)
+        {
+            ui.ShowError(owner, DescribeFailure(ShellCallFailure.Unreachable, null));
+            return Win32.E_FAIL;
+        }
+        int native = TransferWithExplorer(ui, owner, kind, remaining, destination!);
+        return native == Win32.S_OK ? status : native;
+    }
+
+    private static int TransferWithExplorer(IShellUi ui, nint owner, ItemOperationKind kind, IReadOnlyList<string> sources, string destination)
+    {
+        int hr = ui.TransferWithExplorer(owner, kind, sources, destination);
+        if (hr < 0)
+            ui.ShowError(owner, Texts.Get("ui.explorer.failed", "The action could not be completed ({0}).", $"0x{hr:X8}"));
+        return hr;
     }
 
     /// <summary>Shows the outcome of an operation: nothing when everything went well or the user cancelled, otherwise the failure or a summary with the failed items.</summary>

@@ -1018,6 +1018,8 @@ internal sealed partial class DriveItemService : IDriveItemService, IShellChanne
             DriveId = drive.Id,
             IsReadOnly = !writable,
             CanCopyInternal = (verbs & ItemVerbs.QuickCopy) != 0,
+            CanDeferExplorerConflicts = writable && provider.Info.Family == Drivio.Core.Providers.ProviderFamilies.WebDav
+                && drive.Definition.Advanced.QuickOperations && _engine.CurrentSettings.QuickOperations.Enabled,
             CanCopyUpload = (verbs & ItemVerbs.Upload) != 0,
             CanMove = (verbs & ItemVerbs.QuickMove) != 0,
             CanDelete = (verbs & ItemVerbs.QuickDelete) != 0,

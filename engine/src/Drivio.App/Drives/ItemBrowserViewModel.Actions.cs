@@ -306,10 +306,38 @@ internal sealed partial class ItemBrowserViewModel
                 Kind = kind, Sources = paths[..^1], Destination = paths[^1],
             }, _actionProgress, token).ConfigureAwait(true)).ConfigureAwait(true);
 
-        // The native copy engine owns the progress window, cancel button and conflict decisions.
+        IReadOnlyList<string> remaining = paths[..^1];
+        if (drive.CanDeferExplorerConflicts)
+        {
+            var completed = await items.RunOperationAsync(new ItemOperationRequest
+            {
+                Kind = kind, Sources = remaining, Destination = paths[^1],
+                Conflict = BulkConflictPolicy.Skip, DeferExplorerConflicts = true,
+            }, _actionProgress, token).ConfigureAwait(true);
+            if (completed.Error is not null || completed.State != ItemOperationState.Completed)
+                return await ReportOperationAsync(completed).ConfigureAwait(true);
+            if (completed.Failed > 0)
+                await ReportOperationAsync(completed).ConfigureAwait(true);
+            var deferred = completed.GetExplorerSources(remaining);
+            if (deferred is null)
+                return await ReportAsync(invalid).ConfigureAwait(true);
+            if (deferred.Count == 0)
+                return true;
+            token.ThrowIfCancellationRequested();
+            var current = await items.GetStateAsync(new ItemStateRequest { Paths = [paths[^1]], Parts = ItemStateParts.Basic }, token).ConfigureAwait(true);
+            if (current.Error is { } handoffError)
+                return await ReportAsync(handoffError).ConfigureAwait(true);
+            if (current.Drive?.DriveId != _driveId || current.Drive.IsReadOnly
+                || current.Items.Count != 1 || current.Items[0] is not { Exists: true, IsFolder: true, Error: null })
+                return await ReportAsync(invalid).ConfigureAwait(true);
+            if (!AppLockPolicy.IsAllowed(_session.LockStatus.State, GuardedOperation.ItemOperations))
+                return await ReportAsync(EngineError.Create(EngineErrorKind.AppLocked)).ConfigureAwait(true);
+            remaining = deferred;
+        }
+        // Queue the remaining selection together for Windows' native comparison and conflict dialog.
         IsActionRunning = false;
         CanCancelAction = false;
-        int hr = _explorerTransfer(kind, paths[..^1], paths[^1]);
+        int hr = _explorerTransfer(kind, remaining, paths[^1]);
         if (hr < 0)
         {
             string message = Marshal.GetExceptionForHR(hr, new IntPtr(-1))?.Message ?? $"0x{hr:X8}";

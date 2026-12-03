@@ -109,9 +109,15 @@ internal sealed partial class DriveItemService
         }
 
         DriveDefinition definition = anchor.Drive.Definition;
+        bool interactive = request.DeferExplorerConflicts;
+        if (interactive && (request.Kind is not (ItemOperationKind.Copy or ItemOperationKind.Move)
+            || request.Conflict != BulkConflictPolicy.Skip || !capabilities.CanDeferExplorerConflicts
+            || sources.Any(source => VfsPath.IsRoot(source.SeamPath))))
+            return new ItemOperationResult { State = ItemOperationState.Failed, Error = EngineError.Create(EngineErrorKind.NotSupported, driveId: anchor.Drive.Id) };
+
         // A headless caller cannot show Explorer's conflict picker. Never overwrite on its behalf.
-        bool failOnNameConflict = request.Conflict is null && definition.Advanced.QuickOperationConflict == QuickOperationConflictPolicy.Ask
-            && request.Kind is ItemOperationKind.Copy or ItemOperationKind.Move;
+        bool failOnNameConflict = interactive || (request.Conflict is null && definition.Advanced.QuickOperationConflict == QuickOperationConflictPolicy.Ask
+            && request.Kind is ItemOperationKind.Copy or ItemOperationKind.Move);
         BulkConflictPolicy conflict = request.Conflict ?? definition.Advanced.QuickOperationConflict switch
         {
             QuickOperationConflictPolicy.Rename => BulkConflictPolicy.Rename,
@@ -149,7 +155,7 @@ internal sealed partial class DriveItemService
         bool handledByBulk = false;
         bool relatedDestination = destination is not null && sources.Any(source =>
             VfsPath.IsSameOrDescendant(destination.SeamPath, source.SeamPath));
-        if (!relatedDestination && sources.Count > 1 && anchor.Connection.Provider.GetFeature<IBulkOperations>() is { } bulk)
+        if (!interactive && !relatedDestination && sources.Count > 1 && anchor.Connection.Provider.GetFeature<IBulkOperations>() is { } bulk)
         {
             if (request.Kind == ItemOperationKind.Delete && (bulk.SupportedActions & BulkActions.Delete) != 0)
             {
@@ -173,10 +179,13 @@ internal sealed partial class DriveItemService
             if (request.Kind is ItemOperationKind.Copy or ItemOperationKind.Move
                 && sources.Select(source => VfsPath.GetName(source.SeamPath)).Distinct(StringComparer.OrdinalIgnoreCase).Count() < sources.Count)
                 parallelism = 1;
+            // A mounted file may still contain local writes that the provider cannot see yet.
+            var pending = interactive ? anchor.Connection.Session.Monitor.GetPendingUploads() : [];
             using var limiter = new SemaphoreSlim(parallelism);
             var work = new List<Task>(request.Sources.Count);
             for (int index = 0; index < request.Sources.Count; index++)
             {
+                int sourceIndex = index;
                 string sourcePath = request.Sources[index];
                 ItemTarget? source = sources.Count > index ? sources[index] : null;
                 await limiter.WaitAsync(CancellationToken.None).ConfigureAwait(false);
@@ -191,7 +200,11 @@ internal sealed partial class DriveItemService
                 {
                     try
                     {
-                        await ProcessItemAsync(request, sourcePath, source, anchor, destination, destinationItem, conflict, failOnNameConflict, deleteMode, tracker, cancellationToken).ConfigureAwait(false);
+                        if (interactive && pending.Any(upload => VfsPath.IsSameOrDescendant(upload.Path, source!.SeamPath)
+                            || VfsPath.IsSameOrDescendant(upload.Path, VfsPath.Combine(destination!.SeamPath, VfsPath.GetName(source!.SeamPath)))))
+                            tracker.Defer(sourceIndex);
+                        else
+                            await ProcessItemAsync(request, sourceIndex, sourcePath, source, anchor, destination, destinationItem, conflict, failOnNameConflict, deleteMode, tracker, cancellationToken).ConfigureAwait(false);
                     }
                     finally
                     {
@@ -219,24 +232,27 @@ internal sealed partial class DriveItemService
             await RefreshFoldersAsync(anchor, folders, CancellationToken.None).ConfigureAwait(false);
         }
 
-        ItemOperationResult result = tracker.Finish(cancellationToken.IsCancellationRequested ? ItemOperationState.Cancelled : ItemOperationState.Completed);
+        ItemOperationResult result = tracker.Finish(cancellationToken.IsCancellationRequested ? ItemOperationState.Cancelled : ItemOperationState.Completed, interactive);
         string operation = request.Kind switch
         {
             ItemOperationKind.Move => "move",
             ItemOperationKind.Delete => "delete",
             _ => "copy",
         };
-        _engine.Notices.RaiseVolume(EngineNotification.Create(EngineNotificationKind.QuickOperationCompleted, anchor.Drive.Id, _engine.Time) with
+        if (result.ExplorerPending is not { Count: > 0 })
         {
-            Arguments = new Dictionary<string, string>(StringComparer.Ordinal)
+            _engine.Notices.RaiseVolume(EngineNotification.Create(EngineNotificationKind.QuickOperationCompleted, anchor.Drive.Id, _engine.Time) with
             {
-                [FileSystemStringKeys.Arguments.Operation] = operation,
-                [FileSystemStringKeys.Arguments.Total] = result.Total.ToString(CultureInfo.InvariantCulture),
-                [FileSystemStringKeys.Arguments.Succeeded] = result.Succeeded.ToString(CultureInfo.InvariantCulture),
-                [FileSystemStringKeys.Arguments.Failed] = result.Failed.ToString(CultureInfo.InvariantCulture),
-                [FileSystemStringKeys.Arguments.Skipped] = result.Skipped.ToString(CultureInfo.InvariantCulture),
-            },
-        });
+                Arguments = new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    [FileSystemStringKeys.Arguments.Operation] = operation,
+                    [FileSystemStringKeys.Arguments.Total] = result.Total.ToString(CultureInfo.InvariantCulture),
+                    [FileSystemStringKeys.Arguments.Succeeded] = result.Succeeded.ToString(CultureInfo.InvariantCulture),
+                    [FileSystemStringKeys.Arguments.Failed] = result.Failed.ToString(CultureInfo.InvariantCulture),
+                    [FileSystemStringKeys.Arguments.Skipped] = result.Skipped.ToString(CultureInfo.InvariantCulture),
+                },
+            });
+        }
         foreach (ItemFailure failure in result.Failures.Take(20))
         {
             _engine.Notices.RaiseVolume(EngineNotification.Create(EngineNotificationKind.QuickOperationItemFailed, anchor.Drive.Id, _engine.Time) with
@@ -513,7 +529,7 @@ internal sealed partial class DriveItemService
     }
 
     private async Task ProcessItemAsync(
-        ItemOperationRequest request, string sourcePath, ItemTarget? source, ItemTarget anchor, ItemTarget? destination,
+        ItemOperationRequest request, int sourceIndex, string sourcePath, ItemTarget? source, ItemTarget anchor, ItemTarget? destination,
         StorageItem? destinationItem, BulkConflictPolicy conflict, bool failOnNameConflict, DeleteMode deleteMode, OperationTracker tracker, CancellationToken cancellationToken)
     {
         IStorageProvider provider = anchor.Connection.Provider;
@@ -541,6 +557,11 @@ internal sealed partial class DriveItemService
             {
                 tracker.Succeeded(sourcePath);
             }
+        }
+        catch (StorageException exception) when (request.DeferExplorerConflicts && exception.Kind == StorageErrorKind.AlreadyExists)
+        {
+            // WebDAV COPY/MOVE with Overwrite: F leaves the existing destination intact.
+            tracker.Defer(sourceIndex);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -978,6 +999,7 @@ internal sealed partial class DriveItemService
         private readonly IProgress<ItemOperationProgress>? _progress;
         private readonly TimeProvider _time;
         private readonly List<ItemFailure> _failures = [];
+        private readonly List<int> _deferred = [];
         private long _total;
         private long _done;
         private int _topLevelTotal;
@@ -1084,12 +1106,20 @@ internal sealed partial class DriveItemService
             _progress?.Report(Build() with { Failure = failure });
         }
 
-        public ItemOperationResult Finish(ItemOperationState state)
+        public void Defer(int sourceIndex)
+        {
+            lock (_gate)
+                _deferred.Add(sourceIndex);
+            Interlocked.Increment(ref _done);
+            Send(force: false);
+        }
+
+        public ItemOperationResult Finish(ItemOperationState state, bool interactive = false)
         {
             lock (_gate)
             {
                 _state = state;
-                int counted = _succeeded + _failed + _skipped;
+                int counted = _succeeded + _failed + _skipped + _deferred.Count;
                 if (state == ItemOperationState.Cancelled && counted < _topLevelTotal)
                 {
                     _skipped += _topLevelTotal - counted;
@@ -1107,6 +1137,7 @@ internal sealed partial class DriveItemService
                     Failed = _failed,
                     Skipped = _skipped,
                     Failures = [.. _failures],
+                    ExplorerPending = interactive ? [.. _deferred.Order()] : null,
                 };
             }
         }

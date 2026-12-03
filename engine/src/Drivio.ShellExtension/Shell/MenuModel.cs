@@ -119,10 +119,11 @@ internal static class MenuModel
         return entries.Find(entry => entry.Operation == wanted);
     }
 
-    /// <summary>Explorer owns the whole in-drive transfer when it must ask about duplicate names.</summary>
+    /// <summary>Engines without a safe server-first handoff leave the whole interactive transfer to Windows.</summary>
     public static bool UsesExplorerTransfer(Selection selection, ItemOperationKind? kind) =>
         kind is ItemOperationKind.Copy or ItemOperationKind.Move
-        && selection.Marker.Capabilities.ConflictPolicy == QuickOperationConflictPolicy.Ask;
+        && selection.Marker.Capabilities.ConflictPolicy == QuickOperationConflictPolicy.Ask
+        && !selection.Marker.Capabilities.CanDeferExplorerConflicts;
 
     /// <summary>The menu of selected items or of a folder's background: the engine's entries for the selection, then quick delete.</summary>
     /// <param name="selection">The selection.</param>

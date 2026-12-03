@@ -271,9 +271,11 @@ internal sealed partial class WebDavStorageProvider
                 }
 
                 if (ifVersion is not null)
-                {
                     throw StorageException.Conflict(item, "its version no longer matches");
-                }
+                var reason = await FailureAsync(response, request, operation, item, cancellationToken).ConfigureAwait(false);
+                if (reason.Kind == StorageErrorKind.AlreadyExists)
+                    throw StorageException.Conflict(item, "a transfer precondition failed without a confirmed name collision", reason);
+                throw reason;
             }
 
             if (status is 404 or 410)
@@ -299,13 +301,13 @@ internal sealed partial class WebDavStorageProvider
                 DavResponse parsed = ParseResponse(element, session.RootPath);
                 if (parsed.Status is { } status and >= 300)
                 {
-                    throw DavErrors.Create(
-                        status,
-                        operation,
-                        operation.ToString().ToUpperInvariant(),
-                        new DavErrorBody(null, parsed.Description, null),
-                        null,
-                        item);
+                    var error = DavErrors.Create(status, operation, operation.ToString().ToUpperInvariant(),
+                        new DavErrorBody(null, parsed.Description, null), null, item);
+                    // A 207 may follow successful changes to siblings. Its child failure must not cause
+                    // a retry or a native handoff of the complete parent collection.
+                    if (operation is DavOperation.Copy or DavOperation.Move && error.Kind == StorageErrorKind.AlreadyExists)
+                        throw StorageException.Conflict(item, "the server reported a conflict within the transfer", error);
+                    throw error;
                 }
             }
         }

@@ -73,6 +73,9 @@ public sealed record DriveItemCapabilities
     /// <summary>Copy inside the drive without transferring the content through this machine.</summary>
     public bool CanCopyInternal { get; init; }
 
+    /// <summary>Supports server-side transfers that leave existing targets for the Windows Shell to resolve.</summary>
+    public bool CanDeferExplorerConflicts { get; init; }
+
     /// <summary>Quick copy from a local folder into the drive.</summary>
     public bool CanCopyUpload { get; init; }
 
@@ -478,6 +481,9 @@ public sealed record ItemOperationRequest
     /// <summary>What to do when a target name exists; <see langword="null"/> uses the drive's setting.</summary>
     public BulkConflictPolicy? Conflict { get; init; }
 
+    /// <summary>Leave collisions untouched and return their source indices for a single native Shell operation. Pair with Skip for older engines.</summary>
+    public bool DeferExplorerConflicts { get; init; }
+
     /// <summary>For delete: to the storage's trash or permanently; <see langword="null"/> uses the drive's delete policy.</summary>
     public DeleteMode? Delete { get; init; }
 
@@ -539,6 +545,26 @@ public sealed record ItemOperationResult
     /// <summary>Items left alone because the target existed and the conflict policy says "skip", or because the operation was cancelled before their turn.</summary>
     public int Skipped { get; init; }
 
+    /// <summary>When requested, indices of the original sources still requiring Windows. An empty list acknowledges that none remain.</summary>
+    public IReadOnlyList<int>? ExplorerPending { get; init; }
+
+    /// <summary>Resolves an acknowledged handoff against the caller's selection, never against paths supplied by the engine.</summary>
+    public IReadOnlyList<string>? GetExplorerSources(IReadOnlyList<string> sources)
+    {
+        if (ExplorerPending is null || State != ItemOperationState.Completed || Error is not null)
+            return null;
+        var paths = new List<string>(ExplorerPending.Count);
+        int previous = -1;
+        foreach (int index in ExplorerPending)
+        {
+            if (index <= previous || index >= sources.Count)
+                return null;
+            paths.Add(sources[index]);
+            previous = index;
+        }
+        return paths;
+    }
+
     /// <summary>The failed items, at most the first 100. Never <see langword="null"/>.</summary>
     public IReadOnlyList<ItemFailure> Failures { get; init; } = [];
 
@@ -550,7 +576,7 @@ public sealed record ItemOperationResult
 
     /// <summary>True when the operation ran to its end and no item failed.</summary>
     [JsonIgnore]
-    public bool IsCompleteSuccess => Error is null && State == ItemOperationState.Completed && Failed == 0;
+    public bool IsCompleteSuccess => Error is null && State == ItemOperationState.Completed && Failed == 0 && ExplorerPending is not { Count: > 0 };
 }
 
 /// <summary>A request for one page of a drive's trash.</summary>
