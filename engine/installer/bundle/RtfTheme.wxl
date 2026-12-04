@@ -1,4 +1,4 @@
-﻿<!-- Copyright (c) .NET Foundation and contributors. All rights reserved. Licensed under the Microsoft Reciprocal License. See LICENSE.TXT file in the project root for full license information. -->
+<!-- Copyright (c) .NET Foundation and contributors. All rights reserved. Licensed under the Microsoft Reciprocal License. See LICENSE.TXT file in the project root for full license information. -->
 
 
 <WixLocalization Culture="en-us" Language="1033" xmlns="http://wixtoolset.org/schemas/v4/wxl">
@@ -21,6 +21,7 @@
   <String Id="OptionsBrowseButton" Value="&amp;Browse" />
   <String Id="OptionsStartMenu" Value="Create Start &amp;menu shortcut" />
   <String Id="OptionsDesktopShortcut" Value="Create &amp;desktop shortcut" />
+  <String Id="OptionsCliPath" Value="Add the drivio command to &amp;PATH" />
   <String Id="OptionsAutostart" Value="Start Drivio when I &amp;sign in to Windows" />
   <String Id="OptionsService" Value="Install optional &amp;Windows service for public and boot drives" />
   <String Id="OptionsServiceFolderNote" Value="The service requires the default protected Program Files location." />

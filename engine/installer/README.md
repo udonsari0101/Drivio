@@ -33,6 +33,7 @@ Open **Options** to choose the installation folder, Start menu and desktop short
 | `DRIVIO_INSTALL_START_MENU=0` | Omit the Start menu shortcut from a new installation. |
 | `DRIVIO_INSTALL_DESKTOP_SHORTCUT=1` | Create a desktop shortcut on a new installation. |
 | `DRIVIO_INSTALL_AUTOSTART=1` | Enable launch at Windows sign-in for a new profile. Saved Drivio preferences take precedence. |
+| `DRIVIO_INSTALL_CLI_PATH=0` | Skip the machine PATH entry for `drivio`. The default is on. Setup remembers this choice across upgrades. A manually registered installation folder or an existing local command takes precedence. |
 | `DRIVIO_INSTALL_SERVICE=1` | Install the optional service on a new installation. |
 | `INSTALLFOLDER=<folder>` | Set a custom installation directory. Upgrades use the saved installation folder by default. |
 | `DRIVIO_PURGE_USER_DATA=1` | Remove the uninstalling user’s Drivio profile. |
@@ -40,7 +41,7 @@ Open **Options** to choose the installation folder, Start menu and desktop short
 
 ## Publishing updates
 
-Set `Version` in `Version.props` before building. For version `0.1.21`, publish a GitHub Release tagged `v0.1.21` and upload the setup EXEs with their generated names, such as `Drivio-Setup-0.1.21-x64.exe`. Drivio uses the matching native architecture and the SHA-256 digest provided by GitHub.
+Set `Version` in `Version.props` before building. For version `0.1.22`, publish a GitHub Release tagged `v0.1.22` and upload the setup EXEs with their generated names, such as `Drivio-Setup-0.1.22-x64.exe`. Drivio uses the matching native architecture and the SHA-256 digest provided by GitHub.
 
 Both Windows build scripts accept `-CodeSigningCertificateThumbprint` or the `DRIVIO_CODE_SIGNING_CERTIFICATE_THUMBPRINT` environment variable. Use a valid code-signing certificate with its private key available in `Cert:\CurrentUser\My`. The build verifies the timestamped Authenticode signatures. The certificate for the optional Explorer context-menu package is selected separately. [SignTool documentation](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool)
 

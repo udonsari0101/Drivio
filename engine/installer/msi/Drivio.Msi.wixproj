@@ -17,6 +17,7 @@
       PackageArchitecture=$(DrivioArchitecture);
       NativeMachine=$(DrivioNativeMachine);
       StagingMain=$(DrivioStagingDir)main;
+      CliTools=$(DrivioInstallerArtifactsDir)cli-tools;
       StagingService=$(DrivioStagingDir)service;
       StagingShell=$(DrivioStagingDir)shell;
       LicenseRtf=$(DrivioStagingDir)License.rtf

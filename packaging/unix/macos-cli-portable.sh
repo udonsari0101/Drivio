@@ -25,7 +25,7 @@ if [ "$needs_driver" = yes ]; then
         if [ -t 0 ]; then
             /bin/sh "$resources/macos-driver.sh" setup
         else
-            echo 'macFUSE is required to mount. Run ./drivio-cli-portable setup-driver in your desktop session.' >&2
+            echo 'macFUSE is required to mount. Run ./drivio setup-driver in your desktop session.' >&2
             exit 3
         fi
     fi

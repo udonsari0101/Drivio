@@ -12,9 +12,9 @@
 
 - **Windows installer**. Run `Drivio-Setup-*.exe` to install Drivio and any required .NET Desktop Runtime or WinFsp 2.2 components. Under **Options**, choose the installation folder, shortcuts, and whether to start at Windows sign-in.
 - **Windows portable**. Extract the ZIP to a writable folder, install [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2), and run `Drivio-Portable.cmd`. The profile is stored in the adjacent `data` folder.
-- **Linux installer**. On Debian or Ubuntu, open a terminal in the download folder and run `sudo apt install ./drivio-0.1.21-linux-x64.deb` (use `arm64` on ARM). APT installs the FUSE 3 runtime with Drivio.
+- **Linux installer**. On Debian or Ubuntu, open a terminal in the download folder and run `sudo apt install ./drivio-0.1.22-linux-x64.deb` (use `arm64` on ARM). APT installs the FUSE 3 runtime with Drivio.
 - **macOS installer**. Open the PKG for Apple Silicon (`arm64`) or Intel (`x64`), then open Drivio from Applications. The official noncommercial PKG installs macFUSE with Drivio when needed. For extension approval, choose **Settings → General → Set up macFUSE… → Open System Settings** and follow the macOS prompts.
-- **Linux and macOS portable**. Extract the archive to a writable folder and run `./drivio-portable`. On Linux the launcher offers to install missing FUSE 3 packages. You can also use `./setup-fuse` (Linux) or `./drivio-cli-portable setup-driver` (macOS).
+- **Linux and macOS portable**. Extract the archive to a writable folder and run `./drivio-portable`. On Linux the launcher offers to install missing FUSE 3 packages. You can also use `./setup-fuse` (Linux) or `./drivio setup-driver` (macOS).
 
 Choose **Add drive**, select a storage provider, and enter its connection details. On Windows, the provider list can be searched or filtered by Personal, Business, Enterprise, or NAS.
 
@@ -127,15 +127,15 @@ Select a connected drive and open **Files, versions and trash** from its details
 
 ## Command line
 
-On Windows run `Drivio.Cli.exe` in the installation folder, or `Drivio-Cli-Portable.cmd` in the portable package. Add `--start-engine` if the desktop app is closed. Linux installs `drivio-cli`. On macOS the installed executable is `/Applications/Drivio.app/Contents/Resources/cli/Drivio.Portable.Host`. Both Unix portable packages include `./drivio-cli-portable`.
+Open a new terminal and run `drivio --help`. Windows Setup offers **Add the drivio command to PATH** and remembers your choice on upgrade. With PATH disabled, run `drivio.exe` in the installation folder. Add `--start-engine` on Windows if the app is closed. On macOS, the PKG offers the PATH option under **Customize**. Open a new login shell after installation. Linux installs `/usr/bin/drivio` for the CLI and `drivio-desktop` for the graphical app. In the portable folder, run `.\drivio.cmd` on Windows or `./drivio` on Linux and macOS.
 
 ```sh
-drivio-cli providers sftp
-drivio-cli add sftp sftp://nas.example.com --label Archive --mount-path /mnt/archive \
+drivio providers sftp
+drivio add sftp sftp://nas.example.com --label Archive --mount-path /mnt/archive \
   --field username=reader --field path=EXAMPLE --field sftpPathFromHome=true --ask-secret password --mount-now=false
-drivio-cli mount Archive --interactive
-drivio-cli list --mounted --long
-drivio-cli unmount Archive
+drivio mount Archive --interactive
+drivio list --mounted --long
+drivio unmount Archive
 ```
 
 Create an empty mount folder first. Windows also accepts a drive letter such as `R:`. Use `--secret-stdin password` to read a password from redirected input when adding or editing a drive. `--interactive` allows the terminal to ask for credentials or an SSH fingerprint. For browser-based storage, configure the provider's application registration first, then run `authorize DRIVE`.
@@ -172,7 +172,7 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 Build on the target OS with the .NET 10 SDK, Go 1.27.4 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
-sh packaging/unix/build.sh 0.1.21 artifacts/release
+sh packaging/unix/build.sh 0.1.22 artifacts/release
 ```
 
 The **Build release packages** GitHub Actions workflow builds and checks each installer on its target OS. macOS builds with `DRIVIO_BUNDLE_MACFUSE=1` install macFUSE alongside Drivio in the PKG and include the signed vendor installer in the portable ZIP. Use this option for a noncommercial distribution or with written permission from the vendor. [macFUSE license](https://github.com/macfuse/macfuse/blob/master/LICENSE.txt)

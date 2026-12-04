@@ -107,6 +107,7 @@ try {
     foreach ($file in 'Drivio-Portable.cmd', 'Drivio-Cli-Portable.cmd', 'PORTABLE.md') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $bundle
     }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Drivio-Cli-Portable.cmd') -Destination (Join-Path $bundle 'drivio.cmd')
     Copy-Item -LiteralPath (Join-Path $repository 'LICENSE') -Destination (Join-Path $bundle 'LICENSE.txt')
     foreach ($file in 'UPSTREAM.md', 'THIRD-PARTY-NOTICES.md') {
         Copy-Item -LiteralPath (Join-Path $engine $file) -Destination $bundle

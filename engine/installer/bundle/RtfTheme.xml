@@ -49,7 +49,8 @@
             <Checkbox Name="DRIVIO_INSTALL_DESKTOP_SHORTCUT" X="11" Y="202" Width="-11" Height="22" TabStop="yes" FontId="3">#(loc.OptionsDesktopShortcut)</Checkbox>
             <Checkbox Name="DRIVIO_INSTALL_AUTOSTART" X="11" Y="228" Width="-11" Height="22" TabStop="yes" FontId="3">#(loc.OptionsAutostart)</Checkbox>
             <Checkbox Name="DRIVIO_INSTALL_SERVICE" X="11" Y="254" Width="-11" Height="22" TabStop="yes" FontId="3">#(loc.OptionsService)</Checkbox>
-            <Label X="11" Y="283" Width="-11" Height="28" FontId="3" DisablePrefix="yes">#(loc.OptionsServiceFolderNote)</Label>
+            <Checkbox Name="DrivioCliPathChoice" X="11" Y="280" Width="-11" Height="22" TabStop="yes" FontId="3">#(loc.OptionsCliPath)</Checkbox>
+            <Label X="11" Y="305" Width="-11" Height="22" FontId="3" DisablePrefix="yes">#(loc.OptionsServiceFolderNote)</Label>
             <Button Name="OptionsOkButton" X="-91" Y="-11" Width="75" Height="23" TabStop="yes" FontId="0">
                 <Text>#(loc.OptionsOkButton)</Text>
                 <ChangePageAction Page="Install" />

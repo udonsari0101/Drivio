@@ -55,6 +55,8 @@
 
     <Property Id="DRIVIO_INSTALL_START_MENU" Secure="yes" />
     <Property Id="DRIVIO_INSTALL_DESKTOP_SHORTCUT" Secure="yes" />
+    <Property Id="DRIVIO_BUNDLE_CLI_PATH" Secure="yes" />
+    <Property Id="DRIVIO_INSTALL_CLI_PATH" Secure="yes" />
     <Property Id="DRIVIO_INSTALL_AUTOSTART" Secure="yes" />
     <Property Id="DRIVIO_PREVIOUS_INSTALL_FOLDER" Secure="yes">
       <RegistrySearch Id="DrivioInstallFolderSearch" Root="HKLM" Key="SOFTWARE\Drivio\Installation"
@@ -90,6 +92,7 @@
     <!-- ===== Layout ===== -->
 
     <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="COMMANDDIR" Name="Drivio CLI" />
       <Directory Id="INSTALLFOLDER" Name="Drivio">
         <Directory Id="SHELLFOLDER" Name="shell" />
       </Directory>
@@ -102,9 +105,18 @@
       <ComponentRef Id="AppExecutable" />
       <ComponentRef Id="HostExecutable" />
       <ComponentRef Id="InstallationMarker" />
+      <ComponentRef Id="CliLauncher" />
       <ComponentGroupRef Id="MainFiles" />
       <ComponentGroupRef Id="ShellExtension" />
 
+      <Feature Id="CliPath" Title="!(loc.FeatureCliPathTitle)" Description="!(loc.FeatureCliPathDescription)"
+               Level="1" AllowAdvertise="no">
+        <Level Value="1000" Condition="DRIVIO_INSTALL_CLI_PATH = 0" />
+        <ComponentRef Id="CliPathSelection" />
+      </Feature>
+      <Feature Id="CliPathEntry" Title="CLI PATH entry" Level="1000" AllowAdvertise="no" Display="hidden">
+        <ComponentRef Id="CliPathEnvironment" />
+      </Feature>
       <Feature Id="StartMenu" Title="!(loc.FeatureStartMenuTitle)" Description="!(loc.FeatureStartMenuDescription)"
                Level="1" AllowAdvertise="no">
         <Level Value="1000" Condition="DRIVIO_INSTALL_START_MENU = 0" />
@@ -134,11 +146,23 @@
       <File Id="DrivioAppExe" Source="$(var.StagingMain)\Drivio.App.exe" KeyPath="yes" />
     </Component>
 
+    <Component Id="CliLauncher" Directory="COMMANDDIR">
+      <File Id="DrivioCommandExe" Source="$(var.CliTools)\drivio.exe" KeyPath="yes" />
+    </Component>
+    <Component Id="CliPathSelection" Directory="COMMANDDIR">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="CliPathFeature" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <Component Id="CliPathEnvironment" Directory="COMMANDDIR">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="CliPathOwned" Type="string" Value="[COMMANDDIR]" KeyPath="yes" />
+      <Environment Id="DrivioMachinePath" Name="Path" Value="[COMMANDDIR]" Part="last" Action="set" System="yes" />
+    </Component>
+
     <Component Id="InstallationMarker" Directory="INSTALLFOLDER">
       <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="ApplicationPath" Type="string"
                      Value="[INSTALLFOLDER]Drivio.App.exe" KeyPath="yes" />
       <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="InstallFolder" Type="string"
                      Value="[INSTALLFOLDER]" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="CliPathOptionAvailable" Type="integer" Value="1" />
       <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="ProductCode" Type="string"
                      Value="[ProductCode]" />
     </Component>
@@ -264,7 +288,10 @@
     <SetProperty Id="DRIVIO_PROTECTED_INSTALL_FOLDER" Value="[ProgramFiles6432Folder]Drivio\" After="CostFinalize" Sequence="execute" />
     <CustomAction Id="DrivioRequireProtectedServiceFolder" Error="!(loc.ServiceRequiresProgramFiles)" />
 
+    <Binary Id="CliPathPlanner" SourceFile="$(var.CliTools)\Drivio.PathPlan.dll" />
+    <CustomAction Id="PlanCliPath" BinaryRef="CliPathPlanner" DllEntry="PlanCliPath" Execute="immediate" Return="check" />
     <InstallExecuteSequence>
+      <Custom Action="PlanCliPath" Before="InstallValidate" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
       <Custom Action="DrivioRequireProtectedServiceFolder" Before="InstallValidate"
               Condition="(&amp;Service = 3) AND (NOT (INSTALLFOLDER ~= DRIVIO_PROTECTED_INSTALL_FOLDER))" />
       <Custom Action="DrivioInitializeAutostart" Before="InstallFinalize"

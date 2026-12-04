@@ -4,7 +4,7 @@ base=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 export DRIVIO_PORTABLE=1 DRIVIO_DATA_ROOT="$base/data"
 
 case "${0##*/}" in
-    drivio-cli-portable)
+    drivio|drivio-cli-portable)
         # Help, list, doctor and profile edits work without a mount driver.
         verb=${1-}
         if [ "$verb" = --data-root ]; then verb=${3-}; fi

@@ -4,7 +4,7 @@ Extract the ZIP to a writable folder and run `Drivio-Portable.cmd`. Your setting
 
 The package includes the .NET runtime. Mounting drives requires [WinFsp 2.2](https://github.com/winfsp/winfsp/releases/tag/v2.2) or later. The portable launcher uses a separate profile and skips Windows startup, machine service and Explorer extension registration.
 
-Use `Drivio-Cli-Portable.cmd --help` for command-line control of this instance.
+Use `.\drivio.cmd --help` for command-line control of this instance.
 
 ## Windows용 Drivio 포터블
 
@@ -12,4 +12,4 @@ ZIP을 쓰기 가능한 폴더에 풀고 `Drivio-Portable.cmd`를 실행하세�
 
 패키지에 .NET 런타임이 들어 있습니다. 드라이브를 연결하려면 [WinFsp 2.2](https://github.com/winfsp/winfsp/releases/tag/v2.2) 이상이 필요합니다. 포터블은 별도 프로필을 사용하며 시작 프로그램, 시스템 서비스, 탐색기 확장을 등록하지 않습니다.
 
-명령줄로 제어하려면 `Drivio-Cli-Portable.cmd --help`를 실행하세요.
+명령줄로 제어하려면 `.\drivio.cmd --help`를 실행하세요.

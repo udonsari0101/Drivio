@@ -15,6 +15,8 @@
   <String Id="FeatureDesktopShortcutDescription" Value="Add a Drivio shortcut to the desktop for all users." />
   <String Id="FeatureAutostartTitle" Value="Start Drivio when I sign in" />
   <String Id="FeatureAutostartDescription" Value="Set up Drivio to start in the notification area when you sign in to Windows." />
+  <String Id="FeatureCliPathTitle" Value="Add drivio to PATH" />
+  <String Id="FeatureCliPathDescription" Value="Run drivio in new terminals. Existing command registrations are preserved." />
   <String Id="FeatureServiceTitle" Value="Drivio Service (optional)" />
   <String Id="FeatureServiceDescription" Value="A Windows service for public drives, drives that connect before you sign in, and drive letters for programs that run as administrator. Most users do not need it." />
   <String Id="ServiceRequiresProgramFiles" Value="Installing Drivio Service requires the default Drivio folder in Program Files. Select the default folder or clear the Windows service option." />

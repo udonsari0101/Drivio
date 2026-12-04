@@ -270,6 +270,7 @@ else {
 
 Write-Step 'Checking the C++ build tools for the native-AOT shell extension'
 $nativeAotOptions = @()
+$vcTools = '-'
 if ($UseNativeAotEnvironment) {
     $nativeLinker = Get-Command link.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     $nativeLibTool = Get-Command lib.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -297,6 +298,12 @@ else {
     }
     Write-Host "C++ build tools: $vcTools"
 }
+
+$cliTools = Join-Path $InstallerArtifacts 'cli-tools'
+New-Item -ItemType Directory -Force -Path $cliTools | Out-Null
+& (Join-Path $InstallerRoot 'cli\build.cmd') $vcTools $Architecture $cliTools
+if ($LASTEXITCODE) { throw "Building the CLI launcher and PATH planner failed ($LASTEXITCODE)." }
+if ($codeSigning) { Protect-DrivioWindowsBinaries $codeSigning $cliTools }
 
 Write-Step 'Publishing the executables'
 Reset-Folder $PublishRoot
@@ -399,6 +406,9 @@ if ($codeSigning) {
     Write-Step 'Signing the Drivio binaries'
     Protect-DrivioWindowsBinaries $codeSigning $StagingRoot
 }
+
+# The apphost still locates Drivio.Cli.dll when invoked by its new name.
+Copy-Item -LiteralPath (Join-Path $stagingMain 'Drivio.Cli.exe') -Destination (Join-Path $stagingMain 'drivio.exe')
 
 $sparsePackage = $null
 if ($sparseCertificate) {

@@ -75,6 +75,8 @@
     <Variable Name="DRIVIO_INSTALL_START_MENU" Type="numeric" Value="1" bal:Overridable="yes" />
     <Variable Name="DRIVIO_INSTALL_DESKTOP_SHORTCUT" Type="numeric" Value="0" bal:Overridable="yes" />
     <Variable Name="DRIVIO_INSTALL_AUTOSTART" Type="numeric" Value="0" bal:Overridable="yes" />
+    <Variable Name="DrivioCliPathChoice" Type="numeric" Value="1" />
+    <Variable Name="DRIVIO_INSTALL_CLI_PATH" Type="numeric" Value="-1" bal:Overridable="yes" />
     <Variable Name="DRIVIO_INSTALL_SERVICE" Type="numeric" Value="0" bal:Overridable="yes" />
     <Variable Name="DRIVIO_PURGE_USER_DATA" Value="0" bal:Overridable="yes" />
     <Variable Name="DRIVIO_PURGE_ALL_USER_DATA" Value="0" bal:Overridable="yes" />
@@ -85,6 +87,12 @@
     <!-- ===== Detection ===== -->
     <util:RegistrySearch Id="DrivioInstallFolderSearch" Root="HKLM" Key="SOFTWARE\Drivio\Installation"
                          Value="InstallFolder" Result="value" Variable="InstallFolder" Bitness="default" />
+
+    <util:RegistrySearch Id="DrivioCliOptionKnown" Root="HKLM" Key="SOFTWARE\Drivio\Installation"
+                         Value="CliPathOptionAvailable" Result="exists" Variable="DrivioCliOptionKnown" Bitness="default" />
+    <util:RegistrySearch Id="DrivioCliPathPreference" Root="HKLM" Key="SOFTWARE\Drivio\Installation"
+                         Value="CliPathFeature" Result="exists" Variable="DrivioCliPathChoice"
+                         After="DrivioCliOptionKnown" Condition="DrivioCliOptionKnown" Bitness="default" />
 
     <!-- WinFsp 1.x installers used an upgrade code of their own and cannot be upgraded; WinFsp 2.x shares one. -->
     <util:ProductSearch Id="WinFsp1Search" UpgradeCode="82F812D9-4083-4EF1-8BC8-0F1EDA05B46B" Result="version" Variable="WINFSP1_VERSION" />
@@ -148,6 +156,8 @@
         <MsiProperty Name="DRIVIO_INSTALL_START_MENU" Value="[DRIVIO_INSTALL_START_MENU]" />
         <MsiProperty Name="DRIVIO_INSTALL_DESKTOP_SHORTCUT" Value="[DRIVIO_INSTALL_DESKTOP_SHORTCUT]" />
         <MsiProperty Name="DRIVIO_INSTALL_AUTOSTART" Value="[DRIVIO_INSTALL_AUTOSTART]" />
+        <MsiProperty Name="DRIVIO_BUNDLE_CLI_PATH" Value="[DrivioCliPathChoice]" Condition="WixBundleAction = 6" />
+        <MsiProperty Name="DRIVIO_INSTALL_CLI_PATH" Value="[DRIVIO_INSTALL_CLI_PATH]" Condition="WixBundleAction = 6 AND DRIVIO_INSTALL_CLI_PATH &gt;= 0" />
         <MsiProperty Name="DRIVIO_INSTALL_SERVICE" Value="[DRIVIO_INSTALL_SERVICE]" />
         <MsiProperty Name="DRIVIO_PURGE_USER_DATA" Value="[DRIVIO_PURGE_USER_DATA]" />
         <MsiProperty Name="DRIVIO_PURGE_ALL_USER_DATA" Value="[DRIVIO_PURGE_ALL_USER_DATA]" />

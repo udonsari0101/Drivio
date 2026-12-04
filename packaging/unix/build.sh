@@ -96,7 +96,7 @@ if [ "$os" = linux ]; then
     cp "$root/assets/icons/drivio.png" "$bundle/"
     cp "$root/assets/icons/drivio-drive.png" "$bundle/"
     install -m 755 "$root/packaging/unix/linux-setup-fuse.sh" "$bundle/setup-fuse"
-    for launcher in drivio-portable drivio-cli-portable; do
+    for launcher in drivio-portable drivio drivio-cli-portable; do
         install -m 755 "$root/packaging/unix/linux-portable.sh" "$bundle/$launcher"
     done
     tar -czf "$output/$product-portable.tar.gz" -C "$work" "$product"
@@ -117,7 +117,8 @@ if [ "$os" = linux ]; then
             cp "$icon" "$package/usr/share/icons/hicolor/$size/apps/drivio.png"
         done
         cp "$root/packaging/unix/drivio.desktop" "$package/usr/share/applications/"
-        ln -s /opt/drivio/app/Drivio.Desktop "$package/usr/bin/drivio"
+        ln -s /opt/drivio/app/Drivio.Desktop "$package/usr/bin/drivio-desktop"
+        ln -s /opt/drivio/cli/Drivio.Portable.Host "$package/usr/bin/drivio"
         ln -s /opt/drivio/cli/Drivio.Portable.Host "$package/usr/bin/drivio-cli"
         cat > "$package/DEBIAN/control" <<EOF
 Package: drivio
@@ -147,6 +148,7 @@ else
            driver_notice="Setup installs macFUSE in this session when required. If a compatible driver is already installed, Setup keeps it." ;;
         *) echo 'DRIVIO_BUNDLE_MACFUSE must be 0 or 1.' >&2; exit 2 ;;
     esac
+    ln -s Drivio.Portable.Host "$cli/drivio"
     sh "$root/packaging/unix/signing/macos.sh" app "$bundle"
 
     portable="$work/$product-portable"
@@ -154,11 +156,16 @@ else
     ditto "$bundle" "$portable/Drivio.app"
     make_launcher Drivio.app/Contents/MacOS/Drivio.Desktop "$portable/drivio-portable"
     install -m 755 "$root/packaging/unix/macos-cli-portable.sh" "$portable/drivio-cli-portable"
+    install -m 755 "$root/packaging/unix/macos-cli-portable.sh" "$portable/drivio"
     ditto -c -k --sequesterRsrc --keepParent "$portable" "$output/$product-portable.zip"
     sh "$root/packaging/unix/signing/macos.sh" zip "$output/$product-portable.zip"
     if [ "$install_package" = yes ]; then
         mkdir "$work/pkg-resources"
         sed "s|@DRIVER@|$driver_notice|" "$root/packaging/unix/macos-welcome.html" > "$work/pkg-resources/Welcome.html"
+        mkdir -p "$work/cli-path/private/etc/paths.d"
+        printf '%s\n' '/Applications/Drivio.app/Contents/Resources/cli' > "$work/cli-path/private/etc/paths.d/app.drivio.cli"
+        pkgbuild --root "$work/cli-path" --ownership recommended --identifier app.drivio.cli-path --version "$version" \
+            --install-location / "$work/Drivio.path.pkg"
         pkgbuild --component "$bundle" --identifier app.drivio.desktop --version "$version" \
             --install-location /Applications "$work/Drivio.component.pkg"
         if [ "${DRIVIO_BUNDLE_MACFUSE:-0}" = 1 ]; then
@@ -168,12 +175,15 @@ else
             expanded="$work/combined"
             pkgutil --expand "$resources/macFUSE/macFUSE.pkg" "$expanded"
             pkgutil --expand "$work/Drivio.component.pkg" "$expanded/Drivio.component.pkg"
+            pkgutil --expand "$work/Drivio.path.pkg" "$expanded/Drivio.path.pkg"
             cp "$work/pkg-resources/Welcome.html" "$expanded/Resources/DrivioWelcome.html"
             python3 "$root/packaging/unix/macos-combine-installer.py" "$expanded/Distribution" "$(uname -m)" "$version"
+            python3 "$root/packaging/unix/macos-cli-choice.py" "$expanded/Distribution" "$version"
             pkgutil --flatten "$expanded" "$output/$product.pkg"
         else
             sed -e "s/@CPU@/$(uname -m)/g" -e "s/@VERSION@/$version/g" \
                 "$root/packaging/unix/macos-distribution.xml" > "$work/Distribution.xml"
+            python3 "$root/packaging/unix/macos-cli-choice.py" "$work/Distribution.xml" "$version"
             productbuild --distribution "$work/Distribution.xml" --package-path "$work" \
                 --resources "$work/pkg-resources" "$output/$product.pkg"
         fi

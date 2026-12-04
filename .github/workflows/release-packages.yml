@@ -81,13 +81,16 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y "$RUNNER_TEMP"/packages/*.deb
-          drivio-cli --data-root "$RUNNER_TEMP/profile" list | jq -e '. == []'
+          test "$(drivio --version)" = "$VERSION"
+          test "$(drivio-cli --version)" = "$VERSION"
+          drivio --data-root "$RUNNER_TEMP/profile" list | jq -e '. == []'
           python3 packaging/unix/tests/verify_cli.py /opt/drivio/cli/Drivio.Portable.Host
-          xvfb-run -a drivio --demo --smoke
+          xvfb-run -a drivio-desktop --demo --smoke
           mkdir "$RUNNER_TEMP/extract"
           tar -xzf "$RUNNER_TEMP"/packages/*.tar.gz -C "$RUNNER_TEMP/extract"
           portable=$(find "$RUNNER_TEMP/extract" -name drivio-portable)
           test -x "$(dirname "$portable")/setup-fuse"
+          "$(dirname "$portable")/drivio" --help
           "$(dirname "$portable")/drivio-cli-portable" --help
           if [ -c /dev/fuse ] && [ -w /dev/fuse ]; then
             "$(dirname "$portable")/setup-fuse"
@@ -114,6 +117,8 @@ jobs:
             brew install --cask macfuse
           fi
           "$app/Resources/macos-driver.sh" check
+          test "$(cat /etc/paths.d/app.drivio.cli)" = "$app/Resources/cli"
+          test "$(/bin/zsh -lc 'drivio --version')" = "$VERSION"
           "$app/Resources/cli/Drivio.Portable.Host" --data-root "$RUNNER_TEMP/profile" doctor
           "$app/Resources/cli/Drivio.Portable.Host" --data-root "$RUNNER_TEMP/profile" list | jq -e '. == []'
           python3 packaging/unix/tests/verify_cli.py "$app/Resources/cli/Drivio.Portable.Host"
@@ -156,8 +161,15 @@ jobs:
           $archive = Get-ChildItem "$env:RUNNER_TEMP/packages/Drivio-Portable-*.zip"
           Expand-Archive -LiteralPath $archive.FullName -DestinationPath "$env:RUNNER_TEMP/test-portable"
           $cli = Get-ChildItem "$env:RUNNER_TEMP/test-portable" -Recurse -Filter Drivio.Cli.exe
+          & (Join-Path $cli.DirectoryName 'drivio.cmd') --version
+          if ($LASTEXITCODE) { throw 'Portable drivio command failed' }
           python packaging/unix/tests/verify_cli.py $cli.FullName
           exit $LASTEXITCODE
+      - name: Check Windows installer PATH selection, upgrade and removal
+        shell: powershell
+        run: |
+          $msi = Get-ChildItem "$env:RUNNER_TEMP/packages/*.msi"
+          ./packaging/windows/tests/verify-cli-path.ps1 -Msi $msi.FullName
       - uses: actions/upload-artifact@v4
         with:
           name: packages-windows
