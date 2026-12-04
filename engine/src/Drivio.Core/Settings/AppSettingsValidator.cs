@@ -143,6 +143,15 @@ public static class SettingKeys
     /// <summary><see cref="DriveListSettings.SortField"/>.</summary>
     public const string SortField = "sort.field";
 
+    /// <summary>Default CLI list sort.</summary>
+    public const string CliSort = "sort.cli";
+
+    /// <summary>Permission bits for files on new POSIX mounts.</summary>
+    public const string PosixFileMode = "general.posixFileMode";
+
+    /// <summary>Permission bits for directories on new POSIX mounts.</summary>
+    public const string PosixDirectoryMode = "general.posixDirectoryMode";
+
     /// <summary><see cref="DriveListSettings.Direction"/>.</summary>
     public const string SortDirection = "sort.direction";
 
@@ -377,6 +386,10 @@ public static class AppSettingsValidator
             }
         }
 
+        CheckRange(errors, SettingKeys.PosixFileMode, settings.General.PosixFileMode, 0, 511);
+        if (settings.DriveList.CliSort is not (null or "label" or "path" or "state" or "storage" or "time"))
+            Add(errors, SettingKeys.CliSort, SettingValidationCode.InvalidValue, SettingsStringKeys.Validation.InvalidValue);
+        CheckRange(errors, SettingKeys.PosixDirectoryMode, settings.General.PosixDirectoryMode, 0, 511);
         CheckEnum(errors, SettingKeys.Theme, settings.Appearance.Theme);
         CheckEnum(errors, SettingKeys.QuickOpsDefaultAction, settings.QuickOperations.DefaultAction);
         CheckEnum(errors, SettingKeys.QuickOpsConflict, settings.QuickOperations.ConflictPolicy);

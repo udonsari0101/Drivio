@@ -1,5 +1,4 @@
-﻿using System.Runtime.Versioning;
-using System.Text.Json;
+﻿using System.Text.Json;
 using Drivio.Core.Drives;
 using Drivio.Core.Engine;
 using Drivio.Core.Security;
@@ -7,7 +6,6 @@ using Drivio.Core.Security;
 namespace Drivio.Ipc.Server;
 
 /// <summary>What a handler of the dispatch table gets besides its request.</summary>
-[SupportedOSPlatform("windows")]
 internal sealed class RequestContext
 {
     private List<Action>? _afterResponse;
@@ -122,7 +120,6 @@ internal sealed class RequestContext
 }
 
 /// <summary>One entry of the dispatch table.</summary>
-[SupportedOSPlatform("windows")]
 internal abstract class MethodHandler
 {
     /// <summary>The method served.</summary>
@@ -139,7 +136,6 @@ internal abstract class MethodHandler
 /// <summary>A typed entry: reads the request, applies the lock rule of the method, calls the engine, writes the response.</summary>
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TResponse">The response type.</typeparam>
-[SupportedOSPlatform("windows")]
 internal sealed class MethodHandler<TRequest, TResponse> : MethodHandler
 {
     private readonly IpcMethod<TRequest, TResponse> _method;
@@ -209,7 +205,6 @@ internal sealed class MethodHandler<TRequest, TResponse> : MethodHandler
 /// the engine member it is handed to cannot drift apart; <see cref="FindMissing"/> tells which methods of the
 /// table have no entry.
 /// </summary>
-[SupportedOSPlatform("windows")]
 internal sealed class ControlDispatchTable
 {
     private readonly Dictionary<string, MethodHandler> _handlers = new(StringComparer.Ordinal);
@@ -263,7 +258,6 @@ internal sealed class ControlDispatchTable
 }
 
 /// <summary>The typed and neutral answers of guarded methods while the application is locked.</summary>
-[SupportedOSPlatform("windows")]
 internal static class LockAnswers
 {
     /// <summary>The engine error of a refusal.</summary>

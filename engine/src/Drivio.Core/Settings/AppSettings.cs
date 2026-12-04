@@ -85,6 +85,12 @@ public enum SortDirection
 /// <summary>The "General" section of the settings page.</summary>
 public sealed record GeneralSettings
 {
+    /// <summary>POSIX file permissions for new mounts (0600 by default).</summary>
+    public int PosixFileMode { get; init; } = 0x180;
+
+    /// <summary>POSIX directory permissions for new mounts (0700 by default).</summary>
+    public int PosixDirectoryMode { get; init; } = 0x1C0;
+
     /// <summary>
     /// Start the application when the user signs in to Windows (hidden, notification-area icon only), so
     /// that drives with "connect at program start" come up by themselves. Default true. This is the user's
@@ -576,6 +582,12 @@ public sealed record QuickOperationSettings
 /// <summary>How the drive list is ordered; set from the list's sort menu.</summary>
 public sealed record DriveListSettings
 {
+    /// <summary>The CLI list order; null follows the engine's stored drive order.</summary>
+    public string? CliSort { get; init; }
+
+    /// <summary>Reverse the CLI listing by default.</summary>
+    public bool CliDescending { get; init; }
+
     /// <summary>The sort field. Default <see cref="DriveSortField.Manual"/>.</summary>
     public DriveSortField SortField { get; init; } = DriveSortField.Manual;
 

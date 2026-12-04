@@ -17,7 +17,7 @@
 #include <unistd.h>
 
 #define EXPORT __attribute__((visibility("default")))
-#define DRIVIO_ABI 2
+#define DRIVIO_ABI 3
 
 /* The managed side uses this small ABI instead of OS-dependent fuse/stat structs. */
 enum operation {
@@ -51,7 +51,7 @@ struct request {
 struct attributes {
     int64_t size, allocation, access_seconds, write_seconds, change_seconds;
     uint64_t inode;
-    int32_t directory, read_only;
+    int32_t directory, read_only, mode;
 };
 struct fs_space {
     int64_t total, free;
@@ -119,9 +119,9 @@ static int call(struct request request)
 static void stat_from_info(struct stat *stat, const struct attributes *info, const struct mount *mount)
 {
     memset(stat, 0, sizeof(*stat));
-    stat->st_mode = (info->directory ? S_IFDIR | 0700 : S_IFREG | 0600);
+    stat->st_mode = (info->directory ? S_IFDIR : S_IFREG) | (info->mode & 0777);
     if (info->read_only)
-        stat->st_mode &= ~0200;
+        stat->st_mode &= ~0222;
     stat->st_nlink = info->directory ? 2 : 1;
     stat->st_size = info->size;
     stat->st_blocks = info->allocation / 512 + (info->allocation % 512 != 0);

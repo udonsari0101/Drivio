@@ -18,7 +18,8 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
     <ProjectReference Include="../engine/src/Drivio.Core/Drivio.Core.csproj" />
     <ProjectReference Include="../engine/src/Drivio.Localization/Drivio.Localization.csproj" />
-    <ProjectReference Condition="'$(EnableWindowsEngineClient)' == 'true'" Include="../engine/src/Drivio.Ipc/Drivio.Ipc.csproj" />
+    <Compile Condition="'$(EnableWindowsEngineClient)' != 'true'" Include="../platform/Drivio.Portable.Host/PosixEngineConnection.cs" Link="PosixEngineConnection.cs" />
+    <ProjectReference Include="../engine/src/Drivio.Ipc/Drivio.Ipc.csproj" />
     <ProjectReference Condition="'$(EnableWindowsEngineClient)' != 'true'" Include="../engine/src/Drivio.Engine/Drivio.Engine.csproj" />
     <ProjectReference Condition="'$(EnableWindowsEngineClient)' != 'true'" Include="../platform/Drivio.Mount.Posix/Drivio.Mount.Posix.csproj" />
     <AvaloniaResource Condition="Exists('../assets/icons/drivio.png')" Include="../assets/icons/drivio.png" Link="Assets/drivio.png" />

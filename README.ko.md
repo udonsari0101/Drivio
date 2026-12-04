@@ -12,7 +12,7 @@
 
 - **Windows 설치판**. `Drivio-Setup-*.exe`를 실행하면 필요한 .NET Desktop Runtime과 WinFsp 2.2도 설치합니다. **Options**에서 설치 폴더, 바로가기, Windows 로그인 시 자동 실행을 선택할 수 있습니다.
 - **Windows 포터블**. 쓰기 가능한 폴더에 ZIP을 풀고 [WinFsp 2.2 이상](https://github.com/winfsp/winfsp/releases/tag/v2.2)을 설치한 뒤 `Drivio-Portable.cmd`를 실행합니다. 프로필은 같은 위치의 `data` 폴더에 저장됩니다.
-- **Linux 설치판**. Debian·Ubuntu에서는 다운로드 폴더에서 `sudo apt install ./drivio-0.1.20-linux-x64.deb`를 실행합니다. ARM 기기는 파일명의 `x64`를 `arm64`로 바꿉니다. APT가 FUSE 3도 함께 설치합니다.
+- **Linux 설치판**. Debian·Ubuntu에서는 다운로드 폴더에서 `sudo apt install ./drivio-0.1.21-linux-x64.deb`를 실행합니다. ARM 기기는 파일명의 `x64`를 `arm64`로 바꿉니다. APT가 FUSE 3도 함께 설치합니다.
 - **macOS 설치판**. Apple Silicon용(`arm64`) 또는 Intel용(`x64`) PKG를 설치하고 응용 프로그램에서 Drivio를 엽니다. 공식 비상업 배포판은 필요한 macFUSE를 같은 설치 과정에서 함께 설치합니다. 확장 승인이 필요하면 **설정 → 일반 → macFUSE 설정… → 시스템 설정 열기**에서 macOS 안내를 따릅니다.
 - **Linux·macOS 포터블**. 쓰기 가능한 폴더에 압축을 풀고 `./drivio-portable`을 실행합니다. Linux에서 FUSE 3가 없으면 실행기가 패키지 설치를 제안합니다. 터미널에서 Linux는 `./setup-fuse`, macOS는 `./drivio-cli-portable setup-driver`로 설치를 다시 열 수 있습니다.
 
@@ -123,8 +123,30 @@ Drivio는 용량 조회가 진행 중이면 **용량 조회 대기 중**, 저장
 | **언어와 화면** | **설정 → 언어 및 화면**에서 사용자 언어 파일, 인터페이스 글꼴, 색 구성표를 바꿀 수 있습니다. |
 | **진단 로그** | **설정 → 진단**에서 로그 수준과 민감한 정보 가리기를 정합니다. **도구 → 로그 폴더 열기**에서 로그 파일을 찾을 수 있습니다. |
 | **관리 정책** | 관리자는 로컬 정책 파일로 허용하는 저장소 종류와 서버 주소를 지정할 수 있습니다. 저장소별 읽기 전용이나 구성 가져오기·내보내기 제한도 설정할 수 있습니다. |
-| **명령줄 제어** | Windows CLI로 드라이브를 나열하거나 연결하고 끊는 작업을 스크립트에 넣을 수 있습니다. 포터블에서는 `Drivio-Cli-Portable.cmd --help`로 명령 목록을 확인합니다. |
 | **원격 화면** | Windows 앱이 원격 화면에서 빈 화면으로 보이면 `Ctrl+Shift+R`을 누릅니다. Drivio가 해당 프로필에 소프트웨어 렌더링 설정을 저장합니다. |
+
+## 명령줄
+
+Windows 설치판은 설치 폴더의 `Drivio.Cli.exe`, 포터블은 `Drivio-Cli-Portable.cmd`를 실행합니다. 앱이 닫혀 있으면 명령 뒤에 `--start-engine`을 붙입니다. Linux 설치판은 `drivio-cli`, macOS 설치판은 `/Applications/Drivio.app/Contents/Resources/cli/Drivio.Portable.Host`를 사용합니다. 두 운영체제의 포터블에는 `./drivio-cli-portable`이 있습니다.
+
+```sh
+drivio-cli providers sftp
+drivio-cli add sftp sftp://nas.example.com --label Archive --mount-path /mnt/archive \
+  --field username=reader --field path=EXAMPLE --field sftpPathFromHome=true --ask-secret password --mount-now=false
+drivio-cli mount Archive --interactive
+drivio-cli list --mounted --long
+drivio-cli unmount Archive
+```
+
+마운트할 빈 폴더를 먼저 만드세요. Windows에서는 `R:` 같은 드라이브 문자도 지정할 수 있습니다. 추가·편집 시 `--secret-stdin password`를 쓰면 표준 입력에서 비밀번호를 읽습니다. `--interactive`를 사용하면 터미널에서 자격 증명을 입력하거나 SSH 서버 지문을 확인할 수 있습니다. 브라우저 로그인이 필요한 저장소는 해당 서비스의 앱 등록을 마친 뒤 `authorize 드라이브이름`으로 로그인합니다.
+
+| 명령 | 용도 |
+| --- | --- |
+| `providers [저장소]` | 지원하는 저장소 키, 저장소별 필드와 비밀번호 입력 키를 확인합니다. |
+| `add`, `edit`, `show`, `remove` | 드라이브를 추가하거나 연결 해제된 드라이브의 설정을 편집하고, 상세 조회·등록 해제를 합니다. `--mount-now=false`는 등록만 합니다. |
+| `mount`, `unmount` | 이름 또는 ID로 연결·해제합니다. 여러 이름이나 `--all`로 일괄 처리합니다. |
+| `list`, `status` | 목록을 필터링·정렬하고 엔진과 드라이버 상태를 확인합니다. 스크립트에서는 `--json`을 사용합니다. |
+| `set` | 캐시, 프록시, 정렬, 파일 관리자 열기를 설정합니다. Linux·macOS에서는 새 마운트의 파일·폴더 권한도 8진수로 설정할 수 있습니다. |
 
 ## 소스에서 빌드
 
@@ -150,7 +172,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\engine\installer\build.ps1
 대상 OS에서 .NET 10 SDK, Go 1.27.4 이상, C 도구로 빌드합니다. Linux는 FUSE 3 개발 헤더와 `pkg-config`가 필요하며 macOS는 macFUSE SDK가 필요합니다. 포터블만 빌드하려면 `--portable-only`를 추가합니다.
 
 ```sh
-sh packaging/unix/build.sh 0.1.20 artifacts/release
+sh packaging/unix/build.sh 0.1.21 artifacts/release
 ```
 
 GitHub Actions의 **Build release packages**에서 각 운영체제용 설치 파일을 빌드하고 검사합니다. macOS 빌드에 `DRIVIO_BUNDLE_MACFUSE=1`을 지정하면 PKG에서 Drivio와 macFUSE를 함께 설치하며 포터블에도 공식 서명 설치 파일을 포함합니다. 비상업 배포이거나 공급자의 서면 허가가 있을 때 사용할 수 있습니다. [macFUSE 라이선스](https://github.com/macfuse/macfuse/blob/master/LICENSE.txt)

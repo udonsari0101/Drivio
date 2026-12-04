@@ -116,6 +116,7 @@ def verify(host, base, profile, mount):
     defined = subprocess.check_output(command + ["add-webdav", base, str(mount), "WebDAV smoke"],
                                       text=True, timeout=50)
     drive_id = json.loads(defined)["Id"]
+    subprocess.run(command + ["set", "--file-mode", "0640", "--directory-mode", "0750"], check=True)
     with subprocess.Popen(command + ["connect", drive_id], stdout=subprocess.PIPE, text=True) as session:
         try:
             if not select.select([session.stdout], [], [], 45)[0]:
@@ -127,7 +128,10 @@ def verify(host, base, profile, mount):
             assert Path(ready["Folder"]) == mount
             assert os.path.ismount(mount)
 
+            mounted = json.loads(subprocess.check_output(command + ["list", "--mounted", "--json"], text=True))
+            assert [d["id"] for d in mounted["drives"]] == [drive_id]
             seed = mount / "seed.bin"
+            assert seed.stat().st_mode & 0o777 == 0o640 and mount.stat().st_mode & 0o777 == 0o750
             started = time.perf_counter_ns()
             assert seed.read_bytes() == WebDav.files["/seed.bin"]
             first_read = time.perf_counter_ns() - started
@@ -158,6 +162,10 @@ def verify(host, base, profile, mount):
                     session.kill()
                     raise
         assert session.returncode == 0
+    assert not os.path.ismount(mount)
+    subprocess.run(command + ["mount", drive_id], check=True, timeout=45)
+    assert os.path.ismount(mount)
+    subprocess.run(command + ["unmount", "--all", "--yes"], check=True, timeout=45)
     assert not os.path.ismount(mount)
     print(json.dumps({"connect_ms": round(ready["ConnectMilliseconds"], 2),
                       "first_read_ms": round(first_read / 1e6, 2),

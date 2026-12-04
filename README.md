@@ -12,7 +12,7 @@
 
 - **Windows installer**. Run `Drivio-Setup-*.exe` to install Drivio and any required .NET Desktop Runtime or WinFsp 2.2 components. Under **Options**, choose the installation folder, shortcuts, and whether to start at Windows sign-in.
 - **Windows portable**. Extract the ZIP to a writable folder, install [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2), and run `Drivio-Portable.cmd`. The profile is stored in the adjacent `data` folder.
-- **Linux installer**. On Debian or Ubuntu, open a terminal in the download folder and run `sudo apt install ./drivio-0.1.20-linux-x64.deb` (use `arm64` on ARM). APT installs the FUSE 3 runtime with Drivio.
+- **Linux installer**. On Debian or Ubuntu, open a terminal in the download folder and run `sudo apt install ./drivio-0.1.21-linux-x64.deb` (use `arm64` on ARM). APT installs the FUSE 3 runtime with Drivio.
 - **macOS installer**. Open the PKG for Apple Silicon (`arm64`) or Intel (`x64`), then open Drivio from Applications. The official noncommercial PKG installs macFUSE with Drivio when needed. For extension approval, choose **Settings → General → Set up macFUSE… → Open System Settings** and follow the macOS prompts.
 - **Linux and macOS portable**. Extract the archive to a writable folder and run `./drivio-portable`. On Linux the launcher offers to install missing FUSE 3 packages. You can also use `./setup-fuse` (Linux) or `./drivio-cli-portable setup-driver` (macOS).
 
@@ -123,8 +123,30 @@ Select a connected drive and open **Files, versions and trash** from its details
 | **Language and appearance** | **Settings → Language and appearance** offers a language file, interface font, and color scheme. |
 | **Diagnostics** | **Settings → Diagnostics** controls log detail and masking of sensitive log fields. **Tools → Open log folder** takes you to the logs. |
 | **Machine policy** | An administrator can use a local policy file to control which storage types and server addresses are allowed, enforce read-only access for specific storage types, or restrict configuration import and export. |
-| **Command-line control** | Use the Windows CLI to list, connect, or disconnect drives from a script. Run `Drivio-Cli-Portable.cmd --help` in a portable install for the command list. |
 | **Remote display** | Press `Ctrl+Shift+R` in the Windows app if a remote viewer shows a blank window. Drivio saves the software-rendering preference in that profile. |
+
+## Command line
+
+On Windows run `Drivio.Cli.exe` in the installation folder, or `Drivio-Cli-Portable.cmd` in the portable package. Add `--start-engine` if the desktop app is closed. Linux installs `drivio-cli`. On macOS the installed executable is `/Applications/Drivio.app/Contents/Resources/cli/Drivio.Portable.Host`. Both Unix portable packages include `./drivio-cli-portable`.
+
+```sh
+drivio-cli providers sftp
+drivio-cli add sftp sftp://nas.example.com --label Archive --mount-path /mnt/archive \
+  --field username=reader --field path=EXAMPLE --field sftpPathFromHome=true --ask-secret password --mount-now=false
+drivio-cli mount Archive --interactive
+drivio-cli list --mounted --long
+drivio-cli unmount Archive
+```
+
+Create an empty mount folder first. Windows also accepts a drive letter such as `R:`. Use `--secret-stdin password` to read a password from redirected input when adding or editing a drive. `--interactive` allows the terminal to ask for credentials or an SSH fingerprint. For browser-based storage, configure the provider's application registration first, then run `authorize DRIVE`.
+
+| Command | Purpose |
+| --- | --- |
+| `providers [STORAGE]` | List storage keys or show a provider's fields and secret input names. |
+| `add`, `edit`, `show`, `remove` | Create a drive, edit a disconnected drive, inspect its properties, or remove its definition. Use `--mount-now=false` to store it for later. |
+| `mount`, `unmount` | Connect or disconnect by label or ID. Supply several labels or `--all` for a batch. |
+| `list`, `status` | Filter and sort drives, see the engine and driver status, or use `--json` in scripts. |
+| `set` | View or change cache settings, the proxy, list order, and file-manager preference. Unix also supports octal file and directory modes for new mounts. |
 
 ## Build from source
 
@@ -150,7 +172,7 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 Build on the target OS with the .NET 10 SDK, Go 1.27.4 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
-sh packaging/unix/build.sh 0.1.20 artifacts/release
+sh packaging/unix/build.sh 0.1.21 artifacts/release
 ```
 
 The **Build release packages** GitHub Actions workflow builds and checks each installer on its target OS. macOS builds with `DRIVIO_BUNDLE_MACFUSE=1` install macFUSE alongside Drivio in the PKG and include the signed vendor installer in the portable ZIP. Use this option for a noncommercial distribution or with written permission from the vendor. [macFUSE license](https://github.com/macfuse/macfuse/blob/master/LICENSE.txt)

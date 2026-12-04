@@ -146,6 +146,8 @@ public static class DriveRuntimeMapper
 
         return new MountOptions
         {
+            PosixFileMode = context.Settings.General.PosixFileMode,
+            PosixDirectoryMode = context.Settings.General.PosixDirectoryMode,
             Appearance = kind.Appearance,
             UncPrefix = localDisk ? null : GetUncPrefix(definition, context.WindowsUserName),
             Scope = kind.Scope,

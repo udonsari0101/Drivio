@@ -105,6 +105,9 @@ public sealed record DriveAddOptions
 /// <summary>How a drive is updated.</summary>
 public sealed record DriveUpdateOptions
 {
+    /// <summary>When supplied, reject an edit based on an older definition.</summary>
+    public DateTimeOffset? ExpectedModifiedUtc { get; init; }
+
     /// <summary>What to do when the drive is connected. Default <see cref="ConnectedDriveUpdate.Refuse"/>.</summary>
     public ConnectedDriveUpdate WhenConnected { get; init; } = ConnectedDriveUpdate.Refuse;
 }

@@ -14,31 +14,46 @@ internal static class Program
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private const string Usage = """
-        Usage: Drivio.Cli list [--json] [--instance NAME] [--start-engine]
-               Drivio.Cli connect <ID|LETTER|NAME> [--json] [--instance NAME] [--start-engine]
-               Drivio.Cli disconnect <ID|LETTER|NAME> [--json] [--instance NAME] [--start-engine]
-
-        The default attaches to the current user's running engine. --start-engine starts it
-        when absent, without connecting other drives. Connect does not prompt for sign-in.
-        Disconnect waits for pending uploads and never forces open files closed.
-        DRIVIO_PORTABLE=1 selects the portable engine. DRIVIO_DATA_ROOT can override its data folder.
-        """;
-
     private static async Task<int> Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
-        if (!CliArguments.TryParse(args, out CliArguments? command, out string? error))
+        CliArguments? command;
+        ManagementArguments? management = null;
+        bool legacy = args.FirstOrDefault()?.ToLowerInvariant() is "connect" or "disconnect"
+            && !args.Any(a => a is "--help" or "-h") && CliArguments.TryParse(args, out _, out _);
+        if (legacy)
         {
-            Console.Error.WriteLine(error);
-            Console.Error.WriteLine(Usage);
-            return ExitCodes.InvalidCommandLine;
+            CliArguments.TryParse(args, out command, out _);
         }
-
-        if (command!.Verb == CliVerb.Help)
+        else
         {
-            Console.WriteLine(Usage);
-            return ExitCodes.Success;
+            try
+            {
+                var remaining = new List<string>();
+                string? instance = null;
+                bool start = false;
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (args[i] == "--instance")
+                    {
+                        if (instance is not null || ++i >= args.Length || (instance = InstanceNames.NormalizeInstance(args[i])) is null)
+                            throw new ArgumentException("Invalid or repeated --instance.");
+                    }
+                    else if (args[i] == "--start-engine" && !start) start = true;
+                    else remaining.Add(args[i]);
+                }
+                management = ManagementArguments.Parse(remaining.ToArray());
+                if (DriveManagement.Offline(management))
+                {
+                    if (management.Verb == "help") Console.WriteLine("Windows options: --instance NAME, --start-engine");
+                    return 0;
+                }
+                command = new(CliVerb.Help, null, instance, management.Json, start);
+            }
+            catch (ArgumentException exception)
+            {
+                return Fail(args.Contains("--json"), "invalid_arguments", exception.Message, ExitCodes.InvalidCommandLine);
+            }
         }
 
         using var cancelled = new CancellationTokenSource();
@@ -50,7 +65,7 @@ internal static class Program
         Console.CancelKeyPress += onCancel;
         try
         {
-            var common = new CommonStartOptions { Instance = command.Instance };
+            var common = new CommonStartOptions { Instance = command!.Instance };
             if (AppPathLayout.IsPortableMode(Environment.GetEnvironmentVariable(AppPathLayout.PortableModeEnvironmentVariable)))
             {
                 common = PortableStartup.Resolve(common,
@@ -60,7 +75,7 @@ internal static class Program
             string? host = command.StartEngine ? FindHostExecutable(AppContext.BaseDirectory) : null;
             if (command.StartEngine && host is null)
             {
-                return Fail(command.Json, "engine_missing", "Drivio.Host.exe was not found.", ExitCodes.EngineUnavailable);
+                return Fail(command!.Json, "engine_missing", "Drivio.Host.exe was not found.", ExitCodes.EngineUnavailable);
             }
 
             var options = new EngineClientOptions
@@ -87,6 +102,7 @@ internal static class Program
             };
 
             await using EngineClient client = await EngineClient.ConnectAsync(options, cancelled.Token);
+            if (management is not null) return await DriveManagement.ExecuteAsync(management, client, cancelled.Token);
             IReadOnlyList<DriveSnapshot> drives = await client.Drives.GetDrivesAsync(cancelled.Token);
             if (command.Verb == CliVerb.List)
             {
@@ -96,7 +112,7 @@ internal static class Program
 
             if (!TryResolve(drives, command.Drive!, out DriveSnapshot? drive, out string? resolutionError))
             {
-                return Fail(command.Json, "drive_not_found", resolutionError!, ExitCodes.CommandFailed);
+                return Fail(command!.Json, "drive_not_found", resolutionError!, ExitCodes.CommandFailed);
             }
 
             DriveOperationResult result = command.Verb == CliVerb.Connect
@@ -115,7 +131,7 @@ internal static class Program
                     cancelled.Token);
             if (result.Error is not null)
             {
-                return Fail(command.Json, result.Error.Kind.ToString(),
+                return Fail(command!.Json, result.Error.Kind.ToString(),
                     $"{command.Verb.ToString().ToLowerInvariant()} failed for {drive.Definition.Id}: {result.Error.Kind}",
                     ExitCodes.CommandFailed);
             }
@@ -134,16 +150,20 @@ internal static class Program
         }
         catch (OperationCanceledException)
         {
-            return Fail(command.Json, "cancelled", "Operation cancelled.", ExitCodes.CommandFailed);
+            return Fail(command!.Json, "cancelled", "Operation cancelled.", ExitCodes.CommandFailed);
         }
         catch (EngineException exception)
         {
-            return Fail(command.Json, exception.Error.Kind.ToString(), "Engine request failed: " + exception.Error.Kind,
+            return Fail(command!.Json, exception.Error.Kind.ToString(), "Engine request failed: " + exception.Error.Kind,
                 ExitCodes.EngineUnavailable);
+        }
+        catch (ArgumentException exception)
+        {
+            return Fail(command!.Json, "invalid_arguments", exception.Message, ExitCodes.InvalidCommandLine);
         }
         catch (InvalidOperationException exception)
         {
-            return Fail(command.Json, "engine_unavailable", exception.Message, ExitCodes.EngineUnavailable);
+            return Fail(command!.Json, "engine_unavailable", exception.Message, ExitCodes.EngineUnavailable);
         }
         finally
         {

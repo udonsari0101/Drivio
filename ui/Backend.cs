@@ -62,15 +62,19 @@ internal static class Backend
                 Environment.GetEnvironmentVariable(AppPathLayout.DataRootEnvironmentVariable), AppContext.BaseDirectory).DataRoot;
         }
 
-        return await EngineComposition.CreateAsync(new EngineCompositionOptions
+        string relativeHost = OperatingSystem.IsMacOS() ? "../Resources/cli/Drivio.Portable.Host" : "../cli/Drivio.Portable.Host";
+        string host = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, relativeHost));
+        if (!File.Exists(host))
         {
-            Paths = PosixUserPaths.Create(dataRoot),
-            InProcess = true,
-            Mounter = new FuseVolumeMounter(),
-            OwnMounter = true,
-            NoAutoConnect = options.DataRoot is not null,
-            LoggerFactory = NullLoggerFactory.Instance
-        }, cancellationToken).ConfigureAwait(true);
+            // An unpackaged 'dotnet run' has no adjacent CLI bundle.
+            return await EngineComposition.CreateAsync(new EngineCompositionOptions
+            {
+                Paths = PosixUserPaths.Create(dataRoot), InProcess = true, Mounter = new FuseVolumeMounter(), OwnMounter = true,
+                NoAutoConnect = options.DataRoot is not null, LoggerFactory = NullLoggerFactory.Instance,
+            }, cancellationToken).ConfigureAwait(true);
+        }
+        return await PosixEngineConnection.OpenAsync(dataRoot, host, options.DataRoot is null,
+            new AvaloniaSynchronizationContext(), cancellationToken).ConfigureAwait(true);
 #endif
     }
 }

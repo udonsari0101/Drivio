@@ -303,6 +303,14 @@ internal sealed partial class DriveManager : IDriveManager, IActiveDriveSource, 
             await _storeLock.WaitAsync(editCancellation.Token).ConfigureAwait(false);
             try
             {
+                if (options?.ExpectedModifiedUtc is { } expected && runtime.Definition.ModifiedUtc != expected)
+                {
+                    return new DriveOperationResult
+                    {
+                        DriveId = runtime.Id, Drive = runtime.Snapshot(),
+                        Error = EngineError.Create(EngineErrorKind.DriveBusy, "The drive changed. Read it again before editing.", runtime.Id),
+                    };
+                }
                 merged = merged with { ModifiedUtc = _engine.Time.GetUtcNow() };
                 userEdited = userEdited with { ModifiedUtc = merged.ModifiedUtc };
                 if (StoreSecrets(merged, secrets) is { } secretError)

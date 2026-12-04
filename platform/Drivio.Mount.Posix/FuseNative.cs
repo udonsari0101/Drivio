@@ -5,7 +5,7 @@ namespace Drivio.Platform.Posix;
 internal static unsafe class FuseNative
 {
     private const string Library = "drivio_fuse";
-    internal const int Abi = 2;
+    internal const int Abi = 3;
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "drivio_fuse_abi")]
     internal static extern int GetAbi();
@@ -71,7 +71,7 @@ internal static unsafe class FuseNative
     {
         internal long Size, Allocation, AccessSeconds, WriteSeconds, ChangeSeconds;
         internal ulong Inode;
-        internal int Directory, ReadOnly;
+        internal int Directory, ReadOnly, Mode;
     }
 
     [StructLayout(LayoutKind.Sequential)]

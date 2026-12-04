@@ -2,7 +2,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
-using System.Runtime.Versioning;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Drivio.Core.Drives;
@@ -17,7 +16,6 @@ namespace Drivio.Ipc.Server;
 /// One client connection of the control pipe: reads its frames, enforces the hello and the envelope rules,
 /// runs its requests concurrently, keeps its subscriptions, and owns its send queue.
 /// </summary>
-[SupportedOSPlatform("windows")]
 internal sealed class ServerConnection
 {
     private readonly EngineServer _server;

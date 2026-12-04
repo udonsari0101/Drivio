@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.IO.Pipes;
-using System.Runtime.Versioning;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Drivio.Core.Drives;
@@ -59,7 +58,6 @@ internal sealed record ActionItem(Action Action) : DispatchItem;
 /// One connection of the client to the control pipe: the read loop, the send queue, the pending requests and
 /// the idle ping. Everything it receives goes to the owner's dispatch loop in arrival order.
 /// </summary>
-[SupportedOSPlatform("windows")]
 internal sealed class ClientChannel : IAsyncDisposable
 {
     private readonly FrameConnection _frames;
@@ -109,7 +107,7 @@ internal sealed class ClientChannel : IAsyncDisposable
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var stream = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            var stream = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, OperatingSystem.IsWindows() ? PipeOptions.Asynchronous : PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             try
             {
                 stream.Connect(0);
@@ -131,7 +129,7 @@ internal sealed class ClientChannel : IAsyncDisposable
                 if (exception is UnauthorizedAccessException)
                 {
                     throw new EngineException(
-                        EngineError.Create(EngineErrorKind.EngineUnavailable, "The control pipe refuses this Windows user."), exception);
+                        EngineError.Create(EngineErrorKind.EngineUnavailable, "The control pipe refuses this user."), exception);
                 }
 
                 if (options.TimeProvider.GetElapsedTime(deadline) >= timeout)
@@ -143,7 +141,7 @@ internal sealed class ClientChannel : IAsyncDisposable
                 continue;
             }
 
-            if (!IpcPipeSecurity.IsOwnedByCurrentUser(stream))
+            if (OperatingSystem.IsWindows() && !IpcPipeSecurity.IsOwnedByCurrentUser(stream))
             {
                 await stream.DisposeAsync().ConfigureAwait(false);
                 throw new EngineException(EngineError.Create(

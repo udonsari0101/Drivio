@@ -1,5 +1,4 @@
-﻿using System.Runtime.Versioning;
-using Drivio.Core.Drives;
+﻿using Drivio.Core.Drives;
 using Drivio.Core.Engine;
 using Drivio.Core.FileSystem;
 using Drivio.Core.Providers;
@@ -17,7 +16,6 @@ namespace Drivio.Ipc.Server;
 /// the typed response. Guarded methods name their answer for the locked state where the contract gives one
 /// (a typed "locked" outcome or a neutral answer); the others are refused with <see cref="IpcErrorCode.AppLocked"/>.
 /// </summary>
-[SupportedOSPlatform("windows")]
 internal static class ControlHandlers
 {
     public static ControlDispatchTable Build()

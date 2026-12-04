@@ -82,6 +82,7 @@ jobs:
         run: |
           sudo apt-get install -y "$RUNNER_TEMP"/packages/*.deb
           drivio-cli --data-root "$RUNNER_TEMP/profile" list | jq -e '. == []'
+          python3 packaging/unix/tests/verify_cli.py /opt/drivio/cli/Drivio.Portable.Host
           xvfb-run -a drivio --demo --smoke
           mkdir "$RUNNER_TEMP/extract"
           tar -xzf "$RUNNER_TEMP"/packages/*.tar.gz -C "$RUNNER_TEMP/extract"
@@ -115,6 +116,7 @@ jobs:
           "$app/Resources/macos-driver.sh" check
           "$app/Resources/cli/Drivio.Portable.Host" --data-root "$RUNNER_TEMP/profile" doctor
           "$app/Resources/cli/Drivio.Portable.Host" --data-root "$RUNNER_TEMP/profile" list | jq -e '. == []'
+          python3 packaging/unix/tests/verify_cli.py "$app/Resources/cli/Drivio.Portable.Host"
           "$app/MacOS/Drivio.Desktop" --demo --smoke
           unzip -tq "$RUNNER_TEMP"/packages/*.zip
       - uses: actions/upload-artifact@v4
@@ -148,6 +150,14 @@ jobs:
           $build = "$env:RUNNER_TEMP/drivio-build"
           ./engine/installer/build.ps1 -Architecture x64 -ArtifactsPath $build
           Copy-Item "$build/installer/out/*.exe","$build/installer/out/*.msi" $out.FullName
+      - name: Exercise Windows portable CLI
+        shell: powershell
+        run: |
+          $archive = Get-ChildItem "$env:RUNNER_TEMP/packages/Drivio-Portable-*.zip"
+          Expand-Archive -LiteralPath $archive.FullName -DestinationPath "$env:RUNNER_TEMP/test-portable"
+          $cli = Get-ChildItem "$env:RUNNER_TEMP/test-portable" -Recurse -Filter Drivio.Cli.exe
+          python packaging/unix/tests/verify_cli.py $cli.FullName
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         with:
           name: packages-windows

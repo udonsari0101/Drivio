@@ -1,3 +1,5 @@
+using Drivio.Cli;
+using Drivio.Ipc.Server;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -22,14 +24,15 @@ internal static class PortableCommand
                Drivio.Portable.Host [--data-root PATH] add-webdav URL MOUNT_FOLDER NAME
                Drivio.Portable.Host [--data-root PATH] connect DRIVE_ID
 
-        add-webdav stores an anonymous HTTP(S) drive. Use the desktop application for accounts and secrets.
-        connect keeps the drive mounted until this command receives Ctrl+C or SIGTERM.
+        add-webdav is the legacy shorthand for an anonymous HTTP(S) drive.
+        connect DRIVE_ID stays in the foreground until interrupted or unmounted. mount returns after connecting.
         """;
 
     public static async Task<int> RunAsync(string[] arguments)
     {
         if (arguments.Length == 0 || arguments is ["--help" or "-h"])
         {
+            Console.WriteLine(ManagementArguments.Help(null));
             Console.WriteLine(Usage);
             return 0;
         }
@@ -51,13 +54,8 @@ internal static class PortableCommand
             dataRoot = Environment.GetEnvironmentVariable(AppPathLayout.DataRootEnvironmentVariable) ?? dataRoot;
         }
 
-        if (arguments is not ["doctor"] and not ["list"] and not ["connect", _] and not ["add-webdav", _, _, _])
-        {
-            return Error(Usage);
-        }
-
         using var stop = new CancellationTokenSource();
-        using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, context => Cancel(context, stop));
+        using var interrupt = arguments is ["serve" or "serve-auto"] ? null : PosixSignalRegistration.Create(PosixSignal.SIGINT, context => Cancel(context, stop));
         using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context => Cancel(context, stop));
         CancellationToken token = stop.Token;
         try
@@ -70,21 +68,20 @@ internal static class PortableCommand
                 return report.Kinds.Any(kind => kind.Availability == MountAvailability.Available) ? 0 : 3;
             }
 
-            await using IDrivioEngine engine = await EngineComposition.CreateAsync(new EngineCompositionOptions
-            {
-                Paths = PosixUserPaths.Create(dataRoot),
-                LoggerFactory = NullLoggerFactory.Instance,
-                Mounter = mounter,
-                NoAutoConnect = true,
-                InProcess = true,
-                AttachToMachineService = false,
-            }, token);
-
+            if (arguments is ["serve" or "serve-auto"])
+                return await ServeAsync(dataRoot, arguments[0] == "serve-auto", token);
+            bool legacy = arguments is ["list"] or ["add-webdav", _, _, _] || arguments is ["connect", var reference] && Guid.TryParse(reference, out _);
+            var management = legacy ? null : ManagementArguments.Parse(arguments);
+            if (management is not null && DriveManagement.Offline(management)) return 0;
+            string host = Path.Combine(AppContext.BaseDirectory, "Drivio.Portable.Host");
+            await using IDrivioEngine engine = await PosixEngineConnection.OpenAsync(dataRoot, host, false, null, token);
             EngineStatus state = await engine.Lifetime.WaitUntilStartedAsync(TimeSpan.FromSeconds(45), token);
+            if (management is not null) return await DriveManagement.ExecuteAsync(management, engine, token);
             if (arguments is ["list"])
             {
                 IReadOnlyList<DriveSnapshot> drives = await engine.Drives.GetDrivesAsync(token);
-                Print(drives.Select(drive => new { drive.Definition.Id, drive.Definition.Name, drive.Definition.StorageKey,
+                var listSettings = (await engine.Settings.GetAsync(token)).DriveList;
+                Print(DriveManagement.Sort(drives, listSettings.CliSort, listSettings.CliDescending).Select(drive => new { drive.Definition.Id, drive.Definition.Name, drive.Definition.StorageKey,
                     DriveState = drive.Status.State.ToString(), Folder = drive.Definition.Mount.FolderPath }));
                 return 0;
             }
@@ -115,7 +112,8 @@ internal static class PortableCommand
                 ConnectMilliseconds = Stopwatch.GetElapsedTime(connectStarted).TotalMilliseconds });
             try
             {
-                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                while ((await engine.Drives.GetDriveAsync(id, token))?.Status.Mount is not null)
+                    await Task.Delay(TimeSpan.FromSeconds(1), token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -129,11 +127,39 @@ internal static class PortableCommand
         {
             return 130;
         }
+        catch (EngineException exception)
+        {
+            return Error(exception.Error.Kind + ": " + exception.Error.Message);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                          or PlatformNotSupportedException or ArgumentException or InvalidOperationException)
         {
             return Error(exception.Message);
         }
+    }
+
+    private static async Task<int> ServeAsync(string? dataRoot, bool autoMount, CancellationToken token)
+    {
+        var paths = PosixUserPaths.Create(dataRoot);
+        // EngineComposition acquires the per-user data-root lease before loading any drive.
+        await using var engine = await EngineComposition.CreateAsync(new EngineCompositionOptions
+        {
+            Paths = paths, LoggerFactory = NullLoggerFactory.Instance, Mounter = new FuseVolumeMounter(), OwnMounter = true,
+            NoAutoConnect = !autoMount, InProcess = true, AttachToMachineService = false,
+        }, token);
+        await using var server = new EngineServer(engine, new EngineServerOptions { PipeName = PosixEngineConnection.Pipe(paths) });
+        server.Start();
+        long lastActive = Stopwatch.GetTimestamp();
+        while (!server.EngineStopped.IsCompleted)
+        {
+            var delayed = Task.Delay(TimeSpan.FromSeconds(5), token);
+            if (await Task.WhenAny(server.EngineStopped, delayed) == server.EngineStopped) break;
+            await delayed;
+            if (server.ClientCount > 0 || (await engine.Drives.GetDrivesAsync(token)).Any(d => d.Status.Mount is not null || DriveStateMachine.IsBusy(d.Status.State)))
+                lastActive = Stopwatch.GetTimestamp();
+            else if (Stopwatch.GetElapsedTime(lastActive) >= TimeSpan.FromMinutes(2)) break;
+        }
+        return 0;
     }
 
     private static async Task<int> AddWebDavAsync(IDrivioEngine engine, string address, string folder, string name, CancellationToken token)

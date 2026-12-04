@@ -1,5 +1,4 @@
 ﻿using System.Collections.Concurrent;
-using System.Runtime.Versioning;
 using Microsoft.Extensions.Logging;
 using Drivio.Core.Engine;
 using Drivio.Core.FileSystem;
@@ -26,7 +25,6 @@ namespace Drivio.Ipc.Server;
 /// engine; the server forwards the first pending state after this router selects its actual connection, then
 /// fills <see cref="InteractionStatus.HandlerClientId"/> from <see cref="HandlerOf"/> on later states.
 /// </remarks>
-[SupportedOSPlatform("windows")]
 internal sealed class InteractionRouter : IInteractionHandler
 {
     private readonly EngineServer _server;

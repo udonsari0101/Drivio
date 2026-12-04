@@ -602,6 +602,12 @@ public sealed record MountDiagnostics
 /// </remarks>
 public sealed record MountOptions
 {
+    /// <summary>Permission bits FUSE reports for regular files.</summary>
+    public int PosixFileMode { get; init; } = 0x180;
+
+    /// <summary>Permission bits FUSE reports for directories.</summary>
+    public int PosixDirectoryMode { get; init; } = 0x1C0;
+
     /// <summary>Network drive or local disk. Default <see cref="MountAppearance.NetworkDrive"/>.</summary>
     public MountAppearance Appearance { get; init; } = MountAppearance.NetworkDrive;
 

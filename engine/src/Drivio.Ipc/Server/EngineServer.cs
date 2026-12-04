@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Reflection;
-using System.Runtime.Versioning;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Drivio.Core.Engine;
@@ -44,7 +43,6 @@ namespace Drivio.Ipc.Server;
 /// <see cref="IpcErrorCode.Internal"/> (logged).</para>
 /// <para><b>Secrets.</b> No payload is ever logged; frames are cleared after use (<see cref="IpcSecretPolicy"/>).</para>
 /// </remarks>
-[SupportedOSPlatform("windows")]
 public sealed class EngineServer : IAsyncDisposable
 {
     private static readonly Lazy<ControlDispatchTable> LazyTable = new(BuildTable, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -169,7 +167,7 @@ public sealed class EngineServer : IAsyncDisposable
                 throw new InvalidOperationException("The server was started already.");
             }
 
-            NamedPipeServerStream first = IpcPipeSecurity.CreateServerInstance(PipeName);
+            NamedPipeServerStream first = CreateListener();
             _started = true;
             SubscribeToEngine();
             ServerLog.Listening(_logger, PipeName);
@@ -242,6 +240,11 @@ public sealed class EngineServer : IAsyncDisposable
     /// <returns>True in the locked states.</returns>
     internal bool IsApplicationLocked() => Engine.Lock.Status.IsLocked;
 
+    private NamedPipeServerStream CreateListener() => OperatingSystem.IsWindows()
+        ? IpcPipeSecurity.CreateServerInstance(PipeName)
+        : new NamedPipeServerStream(PipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
     /// <summary>The engine's description for a refused hello; a minimal one when the engine has none.</summary>
     /// <returns>The description.</returns>
     internal EngineInfo DescribeEngine() =>
@@ -251,7 +254,7 @@ public sealed class EngineServer : IAsyncDisposable
             ProductVersion = Options.ProductVersion ?? GetProductVersion(),
             HostingMode = EngineHostingMode.HostProcess,
             ProcessId = Environment.ProcessId,
-            SessionId = ControlPipeName.GetCurrentSessionId(),
+            SessionId = OperatingSystem.IsWindows() ? ControlPipeName.GetCurrentSessionId() : 0,
             MaxClients = Options.MaxClients,
         };
 
@@ -435,7 +438,7 @@ public sealed class EngineServer : IAsyncDisposable
         {
             try
             {
-                listener ??= IpcPipeSecurity.CreateServerInstance(PipeName);
+                listener ??= CreateListener();
                 await listener.WaitForConnectionAsync(token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)

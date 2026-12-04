@@ -184,6 +184,7 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
             ChangeSeconds = info.ChangeTime.ToUnixTimeSeconds(),
             Inode = info.IndexNumber,
             Directory = info.IsDirectory ? 1 : 0,
+            Mode = info.IsDirectory ? options.PosixDirectoryMode : options.PosixFileMode,
             ReadOnly = options.IsEffectivelyReadOnly(volume.Facts) || (info.Attributes & NodeAttributes.ReadOnly) != 0 ? 1 : 0,
         };
         return 0;

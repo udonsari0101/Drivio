@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../Version.props" />
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -7,6 +8,8 @@
     <RootNamespace>Drivio.Portable.Host</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../engine/src/Drivio.Cli/Commands/*.cs" Link="Commands/%(Filename)%(Extension)" />
+    <ProjectReference Include="../../engine/src/Drivio.Ipc/Drivio.Ipc.csproj" />
     <ProjectReference Include="../../engine/src/Drivio.Engine/Drivio.Engine.csproj" />
     <ProjectReference Include="../Drivio.Mount.Posix/Drivio.Mount.Posix.csproj" />
   </ItemGroup>

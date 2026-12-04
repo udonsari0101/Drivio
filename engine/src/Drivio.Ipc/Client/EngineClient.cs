@@ -2,7 +2,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
-using System.Runtime.Versioning;
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
@@ -59,7 +58,6 @@ namespace Drivio.Ipc.Client;
 /// they were written (<see cref="IpcSecretPolicy"/>).</para>
 /// <para><b>Disposal.</b> Disposing only detaches this client; the engine and its drives keep running.</para>
 /// </remarks>
-[SupportedOSPlatform("windows")]
 public sealed partial class EngineClient : IDrivioEngine
 {
     private static readonly Dictionary<string, Action<EngineClient, JsonElement>> EventTable = BuildEventTable();
@@ -109,7 +107,7 @@ public sealed partial class EngineClient : IDrivioEngine
     {
         _options = options;
         _logger = options.LoggerFactory.CreateLogger("Drivio.Ipc.Client");
-        _pipeName = options.PipeName ?? ControlPipeName.ForCurrentUser(options.Instance);
+        _pipeName = options.PipeName ?? (OperatingSystem.IsWindows() ? ControlPipeName.ForCurrentUser(options.Instance) : throw new ArgumentException("Specify a profile pipe on Unix."));
         // One identity per client object, kept across reconnects (EngineClientInfo.ClientInstanceId): a client
         // restored after a lost connection is the same client to the engine, not a second one.
         EngineClientInfo described = options.Client ?? DescribeThisProcess();
@@ -452,7 +450,7 @@ public sealed partial class EngineClient : IDrivioEngine
                 ?? typeof(EngineClient).Assembly.GetName().Version?.ToString() ?? "0.0.0",
             ProtocolVersion = IpcProtocol.Version,
             ProcessId = process.Id,
-            SessionId = process.SessionId,
+            SessionId = OperatingSystem.IsWindows() ? process.SessionId : 0,
             Name = process.ProcessName,
             DisplayLanguage = CultureInfo.CurrentUICulture.Name,
         };
