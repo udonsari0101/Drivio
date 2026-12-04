@@ -63,7 +63,7 @@ public sealed class SftpProviderFactory : IProviderFactory
         int port = context.GetInt32(FieldKeys.Port, 22);
         string address = host.Contains(':', StringComparison.Ordinal) ? "[" + host + "]" : host;
         string portText = port == 22 ? string.Empty : ":" + port.ToString(CultureInfo.InvariantCulture);
-        string? path = context.GetString(FieldKeys.Path);
+        string? path = SftpMountPath.FromLoginFolder(context.EffectiveSettings) ?? context.GetString(FieldKeys.Path);
         string pathText = string.IsNullOrEmpty(path) ? string.Empty : path.StartsWith('/') || path.StartsWith('~') ? path : "/" + path;
         if (pathText.StartsWith('~'))
         {

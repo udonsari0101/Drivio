@@ -97,6 +97,14 @@ internal static partial class CatalogData
                 CatalogFields.Host(),
                 CatalogFields.Port(22),
                 CatalogFields.Path(null, startsAtHome: true),
+                new ProviderField
+                {
+                    Key = FieldKeys.SftpPathFromHome,
+                    LabelKey = Keys.Fields.SftpPathFromHome,
+                    Kind = ProviderFieldKind.Boolean,
+                    Group = ProviderFieldGroup.Connection,
+                    DefaultValue = "false",
+                },
                 CatalogFields.UserName(withAnonymous: true),
                 CatalogFields.Password(
                     withAnonymous: true,

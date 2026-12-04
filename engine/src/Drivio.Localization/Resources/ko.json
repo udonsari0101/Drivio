@@ -402,6 +402,7 @@
     "field.address.host": "서버 주소",
     "field.address.host.placeholder": "호스트 이름 또는 IP 주소",
     "field.address.path": "원격 경로",
+    "field.sftp.path.from.home": "로그인 폴더 기준으로 경로 입력",
     "field.address.path.home.placeholder": "비워 두면 계정의 홈 폴더",
     "field.address.path.placeholder": "비워 두면 서버의 최상위 폴더",
     "field.address.port": "포트",

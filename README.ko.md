@@ -12,7 +12,7 @@
 
 - **Windows 설치판**. `Drivio-Setup-*.exe`를 실행하면 필요한 .NET Desktop Runtime과 WinFsp 2.2도 설치합니다. **Options**에서 설치 폴더, 바로가기, Windows 로그인 시 자동 실행을 선택할 수 있습니다.
 - **Windows 포터블**. 쓰기 가능한 폴더에 ZIP을 풀고 [WinFsp 2.2 이상](https://github.com/winfsp/winfsp/releases/tag/v2.2)을 설치한 뒤 `Drivio-Portable.cmd`를 실행합니다. 프로필은 같은 위치의 `data` 폴더에 저장됩니다.
-- **Linux 설치판**. Debian·Ubuntu에서는 다운로드 폴더에서 `sudo apt install ./drivio-0.1.19-linux-x64.deb`를 실행합니다. ARM 기기는 파일명의 `x64`를 `arm64`로 바꿉니다. APT가 FUSE 3도 함께 설치합니다.
+- **Linux 설치판**. Debian·Ubuntu에서는 다운로드 폴더에서 `sudo apt install ./drivio-0.1.20-linux-x64.deb`를 실행합니다. ARM 기기는 파일명의 `x64`를 `arm64`로 바꿉니다. APT가 FUSE 3도 함께 설치합니다.
 - **macOS 설치판**. Apple Silicon용(`arm64`) 또는 Intel용(`x64`) PKG를 설치하고 응용 프로그램에서 Drivio를 엽니다. 공식 비상업 배포판은 필요한 macFUSE를 같은 설치 과정에서 함께 설치합니다. 확장 승인이 필요하면 **설정 → 일반 → macFUSE 설정… → 시스템 설정 열기**에서 macOS 안내를 따릅니다.
 - **Linux·macOS 포터블**. 쓰기 가능한 폴더에 압축을 풀고 `./drivio-portable`을 실행합니다. Linux에서 FUSE 3가 없으면 실행기가 패키지 설치를 제안합니다. 터미널에서 Linux는 `./setup-fuse`, macOS는 `./drivio-cli-portable setup-driver`로 설치를 다시 열 수 있습니다.
 
@@ -57,6 +57,7 @@
 클라우드, WebDAV, SFTP, FTP, NAS와 Amazon S3·Backblaze B2·Azure Blob Storage·Google Cloud Storage 같은 오브젝트 저장소를 연결할 수 있습니다. 서버형 저장소는 주소와 계정 정보를 입력하며, OAuth 공급자는 브라우저에서 로그인합니다.
 
 - **저장소 폴더 지정**. 폴더 선택을 지원하는 저장소에서는 공유 드라이브의 프로젝트 폴더처럼 필요한 범위만 연결할 수 있습니다.
+- **SFTP 로그인 폴더**. 접속 직후 보이는 `EXAMPLE` 폴더를 연결하려면 **로그인 폴더 기준으로 경로 입력**을 켜고 원격 경로에 `EXAMPLE`을 입력하세요. 경로를 비워 두면 로그인 폴더 자체가 열립니다.
 - **대체 서버 주소**. 지원하는 서버형 연결에 예비 주소를 추가하면 기본 주소로 연결하지 못할 때 시도할 수 있습니다. 드라이브의 계정 정보와 폴더 경로는 같은 값을 사용합니다.
 - **재연결**. 일시적인 네트워크 오류로 연결이 끊기면 다시 연결을 시도합니다. 드라이브 상세에서 현재 상태와 오류 원인, 다시 시도나 재로그인 같은 조치를 확인할 수 있습니다.
 
@@ -149,7 +150,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\engine\installer\build.ps1
 대상 OS에서 .NET 10 SDK, Go 1.27.4 이상, C 도구로 빌드합니다. Linux는 FUSE 3 개발 헤더와 `pkg-config`가 필요하며 macOS는 macFUSE SDK가 필요합니다. 포터블만 빌드하려면 `--portable-only`를 추가합니다.
 
 ```sh
-sh packaging/unix/build.sh 0.1.19 artifacts/release
+sh packaging/unix/build.sh 0.1.20 artifacts/release
 ```
 
 GitHub Actions의 **Build release packages**에서 각 운영체제용 설치 파일을 빌드하고 검사합니다. macOS 빌드에 `DRIVIO_BUNDLE_MACFUSE=1`을 지정하면 PKG에서 Drivio와 macFUSE를 함께 설치하며 포터블에도 공식 서명 설치 파일을 포함합니다. 비상업 배포이거나 공급자의 서면 허가가 있을 때 사용할 수 있습니다. [macFUSE 라이선스](https://github.com/macfuse/macfuse/blob/master/LICENSE.txt)

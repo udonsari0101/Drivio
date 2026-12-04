@@ -78,6 +78,10 @@ internal sealed partial class DriveEditorPage
         };
         string? port = values.GetValueOrDefault(ProviderKeys.Port)?.Trim();
         string path = values.GetValueOrDefault(ProviderKeys.Path)?.Trim() ?? string.Empty;
+        if (descriptor.Family == ProviderFamilies.Sftp)
+        {
+            path = SftpMountPath.FromLoginFolder(values) ?? path;
+        }
         string hostPart = host.Contains(':') && !host.StartsWith('[') ? "[" + host + "]" : host;
         string preview = scheme + hostPart + (string.IsNullOrEmpty(port) || port == defaultPort ? string.Empty : ":" + port)
             + (path.StartsWith('/') ? path : "/" + path);

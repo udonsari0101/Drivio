@@ -121,7 +121,7 @@ internal sealed record SftpSettings
             PrivateKey = string.IsNullOrWhiteSpace(privateKey) ? null : privateKey,
             KeyFilePath = string.IsNullOrWhiteSpace(keyFile) ? null : keyFile,
             KeyPassphrase = anonymous ? null : context.GetSecret(FieldKeys.KeyPassphrase),
-            RootPath = context.GetString(FieldKeys.Path),
+            RootPath = SftpMountPath.FromLoginFolder(context.EffectiveSettings) ?? context.GetString(FieldKeys.Path),
             Encoding = encoding,
             HostKeys = HostKeyPins.Parse(context.GetString(FieldKeys.HostKey)),
             ConnectTimeout = Positive(context.Timeouts.Connect, TimeSpan.FromSeconds(30)),

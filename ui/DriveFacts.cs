@@ -323,6 +323,11 @@ internal static class DriveFacts
         if (descriptor is null) return string.Empty;
         if (descriptor.GetField(FieldKeys.Path) is not null)
         {
+            if (descriptor.Family == ProviderFamilies.Sftp && SftpMountPath.FromLoginFolder(definition.Settings) is { } homePath)
+            {
+                return homePath;
+            }
+
             string path = definition.GetSetting(FieldKeys.Path) ?? definition.GetSetting(FieldKeys.HomePath) ?? descriptor.Preset.Path ?? "/";
             return path.StartsWith('/') ? path : "/" + path;
         }

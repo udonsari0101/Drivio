@@ -355,6 +355,9 @@ public static class FieldKeys
     /// <summary>Remote path that becomes the root of the drive.</summary>
     public const string Path = "path";
 
+    /// <summary>Interpret the SFTP mount path relative to the login directory.</summary>
+    public const string SftpPathFromHome = "sftpPathFromHome";
+
     /// <summary>Address list: alternate address tried when the primary fails.</summary>
     public const string AlternateAddress = "altAddress";
 

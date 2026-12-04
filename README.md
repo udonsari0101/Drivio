@@ -12,7 +12,7 @@
 
 - **Windows installer**. Run `Drivio-Setup-*.exe` to install Drivio and any required .NET Desktop Runtime or WinFsp 2.2 components. Under **Options**, choose the installation folder, shortcuts, and whether to start at Windows sign-in.
 - **Windows portable**. Extract the ZIP to a writable folder, install [WinFsp 2.2 or later](https://github.com/winfsp/winfsp/releases/tag/v2.2), and run `Drivio-Portable.cmd`. The profile is stored in the adjacent `data` folder.
-- **Linux installer**. On Debian or Ubuntu, open a terminal in the download folder and run `sudo apt install ./drivio-0.1.19-linux-x64.deb` (use `arm64` on ARM). APT installs the FUSE 3 runtime with Drivio.
+- **Linux installer**. On Debian or Ubuntu, open a terminal in the download folder and run `sudo apt install ./drivio-0.1.20-linux-x64.deb` (use `arm64` on ARM). APT installs the FUSE 3 runtime with Drivio.
 - **macOS installer**. Open the PKG for Apple Silicon (`arm64`) or Intel (`x64`), then open Drivio from Applications. The official noncommercial PKG installs macFUSE with Drivio when needed. For extension approval, choose **Settings → General → Set up macFUSE… → Open System Settings** and follow the macOS prompts.
 - **Linux and macOS portable**. Extract the archive to a writable folder and run `./drivio-portable`. On Linux the launcher offers to install missing FUSE 3 packages. You can also use `./setup-fuse` (Linux) or `./drivio-cli-portable setup-driver` (macOS).
 
@@ -57,6 +57,7 @@ A **private** drive belongs to the current Windows session. A **public** drive i
 Drivio connects to cloud storage, WebDAV, SFTP, FTP, NAS presets, and object stores such as Amazon S3, Backblaze B2, Azure Blob Storage, and Google Cloud Storage. Server-based providers use the address and credentials you enter. OAuth providers sign in through your browser.
 
 - **Mount a folder from your storage.** Use the folder picker when available to expose only the folder you need, such as a project folder in a shared drive.
+- **SFTP login folder.** If you see `EXAMPLE` when you sign in, turn on **Use the login folder as the path base** and enter `EXAMPLE` as the remote path. Leave the path empty to mount the login folder itself.
 - **Alternate server addresses.** Add backup addresses for supported server-based connections. Drivio can try them when the primary address cannot connect. The addresses share the drive's credentials and folder path.
 - **Reconnect.** Drivio retries connections lost to temporary network errors. Open the drive's details to see the current state, the error, and available actions such as retrying or signing in again.
 
@@ -149,7 +150,7 @@ The installer also needs Visual Studio C++ tools and the Windows SDK. [Installer
 Build on the target OS with the .NET 10 SDK, Go 1.27.4 or later, and a C toolchain. Install the FUSE 3 headers and `pkg-config` on Linux or the macFUSE SDK on macOS. Use `--portable-only` to skip the installer.
 
 ```sh
-sh packaging/unix/build.sh 0.1.19 artifacts/release
+sh packaging/unix/build.sh 0.1.20 artifacts/release
 ```
 
 The **Build release packages** GitHub Actions workflow builds and checks each installer on its target OS. macOS builds with `DRIVIO_BUNDLE_MACFUSE=1` install macFUSE alongside Drivio in the PKG and include the signed vendor installer in the portable ZIP. Use this option for a noncommercial distribution or with written permission from the vendor. [macFUSE license](https://github.com/macfuse/macfuse/blob/master/LICENSE.txt)

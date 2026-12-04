@@ -402,6 +402,7 @@
     "field.address.host": "Server address",
     "field.address.host.placeholder": "Host name or IP address",
     "field.address.path": "Remote path",
+    "field.sftp.path.from.home": "Use the login folder as the path base",
     "field.address.path.home.placeholder": "Empty = home folder of the account",
     "field.address.path.placeholder": "Empty = top folder of the server",
     "field.address.port": "Port",

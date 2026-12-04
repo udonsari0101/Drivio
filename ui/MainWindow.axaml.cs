@@ -1227,6 +1227,14 @@ internal sealed partial class MainWindow : Window
                 await Settle();
                 await Task.Delay(100);
                 Check(wizard.GalleryRealizedForTest, "storage list laid out again after a search");
+                Check(wizard.ChooseStorageForTest(StorageKeys.Sftp) && wizard.GoToForTest(EditorStep.Connection), "SFTP connection step");
+                Check(wizard.FieldStateForTest(FieldKeys.SftpPathFromHome) == (true, true, false), "SFTP login-folder option is available");
+                wizard.SetFieldForTest(FieldKeys.Host, "files.example.com");
+                wizard.SetFieldForTest(FieldKeys.Path, "EXAMPLE");
+                Check(wizard.AddressPreviewForTest == "sftp://files.example.com/EXAMPLE", "SFTP starts with existing path semantics");
+                wizard.SetFieldForTest(FieldKeys.SftpPathFromHome, "true");
+                Check(wizard.AddressPreviewForTest == "sftp://files.example.com/~/EXAMPLE", "SFTP previews the login-relative path");
+                Check(wizard.GoToForTest(EditorStep.Storage), "return to storage selection");
                 Check(wizard.ChooseStorageForTest(StorageKeys.WebDav), "choose WebDAV");
                 Check(wizard.CurrentStep == EditorStep.Storage, "choosing a storage does not leave the Storage step");
                 await Capture("wizard-1-storage-chosen");

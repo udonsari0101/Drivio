@@ -434,6 +434,11 @@ internal static class DrivePresentation
 
         if (descriptor.GetField(FieldKeys.Path) is not null)
         {
+            if (descriptor.Family == ProviderFamilies.Sftp && SftpMountPath.FromLoginFolder(definition.Settings) is { } homePath)
+            {
+                return homePath;
+            }
+
             string path = definition.GetSetting(FieldKeys.Path) ?? definition.GetSetting(FieldKeys.HomePath) ?? descriptor.Preset.Path ?? "/";
             return path.StartsWith('/') ? path : "/" + path;
         }
@@ -530,6 +535,10 @@ internal static class DrivePresentation
         string scheme = GetScheme(descriptor.Family, secure) ?? (secure ? "https://" : "http://");
         values.TryGetValue(FieldKeys.Port, out string? port);
         values.TryGetValue(FieldKeys.Path, out string? path);
+        if (descriptor.Family == ProviderFamilies.Sftp)
+        {
+            path = SftpMountPath.FromLoginFolder(values) ?? path;
+        }
         string trimmedHost = host.Trim();
         string hostPart = trimmedHost.Contains(':') && !trimmedHost.StartsWith('[') ? "[" + trimmedHost + "]" : trimmedHost;
         string portPart = string.IsNullOrWhiteSpace(port) || port.Trim() == DefaultPort(scheme) ? string.Empty : ":" + port.Trim();

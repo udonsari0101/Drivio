@@ -269,6 +269,9 @@ public static class ProviderStringKeys
         /// <summary>Placeholder of the path box for protocols that start in the account's home directory.</summary>
         public const string PathHomePlaceholder = "field.address.path.home.placeholder";
 
+        /// <summary>Use the login folder as the base for the SFTP mount path.</summary>
+        public const string SftpPathFromHome = "field.sftp.path.from.home";
+
         // ---- account
 
         /// <summary>Caption: user name.</summary>
@@ -502,7 +505,7 @@ public static class ProviderStringKeys
         internal static IReadOnlyList<string> All { get; } =
         [
             AlternateAddress, AlternateAddressDescription, Secure, Host, HostPlaceholder, Port, Path, PathPlaceholder,
-            PathHomePlaceholder, UserName, UserNameEmailPlaceholder, Password, PasswordAppPasswordHelp, Anonymous,
+            PathHomePlaceholder, SftpPathFromHome, UserName, UserNameEmailPlaceholder, Password, PasswordAppPasswordHelp, Anonymous,
             AppToken, AppTokenHelp, TlsVersion, SignatureVersion, SignatureVersionHelp, CertificateThumbprint, Timeout, Charset, FtpPassive, FtpExplicit,
             FtpModeZ, Chunked, ChunkSize, ParallelTransfers, KeyFile, KeyFilePlaceholder, KeyPassphrase, HostKey,
             SftpPasswordDescription, Area, AccessKeyId, AccessKeyIdHelp, SecretKey, Endpoint, EndpointHelp, Region,
