@@ -74,8 +74,24 @@ try {
     Check 1 1 $false
     Install /x $upgrade
     if ((MachinePath) -cne $manual) { throw 'A manually registered path was changed.' }
+    $system.SetValue('Path', $original, $kind)
+
+    # Exercise the bootstrapper's registry search and checkbox default too.
+    Install /i $upgrade 'DRIVIO_INSTALL_CLI_PATH=0'
+    Check 0 0 $false
+    $setup = (Get-ChildItem (Split-Path $Msi) -Filter 'Drivio-Setup-*.exe').FullName
+    $setupLog = Join-Path $env:RUNNER_TEMP 'drivio-bundle-path.log'
+    $p = Start-Process $setup -WindowStyle Hidden -Wait -PassThru -ArgumentList "/install /quiet /norestart /log ""$setupLog"""
+    if ($p.ExitCode -notin 0,3010) { throw "Bundle install failed with $($p.ExitCode)" }
+    Check 0 0 $false
+    $p = Start-Process $setup -WindowStyle Hidden -Wait -PassThru -ArgumentList '/uninstall /quiet /norestart'
+    if ($p.ExitCode -notin 0,3010) { throw "Bundle removal failed with $($p.ExitCode)" }
+    if (Test-Path $key) { # An empty key may remain after removal.
+        if ((Get-ItemProperty $key).InstallFolder) { throw 'Bundle did not remove its application package.' }
+    }
 } finally {
     $system.SetValue('Path', $original, $kind)
     $system.Close()
 }
-Write-Host 'Passed default PATH, custom folder, repair, upgrade, opt-out, manual entry and removal.'
+Write-Host 'Passed default PATH, custom folder, repair, upgrade, opt-out, manual entry, bundle detection and removal.'
+exit 0
