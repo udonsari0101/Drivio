@@ -104,5 +104,6 @@ public static class AllProviders
 
     /// <summary>Builds the provider registry of the product: the factories of all implemented provider packages.</summary>
     /// <returns>The registry; empty while every package is a stub.</returns>
-    public static ProviderRegistry CreateRegistry() => Register(new ProviderRegistryBuilder()).Build();
+    public static ProviderRegistry CreateRegistry() => ProviderRegistry.FromCatalogFamilies(
+        Packages.Where(package => package.IsImplemented).Select(package => (package.Family, package.CreateFactory)));
 }

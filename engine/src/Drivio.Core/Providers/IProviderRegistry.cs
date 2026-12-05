@@ -71,8 +71,25 @@ public interface IProviderRegistry
 /// </summary>
 public sealed class ProviderRegistry : IProviderRegistry
 {
-    private readonly FrozenDictionary<string, IProviderFactory> _byFamily;
-    private readonly FrozenDictionary<string, (IProviderFactory Factory, ProviderDescriptor Descriptor)> _byStorageKey;
+    private readonly FrozenDictionary<string, Lazy<IProviderFactory>> _byFamily;
+    private readonly FrozenDictionary<string, (Lazy<IProviderFactory> Factory, ProviderDescriptor Descriptor)> _byStorageKey;
+
+    private sealed record Registration(string Family, IReadOnlyList<ProviderDescriptor> Descriptors, Lazy<IProviderFactory> Factory);
+    private readonly Lazy<IReadOnlyList<IProviderFactory>> _factories;
+
+    /// <summary>Registers complete catalogue families and initializes each factory on first use.</summary>
+    public static ProviderRegistry FromCatalogFamilies(IEnumerable<(string Family, Func<IProviderFactory> Create)> families) =>
+        new(families.Select(package =>
+        {
+            var descriptors = StorageCatalog.GetImplementableByFamily(package.Family);
+            return new Registration(package.Family, descriptors, new(() =>
+            {
+                var factory = package.Create();
+                if (factory.Family != package.Family || !factory.Descriptors.SequenceEqual(descriptors))
+                    throw new InvalidOperationException($"The provider package '{package.Family}' differs from its catalogue registration.");
+                return factory;
+            }));
+        }), false);
 
     /// <summary>Creates a registry of factories that serve catalogue kinds.</summary>
     /// <param name="factories">The factories; must not be <c>null</c>.</param>
@@ -107,31 +124,39 @@ public sealed class ProviderRegistry : IProviderRegistry
     /// <exception cref="ArgumentNullException"><paramref name="factories"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">A rule above is violated.</exception>
     public ProviderRegistry(IEnumerable<IProviderFactory> factories, bool allowKindsOutsideCatalog)
+        : this(Registrations(factories), allowKindsOutsideCatalog)
+    {
+    }
+
+    private static IEnumerable<Registration> Registrations(IEnumerable<IProviderFactory> factories)
     {
         ArgumentNullException.ThrowIfNull(factories);
-
-        var byFamily = new Dictionary<string, IProviderFactory>(StringComparer.Ordinal);
-        var byStorageKey = new Dictionary<string, (IProviderFactory Factory, ProviderDescriptor Descriptor)>(StringComparer.Ordinal);
-
-        foreach (IProviderFactory factory in factories)
+        foreach (var factory in factories)
         {
-            if (factory is null)
-            {
-                throw new ArgumentException("A provider factory is null.", nameof(factories));
-            }
+            if (factory is null) throw new ArgumentException("A provider factory is null.", nameof(factories));
+            yield return new(factory.Family, factory.Descriptors, new(() => factory));
+        }
+    }
 
-            string family = factory.Family;
+    private ProviderRegistry(IEnumerable<Registration> factories, bool allowKindsOutsideCatalog)
+    {
+        var byFamily = new Dictionary<string, Lazy<IProviderFactory>>(StringComparer.Ordinal);
+        var byStorageKey = new Dictionary<string, (Lazy<IProviderFactory> Factory, ProviderDescriptor Descriptor)>(StringComparer.Ordinal);
+
+        foreach (Registration registration in factories)
+        {
+            string family = registration.Family;
             if (string.IsNullOrWhiteSpace(family))
             {
-                throw new ArgumentException($"The provider factory {factory.GetType().Name} names no family.", nameof(factories));
+                throw new ArgumentException("The provider factory names no family.", nameof(factories));
             }
 
-            if (!byFamily.TryAdd(family, factory))
+            if (!byFamily.TryAdd(family, registration.Factory))
             {
                 throw new ArgumentException($"The provider family '{family}' has more than one factory.", nameof(factories));
             }
 
-            foreach (ProviderDescriptor descriptor in factory.Descriptors)
+            foreach (ProviderDescriptor descriptor in registration.Descriptors)
             {
                 if (descriptor is null)
                 {
@@ -162,7 +187,7 @@ public sealed class ProviderRegistry : IProviderRegistry
                         nameof(factories));
                 }
 
-                if (!byStorageKey.TryAdd(descriptor.Key, (factory, descriptor)))
+                if (!byStorageKey.TryAdd(descriptor.Key, (registration.Factory, descriptor)))
                 {
                     throw new ArgumentException($"The storage kind '{descriptor.Key}' is served more than once.", nameof(factories));
                 }
@@ -174,7 +199,7 @@ public sealed class ProviderRegistry : IProviderRegistry
 
         string[] families = [.. byFamily.Keys.Order(StringComparer.Ordinal)];
         Families = Array.AsReadOnly(families);
-        Factories = Array.AsReadOnly(Array.ConvertAll(families, family => byFamily[family]));
+        _factories = new(() => Array.AsReadOnly(Array.ConvertAll(families, family => _byFamily[family].Value)));
 
         var storageKeys = new List<string>(byStorageKey.Count);
         foreach (ProviderDescriptor entry in StorageCatalog.All)
@@ -193,7 +218,7 @@ public sealed class ProviderRegistry : IProviderRegistry
     public static ProviderRegistry Empty { get; } = new([]);
 
     /// <inheritdoc />
-    public IReadOnlyList<IProviderFactory> Factories { get; }
+    public IReadOnlyList<IProviderFactory> Factories => _factories.Value;
 
     /// <inheritdoc />
     public IReadOnlyList<string> Families { get; }
@@ -203,11 +228,11 @@ public sealed class ProviderRegistry : IProviderRegistry
 
     /// <inheritdoc />
     public IProviderFactory? FindFactory(string? family) =>
-        family is not null && _byFamily.TryGetValue(family, out IProviderFactory? factory) ? factory : null;
+        family is not null && _byFamily.TryGetValue(family, out var factory) ? factory.Value : null;
 
     /// <inheritdoc />
     public IProviderFactory? FindFactoryFor(string? storageKey) =>
-        storageKey is not null && _byStorageKey.TryGetValue(storageKey, out var entry) ? entry.Factory : null;
+        storageKey is not null && _byStorageKey.TryGetValue(storageKey, out var entry) ? entry.Factory.Value : null;
 
     /// <inheritdoc />
     public ProviderDescriptor? FindDescriptor(string? storageKey) =>

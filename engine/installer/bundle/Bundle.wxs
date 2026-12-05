@@ -68,6 +68,7 @@
 <?ifdef AppIcon ?>
       <Payload Name="drivio.ico" SourceFile="$(var.AppIcon)" Compressed="yes" />
 <?endif?>
+      <Payload SourceFile="$(var.SetupFocus)" bal:BAFunctions="yes" />
     </BootstrapperApplication>
 
     <!-- The native Program Files folder matches the MSI architecture; upgrade search restores a saved path. -->

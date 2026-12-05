@@ -90,6 +90,17 @@ EOF
 }
 
 if [ "$os" = linux ]; then
+    # GNU tar and dpkg preserve hard links. Keep both entry points self-contained at their original paths.
+    find "$cli" -type f -exec sh -ec '
+        cli=$1; desktop=$2; shift 2
+        for file do
+            peer="$desktop/${file#"$cli"/}"
+            if [ -f "$peer" ] && [ ! -L "$peer" ] &&
+               [ "$(stat -c %a "$peer")" = "$(stat -c %a "$file")" ] && cmp -s "$peer" "$file"; then
+                ln -f "$peer" "$file"
+            fi
+        done
+    ' sh "$cli" "$desktop" {} +
     cp "$root/LICENSE" "$bundle/LICENSE"
     cp "$root/engine/THIRD-PARTY-NOTICES.md" "$bundle/"
     copy_network_licenses "$bundle"
@@ -106,7 +117,7 @@ if [ "$os" = linux ]; then
         mkdir -p "$package/DEBIAN" "$package/opt/drivio" "$package/usr/bin" \
             "$package/usr/share/applications" \
             "$package/usr/share/doc/drivio"
-        cp -R "$desktop" "$cli" "$package/opt/drivio/"
+        cp -a "$desktop" "$cli" "$package/opt/drivio/"
         cp "$root/LICENSE" "$package/usr/share/doc/drivio/copyright"
         cp "$root/engine/THIRD-PARTY-NOTICES.md" "$package/usr/share/doc/drivio/"
         copy_network_licenses "$package/usr/share/doc/drivio"

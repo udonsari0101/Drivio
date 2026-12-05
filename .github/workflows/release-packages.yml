@@ -81,6 +81,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y "$RUNNER_TEMP"/packages/*.deb
+          test /opt/drivio/app/Drivio.Tailscale -ef /opt/drivio/cli/Drivio.Tailscale
           test "$(drivio --version)" = "$VERSION"
           test "$(drivio-cli --version)" = "$VERSION"
           drivio --data-root "$RUNNER_TEMP/profile" list | jq -e '. == []'
@@ -89,6 +90,7 @@ jobs:
           mkdir "$RUNNER_TEMP/extract"
           tar -xzf "$RUNNER_TEMP"/packages/*.tar.gz -C "$RUNNER_TEMP/extract"
           portable=$(find "$RUNNER_TEMP/extract" -name drivio-portable)
+          test "$(dirname "$portable")/app/Drivio.Tailscale" -ef "$(dirname "$portable")/cli/Drivio.Tailscale"
           test -x "$(dirname "$portable")/setup-fuse"
           "$(dirname "$portable")/drivio" --help
           "$(dirname "$portable")/drivio-cli-portable" --help

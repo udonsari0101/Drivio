@@ -98,6 +98,11 @@ internal partial class App : Application
         }
 
         _ = StartAsync(session, host);
+        if (_services.GetRequiredService<UpdateInstallCoordinator>().IsInstalledApp
+            && Version.TryParse(_context.Environment.ProductVersion, out var installedVersion))
+        {
+            _ = Task.Run(() => UpdateStageCleanup.Reclaim(System.IO.Path.GetTempPath(), installedVersion, DateTime.UtcNow));
+        }
 #if DEBUG
         DebugFaultInjector.Arm(window);
 #endif

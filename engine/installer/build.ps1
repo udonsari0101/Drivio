@@ -658,6 +658,7 @@ else {
     Write-Step 'Building the MSI and the setup bundle'
     $mode = if ($EmbedDotNetRuntime) { 'Embed' } else { 'Download' }
     Invoke-Dotnet (@('build', (Join-Path $InstallerRoot 'bundle\Drivio.Bundle.wixproj')) + $buildOptions + $wixProperties + @(
+        "-p:DrivioVCTools=$vcTools",
         "-p:DrivioDotNetRuntimeMode=$mode",
         "-p:DrivioWinFspMsi=$winFspMsi",
         "-p:DrivioWinFspVersion=$($winFsp.Version)",

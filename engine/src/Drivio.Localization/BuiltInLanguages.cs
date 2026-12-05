@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
-using System.Reflection;
+using System.IO.Compression;
+using System.Collections.Concurrent;
 using Drivio.Core.Engine;
 using Drivio.Core.Settings;
 
@@ -11,25 +12,18 @@ namespace Drivio.Localization;
 /// in the format of a custom language file
 /// (<see cref="LanguageFileReader"/>, <c>docs/custom-language-files.md</c>).
 /// </summary>
-/// <remarks>
-/// <para><b>Adding a language</b> is one new file, <c>Resources/&lt;culture&gt;.json</c>: the project embeds
-/// every file of the folder and this class finds it by its resource name. The display name comes from the
-/// file. The languages of <see cref="LanguageSettings.BuiltInLanguages"/> come first, in that order; further
-/// files follow in ordinal order of their culture names. (The contract list is what the engine accepts as a
-/// selection; a test keeps the two in step.)</para>
-/// <para><b>Robustness.</b> A resource that cannot be read is left out and named in <see cref="LoadProblems"/>;
-/// the product still starts. When even English is missing, an empty English pack stands in, so that every
-/// text renders as <c>!key!</c> instead of failing.</para>
-/// <para>Loaded on first use; immutable and thread-safe.</para>
-/// </remarks>
+/// <remarks>The archive index supplies language names and display order without loading their texts.
+/// Each pack is decompressed once, on first use. Custom-file placeholder validation inspects all packs on demand.</remarks>
 public static class BuiltInLanguages
 {
-    /// <summary>The prefix of the resource names of the embedded language files; the culture name and <c>.json</c> follow.</summary>
+    /// <summary>The historical manifest-resource prefix used before languages were archived.</summary>
     public const string ResourcePrefix = "Drivio.Localization.Resources.";
 
     /// <summary>The extension of the embedded language files.</summary>
     public const string ResourceExtension = ".json";
 
+    private static readonly Lazy<FrozenDictionary<string, int>> PlaceholderCounts = new(BuildPlaceholderCounts);
+    private static readonly ConcurrentQueue<string> Problems = new();
     private static readonly Lazy<Data> Loaded = new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>The built-in languages in display order. Never empty.</summary>
@@ -45,7 +39,14 @@ public static class BuiltInLanguages
     public static LanguagePack Fallback => Loaded.Value.Fallback;
 
     /// <summary>One English line per embedded file that could not be used. Empty for a sound build.</summary>
-    public static IReadOnlyList<string> LoadProblems => Loaded.Value.Problems;
+    public static IReadOnlyList<string> LoadProblems
+    {
+        get
+        {
+            foreach (LanguagePack pack in All) _ = pack.Count;
+            return Problems.ToArray();
+        }
+    }
 
     /// <summary>Finds the built-in language of a culture.</summary>
     /// <param name="cultureName">A culture name (<c>ko</c>, <c>ko-KR</c>); compared ignoring case. A name that is not built in is looked up by its parent cultures (<c>ko</c> for <c>ko-KR</c>).</param>
@@ -64,33 +65,25 @@ public static class BuiltInLanguages
     /// <param name="key">The string key.</param>
     /// <returns>The count; 0 for a text without numbered placeholders and for an unknown key.</returns>
     internal static int GetPlaceholderCount(string key) =>
-        Loaded.Value.PlaceholderCounts.TryGetValue(key, out int count) ? count : 0;
+        PlaceholderCounts.Value.TryGetValue(key, out int count) ? count : 0;
 
     private static Data Load()
     {
-        Assembly assembly = typeof(BuiltInLanguages).Assembly;
-        var problems = new List<string>();
         var packs = new Dictionary<string, LanguagePack>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (string resource in assembly.GetManifestResourceNames().Order(StringComparer.Ordinal))
+        using (var archive = OpenArchive())
+        using (var index = new StreamReader(archive.GetEntry("index.tsv")!.Open()))
         {
-            if (!resource.StartsWith(ResourcePrefix, StringComparison.Ordinal)
-                || !resource.EndsWith(ResourceExtension, StringComparison.OrdinalIgnoreCase))
+            while (index.ReadLine() is { } line)
             {
-                continue;
-            }
-
-            string fileCulture = resource[ResourcePrefix.Length..^ResourceExtension.Length];
-            LanguagePack? pack = ReadResource(assembly, resource, fileCulture, problems);
-            if (pack is not null && !packs.TryAdd(pack.CultureName, pack))
-            {
-                problems.Add($"The language resource '{resource}' repeats the culture '{pack.CultureName}'; it is ignored.");
+                var fields = line.Split('\t');
+                string culture = fields[0];
+                packs.Add(culture, new LanguagePack(CultureInfo.GetCultureInfo(culture), fields[1], () => ReadStrings(culture)));
             }
         }
 
         if (!packs.ContainsKey(LanguageSettings.FallbackLanguage))
         {
-            problems.Add($"The built-in language '{LanguageSettings.FallbackLanguage}' is missing; every text renders as its key.");
+            Problems.Enqueue($"The built-in language '{LanguageSettings.FallbackLanguage}' is missing; every text renders as its key.");
             packs[LanguageSettings.FallbackLanguage] = new LanguagePack(
                 CultureInfo.GetCultureInfo(LanguageSettings.FallbackLanguage), null, []);
         }
@@ -109,8 +102,18 @@ public static class BuiltInLanguages
             .Where(pack => !ordered.Contains(pack))
             .OrderBy(pack => pack.CultureName, StringComparer.Ordinal));
 
+        return new Data(
+            ordered.AsReadOnly(),
+            ordered.Select(pack => pack.CultureName).ToArray().AsReadOnly(),
+            ordered.Select(pack => pack.ToLanguageInfo()).ToArray().AsReadOnly(),
+            packs[LanguageSettings.FallbackLanguage],
+            ordered.ToFrozenDictionary(pack => pack.CultureName, StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static FrozenDictionary<string, int> BuildPlaceholderCounts()
+    {
         var placeholderCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (LanguagePack pack in ordered)
+        foreach (LanguagePack pack in All)
         {
             foreach ((string key, string text) in pack.Strings)
             {
@@ -123,52 +126,41 @@ public static class BuiltInLanguages
             }
         }
 
-        return new Data(
-            ordered.AsReadOnly(),
-            ordered.Select(pack => pack.CultureName).ToArray().AsReadOnly(),
-            ordered.Select(pack => pack.ToLanguageInfo()).ToArray().AsReadOnly(),
-            packs[LanguageSettings.FallbackLanguage],
-            ordered.ToFrozenDictionary(pack => pack.CultureName, StringComparer.OrdinalIgnoreCase),
-            placeholderCounts.ToFrozenDictionary(StringComparer.Ordinal),
-            problems.AsReadOnly());
+        return placeholderCounts.ToFrozenDictionary(StringComparer.Ordinal);
     }
 
-    private static LanguagePack? ReadResource(Assembly assembly, string resource, string fileCulture, List<string> problems)
-    {
-        using Stream? stream = assembly.GetManifestResourceStream(resource);
-        if (stream is null)
-        {
-            problems.Add($"The language resource '{resource}' cannot be opened.");
-            return null;
-        }
+    private static ZipArchive OpenArchive() => new(typeof(BuiltInLanguages).Assembly
+        .GetManifestResourceStream("Drivio.Localization.Languages.zip")!, ZipArchiveMode.Read);
 
-        byte[] content;
-        using (var buffer = new MemoryStream())
-        {
-            stream.CopyTo(buffer);
-            content = buffer.ToArray();
-        }
+    private static IReadOnlyDictionary<string, string> ReadStrings(string fileCulture)
+    {
+        string resource = fileCulture + ResourceExtension;
+        using var archive = OpenArchive();
+        using var stream = archive.GetEntry(resource)!.Open();
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        byte[] content = buffer.ToArray();
 
         LanguageFileReadResult result = LanguageFileReader.Parse(content, builtIn: true);
         if (result.Pack is null)
         {
-            problems.Add($"The language resource '{resource}' cannot be used: {result.Detail}");
-            return null;
+            Problems.Enqueue($"The language resource '{resource}' cannot be used: {result.Detail}");
+            return FrozenDictionary<string, string>.Empty;
         }
 
         if (!string.Equals(result.Pack.CultureName, fileCulture, StringComparison.OrdinalIgnoreCase))
         {
-            problems.Add(
+            Problems.Enqueue(
                 $"The language resource '{resource}' declares the culture '{result.Pack.CultureName}', which differs from its file name; it is ignored.");
-            return null;
+            return FrozenDictionary<string, string>.Empty;
         }
 
         foreach (LanguageFileProblem problem in result.Problems)
         {
-            problems.Add($"The language resource '{resource}': {problem.Detail}");
+            Problems.Enqueue($"The language resource '{resource}': {problem.Detail}");
         }
 
-        return result.Pack;
+        return result.Pack.Strings;
     }
 
     private sealed record Data(
@@ -176,7 +168,5 @@ public static class BuiltInLanguages
         IReadOnlyList<string> CultureNames,
         IReadOnlyList<LanguageInfo> Languages,
         LanguagePack Fallback,
-        FrozenDictionary<string, LanguagePack> ByName,
-        FrozenDictionary<string, int> PlaceholderCounts,
-        IReadOnlyList<string> Problems);
+        FrozenDictionary<string, LanguagePack> ByName);
 }

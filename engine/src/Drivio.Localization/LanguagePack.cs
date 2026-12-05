@@ -11,7 +11,15 @@ namespace Drivio.Localization;
 /// </summary>
 public sealed class LanguagePack
 {
-    private readonly FrozenDictionary<string, string> _strings;
+    private readonly IReadOnlyDictionary<string, string>? _strings;
+    private readonly Lazy<IReadOnlyDictionary<string, string>>? _deferred;
+
+    internal LanguagePack(CultureInfo culture, string displayName, Func<IReadOnlyDictionary<string, string>> load)
+    {
+        Culture = CultureInfo.ReadOnly(culture);
+        DisplayName = displayName;
+        _deferred = new(load);
+    }
 
     /// <summary>Creates a pack.</summary>
     /// <param name="culture">The culture the texts are written in; not the invariant culture.</param>
@@ -56,10 +64,10 @@ public sealed class LanguagePack
     public bool IsRightToLeft => Culture.TextInfo.IsRightToLeft;
 
     /// <summary>The texts by key.</summary>
-    public IReadOnlyDictionary<string, string> Strings => _strings;
+    public IReadOnlyDictionary<string, string> Strings => _strings ?? _deferred!.Value;
 
     /// <summary>The number of texts.</summary>
-    public int Count => _strings.Count;
+    public int Count => Strings.Count;
 
     /// <summary>Looks a text up.</summary>
     /// <param name="key">The string key; compared ordinally.</param>
@@ -68,7 +76,7 @@ public sealed class LanguagePack
     public bool TryGetText(string key, [MaybeNullWhen(false)] out string text)
     {
         ArgumentNullException.ThrowIfNull(key);
-        return _strings.TryGetValue(key, out text);
+        return Strings.TryGetValue(key, out text);
     }
 
     /// <summary>Describes the language as the engine surface lists languages.</summary>

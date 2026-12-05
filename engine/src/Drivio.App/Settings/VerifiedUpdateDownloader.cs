@@ -111,6 +111,7 @@ internal sealed class VerifiedUpdateDownloader(HttpMessageHandler? handler = nul
                 using IncrementalHash hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 byte[] buffer = new byte[128 * 1024];
                 long total = 0;
+                long lastPercent = -1;
                 int read;
                 while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) != 0)
                 {
@@ -122,7 +123,12 @@ internal sealed class VerifiedUpdateDownloader(HttpMessageHandler? handler = nul
                     await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     hasher.AppendData(buffer, 0, read);
                     total += read;
-                    progress?.Report(total);
+                    long percent = total * 100 / asset.Size;
+                    if (percent != lastPercent)
+                    {
+                        progress?.Report(total);
+                        lastPercent = percent;
+                    }
                 }
 
                 await output.FlushAsync(cancellationToken).ConfigureAwait(false);
@@ -141,7 +147,7 @@ internal sealed class VerifiedUpdateDownloader(HttpMessageHandler? handler = nul
         }
         catch
         {
-            DeleteStage(stage);
+            DeleteStage(stage, destination);
             throw;
         }
     }
@@ -172,13 +178,15 @@ internal sealed class VerifiedUpdateDownloader(HttpMessageHandler? handler = nul
         uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.Port == 443
         && string.IsNullOrEmpty(uri.UserInfo) && string.Equals(uri.IdnHost, host, StringComparison.OrdinalIgnoreCase);
 
-    internal static void DeleteStage(string directory)
+    internal static void DeleteStage(string directory, string file)
     {
         try
         {
             if (Directory.Exists(directory))
             {
-                Directory.Delete(directory, recursive: true);
+                if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) return;
+                File.Delete(file);
+                Directory.Delete(directory, recursive: false);
             }
         }
         catch (IOException)
@@ -220,5 +228,5 @@ internal sealed record StagedUpdateInstaller(string DirectoryPath, string FilePa
         }
     }
 
-    internal void Delete() => VerifiedUpdateDownloader.DeleteStage(DirectoryPath);
+    internal void Delete() => VerifiedUpdateDownloader.DeleteStage(DirectoryPath, FilePath);
 }

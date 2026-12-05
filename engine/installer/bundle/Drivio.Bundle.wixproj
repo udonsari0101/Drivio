@@ -25,6 +25,7 @@
       ProductVersion=$(DrivioVersion);
       PackageArchitecture=$(DrivioArchitecture);
       NativeMachine=$(DrivioNativeMachine);
+      SetupFocus=$(DrivioInstallerArtifactsDir)cli-tools\Drivio.SetupFocus.dll;
       LicenseRtf=$(DrivioStagingDir)BundleLicense.rtf;
       WinFspMsi=$(DrivioWinFspMsi);
       WinFspVersion=$(DrivioWinFspVersion);
@@ -43,6 +44,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageDownload Include="WixToolset.BootstrapperApplicationApi" Version="[5.0.2]" />
+    <PackageDownload Include="WixToolset.WixStandardBootstrapperApplicationFunctionApi" Version="[5.0.2]" />
     <PackageReference Include="WixToolset.Bal.wixext" Version="5.0.2" />
     <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
     <!-- For DotNetCoreSearch only: the latest installed .NET Desktop Runtime 10 for this architecture, found through the .NET
@@ -55,6 +58,13 @@
     <!-- The MSI is built first; the bundle embeds it (its TargetPath arrives as $(var.Drivio.Msi.TargetPath)). -->
     <ProjectReference Include="..\msi\Drivio.Msi.wixproj" />
   </ItemGroup>
+
+  <Target Name="BuildFocusExtension" BeforeTargets="CoreCompile">
+    <MakeDir Directories="$(DrivioInstallerArtifactsDir)cli-tools" />
+    <Exec Command="&quot;$(MSBuildProjectDirectory)\build-focus.cmd&quot; &quot;$(DrivioVCTools)&quot; $(DrivioArchitecture) &quot;$(DrivioInstallerArtifactsDir)cli-tools&quot; &quot;$(NuGetPackageRoot)\wixtoolset.bootstrapperapplicationapi\5.0.2\build\native\include&quot; &quot;$(NuGetPackageRoot)\wixtoolset.wixstandardbootstrapperapplicationfunctionapi\5.0.2\lib\native\include&quot;" />
+    <Exec Condition="'$(DrivioSignTool)' != ''" Command="$(DrivioSignCommand) &quot;$(DrivioInstallerArtifactsDir)cli-tools\Drivio.SetupFocus.dll&quot;" />
+    <Exec Condition="'$(DrivioSignTool)' != ''" Command="$(DrivioVerifyCommand) &quot;$(DrivioInstallerArtifactsDir)cli-tools\Drivio.SetupFocus.dll&quot;" />
+  </Target>
 
   <Target Name="DrivioCheckPrerequisiteInputs" BeforeTargets="CoreCompile">
     <Error Condition="'$(DrivioWinFspMsi)' == '' or !Exists('$(DrivioWinFspMsi)')"
