@@ -147,7 +147,7 @@ internal sealed class VerifiedUpdateDownloader(HttpMessageHandler? handler = nul
         }
         catch
         {
-            DeleteStage(stage, destination);
+            UpdateStageCleanup.Discard(stage, destination);
             throw;
         }
     }
@@ -177,27 +177,6 @@ internal sealed class VerifiedUpdateDownloader(HttpMessageHandler? handler = nul
     private static bool IsHttpsHost(Uri uri, string host) =>
         uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.Port == 443
         && string.IsNullOrEmpty(uri.UserInfo) && string.Equals(uri.IdnHost, host, StringComparison.OrdinalIgnoreCase);
-
-    internal static void DeleteStage(string directory, string file)
-    {
-        try
-        {
-            if (Directory.Exists(directory))
-            {
-                if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) return;
-                File.Delete(file);
-                Directory.Delete(directory, recursive: false);
-            }
-        }
-        catch (IOException)
-        {
-            // Best effort after a failed or cancelled download.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Best effort after a failed or cancelled download.
-        }
-    }
 }
 
 /// <summary>A verified download that can be rechecked just before it is launched.</summary>
@@ -228,5 +207,5 @@ internal sealed record StagedUpdateInstaller(string DirectoryPath, string FilePa
         }
     }
 
-    internal void Delete() => VerifiedUpdateDownloader.DeleteStage(DirectoryPath, FilePath);
+    internal void Delete() => UpdateStageCleanup.Discard(DirectoryPath, FilePath);
 }

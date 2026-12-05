@@ -25,8 +25,7 @@ internal static partial class UpdateStageCleanup
                 try
                 {
                     // Prevent replacement of the directory during inspection. Never follow a directory junction.
-                    using var handle = OpenDirectory(stage.FullName, 0, FileShare.Read | FileShare.Write,
-                        IntPtr.Zero, FileMode.Open, 0x02200000, IntPtr.Zero);
+                    using var handle = LockDirectory(stage);
                     if (handle.IsInvalid || (stage.Attributes & FileAttributes.ReparsePoint) != 0) continue;
                     var cutoff = utcNow.AddHours(-24);
                     if (stage.LastWriteTimeUtc > cutoff) continue;
@@ -36,14 +35,8 @@ internal static partial class UpdateStageCleanup
                     Match name = InstallerName().Match(file.Name);
                     if (!name.Success || !Version.TryParse(name.Groups[1].Value, out var version) || version > installed) continue;
 
-                    // Sharing only DELETE means an active download, verifier or installer takes precedence.
-                    using (var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Delete))
-                    {
-                        long length = stream.Length;
-                        file.Delete();
-                        bytes += length;
-                    }
-
+                    if (!TryDeleteFile(file, cutoff, out long length)) continue;
+                    bytes += length;
                     handle.Dispose();
                     stage.Delete(recursive: false);
                 }
@@ -54,7 +47,56 @@ internal static partial class UpdateStageCleanup
         return bytes;
     }
 
+    internal static void Discard(string directory, string filePath)
+    {
+        try
+        {
+            var stage = new DirectoryInfo(directory);
+            using var handle = LockDirectory(stage);
+            if (handle.IsInvalid || (stage.Attributes & FileAttributes.ReparsePoint) != 0) return;
+            var file = new FileInfo(filePath);
+            if (!string.Equals(file.DirectoryName, stage.FullName, StringComparison.OrdinalIgnoreCase)) return;
+            if (file.Exists && !TryDeleteFile(file, DateTime.MaxValue, out _)) return;
+            handle.Dispose();
+            stage.Delete(recursive: false);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
+    private const uint OpenReparsePoint = 0x00200000;
+    private const uint BackupSemantics = 0x02000000;
+
+    private static SafeFileHandle LockDirectory(DirectoryInfo stage)
+    {
+        var handle = OpenEntry(stage.FullName, 0, FileShare.Read, IntPtr.Zero, FileMode.Open,
+            BackupSemantics | OpenReparsePoint, IntPtr.Zero);
+        // EnumerateDirectories caches attributes before we hold the directory stable.
+        stage.Refresh();
+        return handle;
+    }
+
+    private static bool TryDeleteFile(FileInfo file, DateTime cutoff, out long length)
+    {
+        length = 0;
+        const uint deleteAccess = 0x00010000;
+        using var handle = OpenEntry(file.FullName, deleteAccess, FileShare.None, IntPtr.Zero,
+            FileMode.Open, OpenReparsePoint, IntPtr.Zero);
+        if (handle.IsInvalid) return false;
+        file.Refresh();
+        if (!file.Exists || (file.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0
+            || file.LastWriteTimeUtc > cutoff) return false;
+        length = file.Length;
+        // Delete the exact inspected file on close. No pathname is reopened for deletion.
+        byte deleteFile = 1;
+        const int fileDispositionInfo = 4;
+        return SetFileInformationByHandle(handle, fileDispositionInfo, ref deleteFile, 1);
+    }
+
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern SafeFileHandle OpenDirectory(string path, uint access, FileShare sharing,
+    private static extern SafeFileHandle OpenEntry(string path, uint access, FileShare sharing,
         IntPtr security, FileMode mode, uint flags, IntPtr template);
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetFileInformationByHandle(SafeFileHandle file, int infoClass, ref byte info, uint size);
 }
