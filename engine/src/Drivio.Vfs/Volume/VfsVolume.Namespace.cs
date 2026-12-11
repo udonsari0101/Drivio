@@ -481,6 +481,8 @@ internal sealed partial class VfsVolume
     {
         if (info.IsEmpty)
             return GetHandleInfo(handle);
+        if (info.PosixMode is < 0 or > 0x1ff)
+            return VfsStatus.NotSupported;
         if (IsReadOnly)
             return VfsStatus.MediaWriteProtected;
         VfsNode node = handle.Node;
@@ -502,6 +504,8 @@ internal sealed partial class VfsVolume
             {
                 if (info.Attributes is { } attributes)
                     node.Attributes = attributes == NodeAttributes.Normal ? NodeAttributes.None : attributes & Changeable;
+                if (info.PosixMode is { } mode)
+                    node.PosixMode = mode;
                 if (info.CreationTime is { } creation)
                     node.CreationTime = creation;
                 if (info.LastAccessTime is { } access)
@@ -510,6 +514,9 @@ internal sealed partial class VfsVolume
                     node.LastWriteTime = write;
                 node.ChangeTime = info.ChangeTime ?? now;
             }
+
+            if (info.PosixMode is not null)
+                MarkMetadataDirty();
 
             UploadRecord? record = null;
             if (node.File is { } state)
@@ -588,10 +595,12 @@ internal sealed partial class VfsVolume
         }
     }
 
-    internal async ValueTask<VfsResult<NodeInfo>> FlushHandleAsync(VfsFileHandle handle, CancellationToken cancellationToken)
+    internal async ValueTask<VfsResult<NodeInfo>> FlushHandleAsync(VfsFileHandle handle, CancellationToken cancellationToken,
+        bool syncToStorage = false, bool closingDescriptor = false)
     {
         VfsNode node = handle.Node;
-        if (handle.IsDirectory || IsReadOnly || handle.IsMarker || node.File is not { } state)
+        if (handle.IsDirectory || IsReadOnly || handle.IsMarker || node.File is not { } state
+            || (closingDescriptor && !handle.CanWrite))
             return GetHandleInfo(handle);
 
         try
@@ -604,11 +613,17 @@ internal sealed partial class VfsVolume
                 record = state.Upload;
             }
 
-            staged?.Flush();
             if (record is null)
+            {
+                staged?.Flush();
                 return GetHandleInfo(handle);
-            SaveRecord(record);
-            if ((Options.Write.Triggers & UploadTriggers.Flush) != 0 && ModeFor(record) == UploadMode.Synchronous)
+            }
+
+            if (!SaveRecord(record, flushData: true))
+                return VfsStatus.IoDeviceError;
+            bool commitOnFlush = (closingDescriptor || (Options.Write.Triggers & UploadTriggers.Flush) != 0)
+                && ModeFor(record) == UploadMode.Synchronous;
+            if (syncToStorage || commitOnFlush)
             {
                 VfsStatus status = await RunRoundAsync(record, UploadTrigger.Flush, cancellationToken).ConfigureAwait(false);
                 if (status != VfsStatus.Success)

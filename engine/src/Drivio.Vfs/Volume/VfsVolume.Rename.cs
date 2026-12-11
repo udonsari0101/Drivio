@@ -685,25 +685,45 @@ internal sealed partial class VfsVolume
             ItemId replacedId;
             lock (_tree)
                 replacedId = replaced.Id;
+            bool atomicOverwrite = ProviderInfo.Can(ProviderCapabilities.MoveOverwrite);
+            if (target is not null && atomicOverwrite)
+            {
+                return await MoveRemoteAsync(node, targetParent, targetParentId, newName, ConflictPolicy.Replace, cancellationToken,
+                    (target, who, changes)).ConfigureAwait(false);
+            }
+
             if (target is not null)
-                await RemoveReplacedTargetAsync(target, who, changes, deleteRemote: !ProviderInfo.Can(ProviderCapabilities.MoveOverwrite), cancellationToken).ConfigureAwait(false);
+                await RemoveReplacedTargetAsync(target, who, changes, deleteRemote: true, cancellationToken).ConfigureAwait(false);
             else
                 ReleaseIdentity(holder!);
             _content.Discard(replacedId);
-            return await MoveRemoteAsync(node, targetParent, targetParentId, newName, ProviderInfo.Can(ProviderCapabilities.MoveOverwrite) ? ConflictPolicy.Replace : ConflictPolicy.Fail, cancellationToken).ConfigureAwait(false);
+            return await MoveRemoteAsync(node, targetParent, targetParentId, newName,
+                atomicOverwrite ? ConflictPolicy.Replace : ConflictPolicy.Fail, cancellationToken).ConfigureAwait(false);
         }
 
         return await MoveRemoteAsync(node, targetParent, targetParentId, newName, ConflictPolicy.Fail, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Moves an item in the storage and in the tree; path-addressed handles below a moved folder are re-resolved later.</summary>
-    private async ValueTask<VfsStatus> MoveRemoteAsync(VfsNode node, VfsNode targetParent, ItemId targetParentId, string newName, ConflictPolicy conflict, CancellationToken cancellationToken)
+    private async ValueTask<VfsStatus> MoveRemoteAsync(VfsNode node, VfsNode targetParent, ItemId targetParentId,
+        string newName, ConflictPolicy conflict, CancellationToken cancellationToken,
+        (VfsNode Target, CallerInfo Caller, List<VolumeChange> Changes)? replaceAfterMove = null)
     {
         ItemId id = await EnsureIdAsync(node, cancellationToken).ConfigureAwait(false);
+        UploadRecord? pending = node.File?.Upload;
+        string? priorVersion = null;
+        if (pending is not null && ProviderInfo.Can(ProviderCapabilities.ConditionalWrite))
+        {
+            lock (pending.Gate)
+                priorVersion = pending.Data.BaseVersion;
+        }
+
         StorageItem moved;
         try
         {
-            moved = await CallAsync((p, ct) => p.MoveAsync(id, targetParentId, newName, new MoveOptions { Conflict = conflict }, ct), StorageContext.Change, cancellationToken, retries: 1).ConfigureAwait(false);
+            moved = await CallAsync((p, ct) => p.MoveAsync(id, targetParentId, newName,
+                new MoveOptions { Conflict = conflict, IfVersion = priorVersion }, ct),
+                StorageContext.Change, cancellationToken, retries: 1).ConfigureAwait(false);
         }
         catch (StorageException ex) when (ex.Kind == StorageErrorKind.AlreadyExists)
         {
@@ -719,6 +739,15 @@ internal sealed partial class VfsVolume
             }
 
             return VfsStatus.FileDeleted;
+        }
+
+        if (replaceAfterMove is { } replace)
+        {
+            ItemId replacedId;
+            lock (_tree)
+                replacedId = replace.Target.Id;
+            await RemoveReplacedTargetAsync(replace.Target, replace.Caller, replace.Changes, deleteRemote: false, cancellationToken).ConfigureAwait(false);
+            _content.Discard(replacedId);
         }
 
         bool stable = ProviderInfo.Can(ProviderCapabilities.StableIds);
@@ -745,7 +774,17 @@ internal sealed partial class VfsVolume
             lock (record.Gate)
             {
                 if (record.Data.RemoteItemId is not null)
+                {
                     record.Data.RemoteItemId = moved.Id.Value;
+                    if ((ReferenceEquals(record, pending) && priorVersion is not null && record.Data.BaseVersion == priorVersion)
+                        || (moved.ContentVersion is not null && moved.ContentVersion == record.Data.BaseContentVersion))
+                    {
+                        record.Data.BaseVersion = moved.Version;
+                        record.Data.BaseContentVersion = moved.EffectiveContentVersion;
+                        record.Data.RemoteModifiedTime = moved.ModifiedUtc;
+                        record.JournalDirty = true;
+                    }
+                }
             }
         }
 

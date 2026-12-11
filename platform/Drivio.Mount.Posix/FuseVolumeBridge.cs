@@ -103,7 +103,10 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
                 case Operation.Write:
                     return Transfer(request, budget);
                 case Operation.Flush:
-                    return ForHandle(request, handle => Translate(Wait(handle.File.FlushAsync(budget.Token), budget).Status));
+                    return ForHandle(request, handle => Translate(Wait(
+                        request.Flags.HasFlag(OpenFlags.Sync)
+                            ? handle.File.SyncAsync(budget.Token)
+                            : handle.File.FlushClosingDescriptorAsync(budget.Token), budget).Status));
                 case Operation.Release:
                     return _handles.TryRemove(request.Handle, out Handle? removed) ? Close(removed.File, CleanupIntent.None, budget) : 0;
                 case Operation.List:
@@ -123,6 +126,10 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
                         return -(int)Error.Invalid;
                     return WithMetadataHandle(request, FileAccessRights.WriteAttributes, budget,
                         file => Translate(Wait(file.SetBasicInfoAsync(info, budget.Token), budget).Status));
+                case Operation.SetMode:
+                    var mode = new BasicInfo { PosixMode = checked((int)request.Length) };
+                    return WithMetadataHandle(request, FileAccessRights.WriteAttributes, budget,
+                        file => Translate(Wait(file.SetBasicInfoAsync(mode, budget.Token), budget).Status));
                 case Operation.Space:
                     VolumeFacts facts = volume.Facts;
                     ReportedVolumeSpace space = volume.GetReportedSpace(options.CapacityOverrideBytes, facts.AllocationUnitSize);
@@ -172,7 +179,10 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
         {
             VfsResult<DirectoryEntry> value = Wait(volume.LookupAsync(SeamPath(request.Path), Caller(request), budget.Token), budget);
             if (!value.IsSuccess)
-                return Translate(value.Status);
+            {
+                // A POSIX lookup can probe a name the mounted storage cannot create, such as Git's HEAD:path.
+                return value.Status == VfsStatus.ObjectNameInvalid ? -(int)Error.NotFound : Translate(value.Status);
+            }
             info = value.Value.Info;
         }
         *(Attributes*)request.Data = new Attributes
@@ -184,7 +194,7 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
             ChangeSeconds = info.ChangeTime.ToUnixTimeSeconds(),
             Inode = info.IndexNumber,
             Directory = info.IsDirectory ? 1 : 0,
-            Mode = info.IsDirectory ? options.PosixDirectoryMode : options.PosixFileMode,
+            Mode = info.PosixMode ?? (info.IsDirectory ? options.PosixDirectoryMode : options.PosixFileMode),
             ReadOnly = options.IsEffectivelyReadOnly(volume.Facts) || (info.Attributes & NodeAttributes.ReadOnly) != 0 ? 1 : 0,
         };
         return 0;

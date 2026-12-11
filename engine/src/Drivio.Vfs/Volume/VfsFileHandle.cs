@@ -143,6 +143,12 @@ internal sealed class VfsFileHandle : IVirtualFile
     public ValueTask<VfsResult<NodeInfo>> FlushAsync(CancellationToken cancellationToken) =>
         Guard() is { } status ? Failed<NodeInfo>(status) : _volume.FlushHandleAsync(this, cancellationToken);
 
+    public ValueTask<VfsResult<NodeInfo>> FlushClosingDescriptorAsync(CancellationToken cancellationToken) =>
+        Guard() is { } status ? Failed<NodeInfo>(status) : _volume.FlushHandleAsync(this, cancellationToken, closingDescriptor: true);
+
+    public ValueTask<VfsResult<NodeInfo>> SyncAsync(CancellationToken cancellationToken) =>
+        Guard() is { } status ? Failed<NodeInfo>(status) : _volume.FlushHandleAsync(this, cancellationToken, syncToStorage: true);
+
     public ValueTask<VfsResult> CanDeleteAsync(CancellationToken cancellationToken) =>
         Guard() is { } status ? ValueTask.FromResult<VfsResult>(status) : _volume.CanDeleteAsync(this, cancellationToken);
 

@@ -150,6 +150,9 @@ public sealed record NodeInfo
     /// </summary>
     public NodeAttributes Attributes { get; init; }
 
+    /// <summary>Local POSIX permissions, or null to use the mount's default mode.</summary>
+    public int? PosixMode { get; init; }
+
     /// <summary>Logical length of a file in bytes (the end-of-file position). 0 for folders. Never negative.</summary>
     public long Size { get; init; }
 
@@ -243,6 +246,9 @@ public sealed record BasicInfo
     /// </summary>
     public NodeAttributes? Attributes { get; init; }
 
+    /// <summary>New local POSIX permission bits, or null to keep the existing mode.</summary>
+    public int? PosixMode { get; init; }
+
     /// <summary>New creation time, or <see langword="null"/> to keep it.</summary>
     public DateTimeOffset? CreationTime { get; init; }
 
@@ -260,7 +266,7 @@ public sealed record BasicInfo
 
     /// <summary>True when no member asks for a change.</summary>
     public bool IsEmpty =>
-        Attributes is null && CreationTime is null && LastAccessTime is null && LastWriteTime is null && ChangeTime is null;
+        Attributes is null && PosixMode is null && CreationTime is null && LastAccessTime is null && LastWriteTime is null && ChangeTime is null;
 }
 
 /// <summary>One entry of a folder: the name as shown on the volume, and the item's information.</summary>

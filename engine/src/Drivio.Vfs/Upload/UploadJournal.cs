@@ -92,6 +92,7 @@ internal sealed class UploadRecordData
 internal sealed class UploadJournal
 {
     private const string CounterFileName = "journal.next";
+    private const int ReservationSize = 64;
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
 
@@ -99,6 +100,7 @@ internal sealed class UploadJournal
     private readonly ILogger _logger;
     private readonly Lock _gate = new();
     private long _nextId;
+    private long _reservedUntil;
 
     public UploadJournal(string directory, ILogger logger)
     {
@@ -113,15 +115,20 @@ internal sealed class UploadJournal
 
     private string GetRecordPath(long uploadId) => System.IO.Path.Combine(_directory, uploadId.ToString(CultureInfo.InvariantCulture) + ".json");
 
-    /// <summary>Allocates a new upload id and persists the counter before returning it.</summary>
+    /// <summary>Allocates an id from a range reserved on disk before it is used.</summary>
     public long Allocate()
     {
         lock (_gate)
         {
-            long id = _nextId;
-            _nextId++;
-            AtomicFile.WriteAllBytes(System.IO.Path.Combine(_directory, CounterFileName), System.Text.Encoding.ASCII.GetBytes(_nextId.ToString(CultureInfo.InvariantCulture)));
-            return id;
+            if (_nextId >= _reservedUntil)
+            {
+                long limit = checked(_nextId + ReservationSize);
+                AtomicFile.WriteAllBytes(System.IO.Path.Combine(_directory, CounterFileName),
+                    System.Text.Encoding.ASCII.GetBytes(limit.ToString(CultureInfo.InvariantCulture)));
+                _reservedUntil = limit;
+            }
+
+            return _nextId++;
         }
     }
 

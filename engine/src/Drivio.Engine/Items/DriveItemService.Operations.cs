@@ -151,11 +151,30 @@ internal sealed partial class DriveItemService
         }
 
         tracker.Report(ItemOperationState.Started);
-        int parallelism = Math.Clamp(_engine.CurrentSettings.QuickOperations.Parallelism, 1, 8);
+        int parallelism = Math.Clamp(_engine.CurrentSettings.QuickOperations.Parallelism, 1,
+            Math.Clamp(anchor.Connection.Provider.Info.Limits.MaxConcurrency, 1, 8));
+        var pending = anchor.Connection.Session.Monitor.GetPendingUploads();
+        bool[]? needsPendingData = null;
+        if (pending.Count > 0)
+        {
+            needsPendingData = new bool[request.Sources.Count];
+            for (int index = 0; index < request.Sources.Count; index++)
+            {
+                string? sourcePath = sources.Count > index ? sources[index].SeamPath : null;
+                string name = sourcePath is null ? Path.GetFileName(request.Sources[index].TrimEnd('\\', '/')) : VfsPath.GetName(sourcePath);
+                string? targetPath = destination is null || string.IsNullOrEmpty(name)
+                    ? null : VfsPath.Combine(destination.SeamPath, name);
+                needsPendingData[index] = pending.Any(upload =>
+                    sourcePath is not null && VfsPath.IsSameOrDescendant(upload.Path, sourcePath)
+                    || targetPath is not null && VfsPath.IsSameOrDescendant(upload.Path, targetPath));
+            }
+        }
+
         bool handledByBulk = false;
         bool relatedDestination = destination is not null && sources.Any(source =>
             VfsPath.IsSameOrDescendant(destination.SeamPath, source.SeamPath));
-        if (!interactive && !relatedDestination && sources.Count > 1 && anchor.Connection.Provider.GetFeature<IBulkOperations>() is { } bulk)
+        if (!interactive && !relatedDestination && needsPendingData?.Contains(true) != true
+            && sources.Count > 1 && anchor.Connection.Provider.GetFeature<IBulkOperations>() is { } bulk)
         {
             if (request.Kind == ItemOperationKind.Delete && (bulk.SupportedActions & BulkActions.Delete) != 0)
             {
@@ -176,11 +195,16 @@ internal sealed partial class DriveItemService
 
         if (!handledByBulk)
         {
-            if (request.Kind is ItemOperationKind.Copy or ItemOperationKind.Move
-                && sources.Select(source => VfsPath.GetName(source.SeamPath)).Distinct(StringComparer.OrdinalIgnoreCase).Count() < sources.Count)
+            IEnumerable<string> targetNames = request.Kind == ItemOperationKind.Upload
+                ? request.Sources.Select(source => Path.GetFileName(Path.TrimEndingDirectorySeparator(source)))
+                : sources.Select(source => VfsPath.GetName(source.SeamPath));
+            if (request.Kind != ItemOperationKind.Delete
+                && targetNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() < request.Sources.Count)
                 parallelism = 1;
-            // A mounted file may still contain local writes that the provider cannot see yet.
-            var pending = interactive ? anchor.Connection.Session.Monitor.GetPendingUploads() : [];
+
+            // Share the operation budget at one level. A single selected folder can use every slot
+            // for its files; a selection of multiple roots uses those slots across the roots.
+            int folderParallelism = request.Sources.Count == 1 ? parallelism : 1;
             using var limiter = new SemaphoreSlim(parallelism);
             var work = new List<Task>(request.Sources.Count);
             for (int index = 0; index < request.Sources.Count; index++)
@@ -200,11 +224,21 @@ internal sealed partial class DriveItemService
                 {
                     try
                     {
-                        if (interactive && pending.Any(upload => VfsPath.IsSameOrDescendant(upload.Path, source!.SeamPath)
-                            || VfsPath.IsSameOrDescendant(upload.Path, VfsPath.Combine(destination!.SeamPath, VfsPath.GetName(source!.SeamPath)))))
-                            tracker.Defer(sourceIndex);
+                        // Server-side operations must not copy a stale version or replace an unsent edit.
+                        if (needsPendingData?[sourceIndex] == true)
+                        {
+                            if (interactive)
+                                tracker.Defer(sourceIndex);
+                            else
+                                tracker.Failed(sourcePath, EngineError.FromStorage(new StorageError
+                                {
+                                    Kind = StorageErrorKind.Locked,
+                                    Message = "This operation includes changes waiting to be uploaded. Wait for the upload or use the mounted file system.",
+                                }, anchor.Drive.Id));
+                        }
                         else
-                            await ProcessItemAsync(request, sourceIndex, sourcePath, source, anchor, destination, destinationItem, conflict, failOnNameConflict, deleteMode, tracker, cancellationToken).ConfigureAwait(false);
+                            await ProcessItemAsync(request, sourceIndex, sourcePath, source, anchor, destination, destinationItem, conflict, failOnNameConflict, deleteMode,
+                                folderParallelism, tracker, cancellationToken).ConfigureAwait(false);
                     }
                     finally
                     {
@@ -530,7 +564,8 @@ internal sealed partial class DriveItemService
 
     private async Task ProcessItemAsync(
         ItemOperationRequest request, int sourceIndex, string sourcePath, ItemTarget? source, ItemTarget anchor, ItemTarget? destination,
-        StorageItem? destinationItem, BulkConflictPolicy conflict, bool failOnNameConflict, DeleteMode deleteMode, OperationTracker tracker, CancellationToken cancellationToken)
+        StorageItem? destinationItem, BulkConflictPolicy conflict, bool failOnNameConflict, DeleteMode deleteMode,
+        int folderParallelism, OperationTracker tracker, CancellationToken cancellationToken)
     {
         IStorageProvider provider = anchor.Connection.Provider;
         try
@@ -543,10 +578,10 @@ internal sealed partial class DriveItemService
             bool skipped = request.Kind switch
             {
                 ItemOperationKind.Delete => await DeleteAsync(provider, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), deleteMode, cancellationToken).ConfigureAwait(false),
-                ItemOperationKind.Copy => await CopyAsync(provider, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), destinationItem!, failOnNameConflict ? null : conflict, tracker, cancellationToken).ConfigureAwait(false),
+                ItemOperationKind.Copy => await CopyAsync(provider, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), destinationItem!, failOnNameConflict ? null : conflict, folderParallelism, tracker, cancellationToken).ConfigureAwait(false),
                 ItemOperationKind.Move => await MoveAsync(provider, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), destinationItem!, failOnNameConflict ? null : conflict, cancellationToken).ConfigureAwait(false),
-                ItemOperationKind.Download => await DownloadAsync(provider, anchor.Connection.Session, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), request.Destination!, conflict, tracker, cancellationToken).ConfigureAwait(false),
-                _ => await UploadAsync(provider, anchor.Connection.Session, sourcePath, destinationItem!, conflict, tracker, cancellationToken).ConfigureAwait(false),
+                ItemOperationKind.Download => await DownloadAsync(provider, anchor.Connection.Session, await ResolveItemAsync(source!, cancellationToken).ConfigureAwait(false), request.Destination!, conflict, folderParallelism, tracker, cancellationToken).ConfigureAwait(false),
+                _ => await UploadAsync(provider, anchor.Connection.Session, sourcePath, destinationItem!, conflict, folderParallelism, tracker, cancellationToken).ConfigureAwait(false),
             };
 
             if (skipped)
@@ -600,7 +635,8 @@ internal sealed partial class DriveItemService
     }
 
     private static async Task<bool> CopyAsync(
-        IStorageProvider provider, StorageItem item, StorageItem destination, BulkConflictPolicy? conflict, OperationTracker tracker, CancellationToken cancellationToken)
+        IStorageProvider provider, StorageItem item, StorageItem destination, BulkConflictPolicy? conflict,
+        int parallelism, OperationTracker tracker, CancellationToken cancellationToken)
     {
         bool sameItem = item.ParentId == destination.Id;
         if (sameItem && conflict is null)
@@ -653,57 +689,44 @@ internal sealed partial class DriveItemService
             }
         }
 
-        await foreach (StorageItem child in provider.ListAllAsync(item.Id, null, cancellationToken).ConfigureAwait(false))
-        {
-            tracker.AddTotal(1);
-            try
+        await TransferChildrenAsync(provider.ListAllAsync(item.Id, null, cancellationToken),
+            child => child.IsFolder, child => child.Name, async child =>
             {
-                bool skipped = await CopyAsync(provider, child, folder, conflict, tracker, cancellationToken).ConfigureAwait(false);
-                tracker.CountNested(skipped);
-            }
-            catch (StorageException exception) when (exception.Kind == StorageErrorKind.AlreadyExists && conflict is null)
-            {
-                // Another writer changed a newly created folder. Replaying its entire parent could repeat
-                // successful children. Surface the partial copy and leave the conflicting child untouched.
-                throw StorageException.Conflict(folder.Id, $"the destination child '{child.Name}' already exists", exception);
-            }
-        }
+                try
+                {
+                    return await CopyAsync(provider, child, folder, conflict, parallelism, tracker, cancellationToken).ConfigureAwait(false);
+                }
+                catch (StorageException exception) when (exception.Kind == StorageErrorKind.AlreadyExists && conflict is null)
+                {
+                    // Replaying a partially copied folder could repeat successful children.
+                    throw StorageException.Conflict(folder.Id, $"the destination child '{child.Name}' already exists", exception);
+                }
+            }, parallelism, tracker, cancellationToken).ConfigureAwait(false);
 
         return false;
     }
 
     private static async Task<bool> DownloadAsync(
-        IStorageProvider provider, IVirtualVolumeSession session, StorageItem item, string localFolder, BulkConflictPolicy conflict, OperationTracker tracker, CancellationToken cancellationToken)
+        IStorageProvider provider, IVirtualVolumeSession session, StorageItem item, string localFolder, BulkConflictPolicy conflict,
+        int parallelism, OperationTracker tracker, CancellationToken cancellationToken)
     {
         // Cloud documents are downloaded in one of the provider's export formats. Give the local
         // copy that format's extension rather than retaining the cloud-only source extension.
         ExportFormat? export = item.Kind == ItemKind.NativeDocument ? item.ExportFormats.FirstOrDefault() : null;
-        string localName = export is null ? item.Name : Path.ChangeExtension(item.Name, export.Extension);
-        string target = Path.Combine(localFolder, LocalName(localName));
+        string target = Path.Combine(localFolder, DownloadName(item, export));
         if (item.IsFolder)
         {
             Directory.CreateDirectory(target);
-            await foreach (StorageItem child in provider.ListAllAsync(item.Id, null, cancellationToken).ConfigureAwait(false))
-            {
-                tracker.AddTotal(1);
-                bool skipped = await DownloadAsync(provider, session, child, target, conflict, tracker, cancellationToken).ConfigureAwait(false);
-                tracker.CountNested(skipped);
-            }
+            await TransferChildrenAsync(provider.ListAllAsync(item.Id, null, cancellationToken),
+                child => child.IsFolder, child => DownloadName(child, child.Kind == ItemKind.NativeDocument ? child.ExportFormats.FirstOrDefault() : null),
+                child => DownloadAsync(provider, session, child, target, conflict, parallelism, tracker, cancellationToken),
+                parallelism, tracker, cancellationToken).ConfigureAwait(false);
 
             return false;
         }
 
-        if (File.Exists(target))
-        {
-            switch (conflict)
-            {
-                case BulkConflictPolicy.Skip:
-                    return true;
-                case BulkConflictPolicy.Rename:
-                    target = UniqueLocalName(target);
-                    break;
-            }
-        }
+        if (conflict == BulkConflictPolicy.Skip && (File.Exists(target) || Directory.Exists(target)))
+            return true;
 
         tracker.AddBytes(item.Size ?? 0);
         ReadOptions? readOptions = export is null ? null : new ReadOptions { ExportMimeType = export.MimeType };
@@ -725,18 +748,26 @@ internal sealed partial class DriveItemService
                     }
                 }
 
-                try
-                {
-                    File.Move(temporary, target, overwrite: conflict == BulkConflictPolicy.Overwrite);
-                }
-                catch (IOException) when (conflict == BulkConflictPolicy.Skip && (File.Exists(target) || Directory.Exists(target)))
-                {
-                    TryDelete(temporary);
-                    return true;
-                }
                 if (item.ModifiedUtc is { } modified)
+                    File.SetLastWriteTimeUtc(temporary, modified.UtcDateTime);
+
+                string preferred = target;
+                while (true)
                 {
-                    File.SetLastWriteTimeUtc(target, modified.UtcDateTime);
+                    try
+                    {
+                        File.Move(temporary, target, overwrite: conflict == BulkConflictPolicy.Overwrite);
+                        break;
+                    }
+                    catch (IOException) when (conflict == BulkConflictPolicy.Rename && (File.Exists(target) || Directory.Exists(target)))
+                    {
+                        target = UniqueLocalName(preferred);
+                    }
+                    catch (IOException) when (conflict == BulkConflictPolicy.Skip && (File.Exists(target) || Directory.Exists(target)))
+                    {
+                        TryDelete(temporary);
+                        return true;
+                    }
                 }
             }
             catch
@@ -750,19 +781,18 @@ internal sealed partial class DriveItemService
     }
 
     private static async Task<bool> UploadAsync(
-        IStorageProvider provider, IVirtualVolumeSession session, string localPath, StorageItem destination, BulkConflictPolicy conflict, OperationTracker tracker, CancellationToken cancellationToken)
+        IStorageProvider provider, IVirtualVolumeSession session, string localPath, StorageItem destination, BulkConflictPolicy conflict,
+        int parallelism, OperationTracker tracker, CancellationToken cancellationToken)
     {
         string name = Path.GetFileName(localPath.TrimEnd('\\', '/'));
         if (Directory.Exists(localPath))
         {
             StorageItem folder = await provider.TryGetChildAsync(destination.Id, name, cancellationToken).ConfigureAwait(false)
                 ?? await provider.CreateFolderAsync(destination.Id, name, cancellationToken).ConfigureAwait(false);
-            foreach (string entry in Directory.EnumerateFileSystemEntries(localPath))
-            {
-                tracker.AddTotal(1);
-                bool skipped = await UploadAsync(provider, session, entry, folder, conflict, tracker, cancellationToken).ConfigureAwait(false);
-                tracker.CountNested(skipped);
-            }
+            await TransferChildrenAsync(Directory.EnumerateFileSystemEntries(localPath).ToAsyncEnumerable(),
+                Directory.Exists, entry => Path.GetFileName(entry),
+                entry => UploadAsync(provider, session, entry, folder, conflict, parallelism, tracker, cancellationToken),
+                parallelism, tracker, cancellationToken).ConfigureAwait(false);
 
             return false;
         }
@@ -808,6 +838,56 @@ internal sealed partial class DriveItemService
         }
 
         return false;
+    }
+
+    private static string DownloadName(StorageItem item, ExportFormat? export) =>
+        LocalName(export is null ? item.Name : Path.ChangeExtension(item.Name, export.Extension));
+
+    private static async Task TransferChildrenAsync<T>(
+        IAsyncEnumerable<T> children, Func<T, bool> isDirectory, Func<T, string> targetName, Func<T, Task<bool>> transfer,
+        int parallelism, OperationTracker tracker, CancellationToken cancellationToken)
+    {
+        var inFlight = new List<Task>(parallelism);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            await foreach (T child in children.WithCancellation(cancellationToken).ConfigureAwait(false))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                bool directory = isDirectory(child);
+                string name = targetName(child);
+                if (directory || inFlight.Count == parallelism || names.Contains(name))
+                    await FinishBatchAsync().ConfigureAwait(false);
+
+                tracker.AddTotal(1);
+                if (directory)
+                {
+                    tracker.CountNested(await transfer(child).ConfigureAwait(false));
+                }
+                else
+                {
+                    names.Add(name);
+                    inFlight.Add(TransferFileAsync(child));
+                }
+            }
+        }
+        finally
+        {
+            await FinishBatchAsync().ConfigureAwait(false);
+        }
+
+        async Task TransferFileAsync(T file) =>
+            tracker.CountNested(await transfer(file).ConfigureAwait(false));
+
+        async Task FinishBatchAsync()
+        {
+            if (inFlight.Count == 0)
+                return;
+            Task completion = Task.WhenAll(inFlight);
+            inFlight.Clear();
+            names.Clear();
+            await completion.ConfigureAwait(false);
+        }
     }
 
     private static async Task UploadInPartsAsync(

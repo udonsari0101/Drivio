@@ -373,6 +373,12 @@ public interface IVirtualFile : IAsyncDisposable
     /// </returns>
     ValueTask<VfsResult<NodeInfo>> FlushAsync(CancellationToken cancellationToken);
 
+    /// <summary>Flushes a closing descriptor and reports remote failures when uploads are synchronous.</summary>
+    ValueTask<VfsResult<NodeInfo>> FlushClosingDescriptorAsync(CancellationToken cancellationToken) => FlushAsync(cancellationToken);
+
+    /// <summary>Commits a file's pending data to storage for an explicit filesystem sync request.</summary>
+    ValueTask<VfsResult<NodeInfo>> SyncAsync(CancellationToken cancellationToken) => FlushAsync(cancellationToken);
+
     /// <summary>
     /// Asks whether the item could be deleted now, without changing anything.
     /// </summary>

@@ -113,6 +113,7 @@ internal sealed partial class VfsVolume
     private void ApplySnapshotFields(VfsNode node, MetadataNodeSnapshot entry)
     {
         node.Attributes = entry.Attributes;
+        node.PosixMode = entry.PosixMode is >= 0 and <= 0x1ff ? entry.PosixMode : null;
         node.Size = entry.Size;
         node.CreationTime = entry.CreationTime;
         node.LastAccessTime = entry.LastAccessTime;
@@ -308,6 +309,7 @@ internal sealed partial class VfsVolume
                     RemoteName = node.RemoteName,
                     Remote = node.Remote!,
                     Attributes = node.Attributes,
+                    PosixMode = node.PosixMode,
                     Size = node.Size,
                     CreationTime = node.CreationTime,
                     LastAccessTime = node.LastAccessTime,

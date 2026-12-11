@@ -207,16 +207,36 @@ internal sealed class StagedContent : IDisposable
     }
 
     /// <summary>Writes data at an offset; the file grows when the write ends beyond its end.</summary>
-    public async ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, bool writeThrough, CancellationToken cancellationToken)
+    public async ValueTask WriteAsync(ReadOnlyMemory<byte> data, long offset, bool writeThrough, CancellationToken cancellationToken) =>
+        _ = await WriteAsync(data, offset, WriteMode.Normal, writeThrough, null, cancellationToken).ConfigureAwait(false);
+
+    public async ValueTask<(long Position, int Count)> WriteAsync(
+        ReadOnlyMemory<byte> data, long offset, WriteMode mode, bool writeThrough,
+        Action<long, long, int>? validateSize, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        long end = offset + data.Length;
 
-        // Writes and base fills of the same file are serialised, so that a fill never lays old base content
-        // over bytes a program has just written.
+        // Choosing the append offset and writing must share the same gate as writes, fills and truncations.
         await _ioGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            long size;
+            lock (Gate)
+                size = Size;
+            if (mode == WriteMode.Append)
+                offset = size;
+            if (mode == WriteMode.Constrained)
+            {
+                if (offset >= size)
+                    return (offset, 0);
+                data = data[..(int)Math.Min(data.Length, size - offset)];
+            }
+
+            if (offset > long.MaxValue - data.Length)
+                throw new VfsException(VfsStatus.FileTooLarge, "The write position is too large.");
+            long end = offset + data.Length;
+            validateSize?.Invoke(size, end, data.Length);
+
             lock (Gate)
             {
                 if (end > Size)
@@ -242,14 +262,14 @@ internal sealed class StagedContent : IDisposable
                 MarkChangedLocked(offset, end);
                 Generation++;
             }
+            if (writeThrough)
+                _stream.Flush(flushToDisk: true);
+            return (offset, data.Length);
         }
         finally
         {
             _ioGate.Release();
         }
-
-        if (writeThrough)
-            _stream.Flush(flushToDisk: true);
     }
 
     /// <summary>Writes base content fetched for a gap; never overwrites bytes that became valid meanwhile.</summary>

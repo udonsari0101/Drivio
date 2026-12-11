@@ -2,6 +2,7 @@
 """Verify the portable host, the WebDAV provider and a real FUSE mount on loopback."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -12,14 +13,21 @@ import threading
 import time
 from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from urllib.parse import quote, unquote, urlsplit
 from xml.etree import ElementTree as ET
 
 
+class DavServer(ThreadingHTTPServer):
+    request_queue_size = 32
+
+
 class WebDav(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
     files = {"/seed.bin": bytes(range(256)) * 4096}
+    directories = {"/"}
+    lock = threading.RLock()
     dav = "{DAV:}"
     document_type = "application/xml; charset=utf-8"
 
@@ -36,29 +44,35 @@ class WebDav(BaseHTTPRequestHandler):
             self.wfile.write(payload)
 
     def key(self):
-        return unquote(urlsplit(self.path).path)
+        return unquote(urlsplit(self.path).path).rstrip("/") or "/"
+
+    @staticmethod
+    def parent(path):
+        return str(PurePosixPath(path).parent)
 
     def do_OPTIONS(self):
-        self.reply(200, DAV="1", Allow="OPTIONS, PROPFIND, GET, HEAD, PUT, MOVE, DELETE")
+        self.reply(200, DAV="1", Allow="OPTIONS, PROPFIND, GET, HEAD, PUT, MOVE, DELETE, MKCOL")
 
     def do_PROPFIND(self):
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
         key = self.key()
-        files = self.files.copy()
-        if key != "/" and key not in files:
+        with self.lock:
+            files = self.files.copy()
+            directories = self.directories.copy()
+        if key not in directories and key not in files:
             self.reply(404)
             return
         keys = [key]
-        if key == "/" and self.headers.get("Depth") != "0":
-            keys.extend(sorted(files))
+        if key in directories and self.headers.get("Depth") != "0":
+            keys.extend(name for name in sorted(files.keys() | directories) if name != key and self.parent(name) == key)
         document = ET.Element(self.dav + "multistatus")
         for name in keys:
             response = ET.SubElement(document, self.dav + "response")
-            ET.SubElement(response, self.dav + "href").text = quote(name)
+            ET.SubElement(response, self.dav + "href").text = quote(name + "/" if name != "/" and name in directories else name)
             propstat = ET.SubElement(response, self.dav + "propstat")
             prop = ET.SubElement(propstat, self.dav + "prop")
             resource = ET.SubElement(prop, self.dav + "resourcetype")
-            if name == "/":
+            if name in directories:
                 ET.SubElement(resource, self.dav + "collection")
             else:
                 data = files[name]
@@ -93,22 +107,123 @@ class WebDav(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         key = self.key()
-        existed = key in self.files
         data = self.rfile.read(int(self.headers["Content-Length"]))
-        self.files[key] = data
-        self.reply(204 if existed else 201, ETag=self.etag(data))
+        with self.lock:
+            old = self.files.get(key)
+            if key in self.directories or self.parent(key) not in self.directories:
+                self.reply(409)
+                return
+            if not self.matches(old):
+                self.reply(412)
+                return
+            self.files[key] = data
+        self.reply(204 if old is not None else 201, ETag=self.etag(data))
+
+    def matches(self, data):
+        condition = self.headers.get("If-Match")
+        if condition is not None and (data is None or self.etag(data) not in condition):
+            return False
+        return self.headers.get("If-None-Match") != "*" or data is None
+
+    def do_MKCOL(self):
+        key = self.key()
+        with self.lock:
+            if key in self.directories or key in self.files:
+                self.reply(405)
+                return
+            if self.parent(key) not in self.directories:
+                self.reply(409)
+                return
+            self.directories.add(key)
+        self.reply(201)
 
     def do_MOVE(self):
         key = self.key()
-        if key not in self.files:
-            self.reply(404)
-            return
-        destination = unquote(urlsplit(self.headers["Destination"]).path)
-        self.files[destination] = self.files.pop(key)
+        destination = unquote(urlsplit(self.headers["Destination"]).path).rstrip("/")
+        with self.lock:
+            if key not in self.files and key not in self.directories:
+                self.reply(404)
+                return
+            if self.parent(destination) not in self.directories:
+                self.reply(409)
+                return
+            if (not self.matches(self.files.get(key)) or
+                    self.headers.get("Overwrite") == "F" and (destination in self.files or destination in self.directories)):
+                self.reply(412)
+                return
+            for name in list(self.files):
+                if name == key or name.startswith(key + "/"):
+                    self.files[destination + name[len(key):]] = self.files.pop(name)
+            for name in list(self.directories):
+                if name == key or name.startswith(key + "/"):
+                    self.directories.remove(name)
+                    self.directories.add(destination + name[len(key):])
         self.reply(201)
 
     def do_DELETE(self):
-        self.reply(204 if self.files.pop(self.key(), None) is not None else 404)
+        key = self.key()
+        with self.lock:
+            if key in self.directories:
+                self.directories.remove(key)
+            elif self.files.pop(key, None) is None:
+                self.reply(404)
+                return
+        self.reply(204)
+
+
+def verify_concurrent_worktree(mount):
+    worktree = mount / "worktree"
+    worktree.mkdir()
+    fixture = [f"source {index:02}.txt" for index in range(24)]
+
+    def write_copy_and_move(name):
+        data = (name + "\n").encode()
+        source = worktree / name
+        with source.open("wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+            assert WebDav.files.get(f"/worktree/{name}") == data
+        duplicate = worktree / (name + ".copy")
+        duplicate.write_bytes(source.read_bytes())
+        duplicate.rename(duplicate.with_suffix(".saved"))
+
+    with ThreadPoolExecutor(max_workers=8) as files:
+        list(files.map(write_copy_and_move, fixture))
+
+    for name in fixture:
+        assert (worktree / (name + ".saved")).read_bytes() == (name + "\n").encode()
+        assert not (worktree / (name + ".copy")).exists()
+
+    append_log = worktree / "append.log"
+    append_log.write_bytes(b"")
+    records = [f"{index:04}\n".encode() for index in range(32)]
+
+    def append(record):
+        with append_log.open("ab", buffering=0) as stream:
+            assert stream.write(record) == len(record)
+
+    with ThreadPoolExecutor(max_workers=8) as files:
+        list(files.map(append, records))
+    assert sorted(append_log.read_bytes().splitlines(keepends=True)) == records
+
+    def git(*args):
+        env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+        return subprocess.check_output(["git", "-C", str(worktree), *args], text=True, timeout=60, env=env)
+
+    git("init", "--quiet", "--template=")
+    git("add", "--all")
+    git("-c", "user.name=Drivio Test", "-c", "user.email=drivio@example.invalid", "commit", "--quiet", "-m", "Initial sources")
+    source = worktree / fixture[0]
+    temporary = source.with_suffix(".tmp")
+    temporary.write_text("updated source\n")
+    os.replace(temporary, source)
+    assert git("diff", "--name-only").strip().strip('"') == fixture[0]
+    git("add", "--all")
+    git("-c", "user.name=Drivio Test", "-c", "user.email=drivio@example.invalid", "commit", "--quiet", "-m", "Save from editor")
+    assert not git("status", "--porcelain")
+    assert git("show", f"HEAD:{fixture[0]}") == "updated source\n"
+    print("Concurrent write, fsync, append, copy, rename and Git worktree passed.")
 
 
 def verify(host, base, profile, mount):
@@ -153,6 +268,9 @@ def verify(host, base, profile, mount):
             assert WebDav.files.get("/renamed.bin") == payload
             renamed.unlink()
             assert "/renamed.bin" not in WebDav.files
+            verify_concurrent_worktree(mount)
+            seed.chmod(0o740)
+            assert seed.stat().st_mode & 0o777 == 0o740
         finally:
             if session.poll() is None:
                 session.terminate()
@@ -165,6 +283,7 @@ def verify(host, base, profile, mount):
     assert not os.path.ismount(mount)
     subprocess.run(command + ["mount", drive_id], check=True, timeout=45)
     assert os.path.ismount(mount)
+    assert (mount / "seed.bin").stat().st_mode & 0o777 == 0o740
     subprocess.run(command + ["unmount", "--all", "--yes"], check=True, timeout=45)
     assert not os.path.ismount(mount)
     print(json.dumps({"connect_ms": round(ready["ConnectMilliseconds"], 2),
@@ -177,7 +296,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", type=Path, help="path to a native Drivio.Portable.Host apphost")
     args = parser.parse_args()
-    with TemporaryDirectory(prefix="drivio-webdav-") as temporary, ThreadingHTTPServer(("127.0.0.1", 0), WebDav) as server:
+    with TemporaryDirectory(prefix="drivio-webdav-") as temporary, DavServer(("127.0.0.1", 0), WebDav) as server:
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()
         root = Path(temporary)

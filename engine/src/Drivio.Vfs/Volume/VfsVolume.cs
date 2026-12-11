@@ -119,7 +119,7 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
         _uploadBucket = new TokenBucket(request.Options.Bandwidth.UploadBytesPerSecond, _time);
         ProviderLimits limits = request.Provider.Info.Limits;
         _downloadSlots = new SemaphoreSlim(Math.Max(1, Math.Min(request.Options.Read.MaxParallelDownloads, Math.Max(limits.MaxConcurrency, 1) * 2)));
-        _uploadSlots = new SemaphoreSlim(Math.Max(1, Math.Min(2, limits.MaxConcurrency)));
+        _uploadSlots = new SemaphoreSlim(Math.Clamp(limits.MaxConcurrency, 1, 4));
 
         bool readOnly = request.Options.ReadOnly || request.Provider.Info.IsReadOnly;
         _facts = new VolumeFacts

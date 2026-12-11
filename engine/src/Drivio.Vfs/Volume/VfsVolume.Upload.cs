@@ -239,26 +239,27 @@ internal sealed partial class VfsVolume
         _hub.PendingUploadChanged(record.ToPending(_driveId));
     }
 
-    internal void SaveRecord(FileState state)
+    internal bool SaveRecord(FileState state)
     {
         UploadRecord? record;
         lock (state.Gate)
             record = state.Upload;
-        if (record is not null)
-            SaveRecord(record);
+        return record is null || SaveRecord(record);
     }
 
     /// <summary>Writes a record to the journal (with the current staging bookkeeping).</summary>
-    internal void SaveRecord(UploadRecord record)
+    internal bool SaveRecord(UploadRecord record, bool flushData = false)
     {
         try
         {
             lock (record.Gate)
             {
                 if (record.Finished)
-                    return;
+                    return true;
                 if (record.Staged is { } staged)
                 {
+                    if (flushData)
+                        staged.Flush();
                     (long size, long baseLimit, List<long[]> valid, _) = staged.Snapshot();
                     record.Data.LocalSize = size;
                     record.Data.BaseLimit = baseLimit;
@@ -285,6 +286,7 @@ internal sealed partial class VfsVolume
 
                 _journal.Save(record.Data);
                 record.JournalDirty = false;
+                return true;
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -295,6 +297,7 @@ internal sealed partial class VfsVolume
                 Status = VfsStatus.IoDeviceError,
                 Arguments = new Dictionary<string, string>(StringComparer.Ordinal) { [FileSystemStringKeys.Arguments.Directory] = _locations.StagingDirectory },
             });
+            return false;
         }
     }
 
@@ -319,17 +322,18 @@ internal sealed partial class VfsVolume
     /// <summary>The last writer released a file with unsent changes: upload now (synchronous) or after the delay (deferred).</summary>
     private async ValueTask<VfsStatus> OnLastWriterReleasedAsync(UploadRecord record, UploadTrigger trigger, CancellationToken cancellationToken)
     {
-        SaveRecord(record);
+        bool deferred = ModeFor(record) == UploadMode.Deferred;
+        bool saved = SaveRecord(record, flushData: deferred);
         bool hasRounds;
         lock (record.Gate)
             hasRounds = record.RoundsUsed < Options.Write.Retry.Rounds && !record.NeedsAttention;
         if (!hasRounds)
             return record.NeedsAttention ? VfsStatus.Retry : VfsStatus.Success;
 
-        if (ModeFor(record) == UploadMode.Deferred)
+        if (deferred)
         {
             ScheduleDeferred(record);
-            return VfsStatus.Success;
+            return saved ? VfsStatus.Success : VfsStatus.IoDeviceError;
         }
 
         return await RunRoundAsync(record, trigger, cancellationToken).ConfigureAwait(false);
@@ -373,17 +377,9 @@ internal sealed partial class VfsVolume
         _hub.PendingUploadChanged(record.ToPending(_driveId));
         RunBackground(async ct =>
         {
-            await _uploadSlots.WaitAsync(ct).ConfigureAwait(false);
-            try
-            {
-                lock (record.Gate)
-                    record.Queued = false;
-                await RunRoundAsync(record, UploadTrigger.Background, ct).ConfigureAwait(false);
-            }
-            finally
-            {
-                _uploadSlots.Release();
-            }
+            lock (record.Gate)
+                record.Queued = false;
+            await RunRoundAsync(record, UploadTrigger.Background, ct).ConfigureAwait(false);
         });
     }
 
@@ -546,7 +542,15 @@ internal sealed partial class VfsVolume
                 transfer.Running(round);
                 try
                 {
-                    uploaded = await UploadOnceAsync(record, staged, transfer, runCancellation.Token).ConfigureAwait(false);
+                    await _uploadSlots.WaitAsync(runCancellation.Token).ConfigureAwait(false);
+                    try
+                    {
+                        uploaded = await UploadOnceAsync(record, staged, transfer, runCancellation.Token).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        _uploadSlots.Release();
+                    }
                     status = VfsStatus.Success;
                     break;
                 }
@@ -825,12 +829,9 @@ internal sealed partial class VfsVolume
             modified = data.RequestedModifiedTime ?? (node is null ? data.LocalModifiedTime : GetWriteTime(node));
 
         UploadTarget target;
-        ConflictPolicy collision = policy switch
-        {
-            UploadConflictPolicy.Overwrite => ConflictPolicy.Replace,
-            UploadConflictPolicy.KeepBoth => ConflictPolicy.Rename,
-            _ => ConflictPolicy.Fail,
-        };
+        // Reserve the original name first. A collision must go through the conflict path so that
+        // the new copy has its own visible name and the original is not attached to the wrong node.
+        ConflictPolicy collision = policy == UploadConflictPolicy.Overwrite ? ConflictPolicy.Replace : ConflictPolicy.Fail;
         string? ifVersion = null;
         string? conflictName = null;
 
@@ -915,7 +916,24 @@ internal sealed partial class VfsVolume
         StorageItem item;
         try
         {
-            item = await SendAsync(record, staged, target, size, options, transfer, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                item = await SendAsync(record, staged, target, size, options, transfer, cancellationToken).ConfigureAwait(false);
+            }
+            catch (StorageException ex) when (ex.Kind == StorageErrorKind.Conflict && ifVersion is not null
+                                              && data.BaseContentVersion is not null && data.RemoteItemId is { } replaceId)
+            {
+                // A lock, rename or edit to metadata can advance the request validator independently
+                // of the content. Retry once with the new validator only when the content still matches.
+                StorageItem? current = await CallAsync((p, ct) => p.TryGetItemAsync(new ItemId(replaceId), ct).AsTask(),
+                    StorageContext.Upload, cancellationToken).ConfigureAwait(false);
+                if (current is not { Version: { } currentVersion, ContentVersion: { } contentVersion }
+                    || currentVersion == ifVersion || contentVersion != data.BaseContentVersion)
+                    throw;
+
+                options = options with { IfVersion = currentVersion };
+                item = await SendAsync(record, staged, target, size, options, transfer, cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (StorageException ex) when (ex.Kind == StorageErrorKind.NotFound && target.IsReplace)
         {

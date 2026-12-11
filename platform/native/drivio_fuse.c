@@ -17,13 +17,13 @@
 #include <unistd.h>
 
 #define EXPORT __attribute__((visibility("default")))
-#define DRIVIO_ABI 3
+#define DRIVIO_ABI 4
 
 /* The managed side uses this small ABI instead of OS-dependent fuse/stat structs. */
 enum operation {
     OP_INIT = 1, OP_LOOKUP, OP_OPEN, OP_CREATE, OP_READ, OP_WRITE,
     OP_FLUSH, OP_RELEASE, OP_LIST, OP_MKDIR, OP_REMOVE, OP_RENAME,
-    OP_TRUNCATE, OP_SET_TIMES, OP_SPACE
+    OP_TRUNCATE, OP_SET_TIMES, OP_SPACE, OP_SET_MODE
 };
 enum status {
     DNS_NOT_FOUND = 1, DNS_EXISTS, DNS_INVALID, DNS_NAME_TOO_LONG,
@@ -228,7 +228,7 @@ static int flush_file(const char *path, struct fuse_file_info *fi)
 static int sync_file(const char *path, int datasync, struct fuse_file_info *fi)
 {
     (void)datasync;
-    return flush_file(path, fi);
+    return call((struct request){.operation = OP_FLUSH, .path = path, .handle = fi->fh, .flags = OPEN_SYNC});
 }
 
 #if !defined(__APPLE__)
@@ -314,6 +314,18 @@ static int set_times(const char *path, const struct timespec values[2], struct f
     return call((struct request){.operation = OP_SET_TIMES, .path = path, .data = &times, .handle = fi ? fi->fh : 0});
 }
 
+#if defined(__APPLE__)
+static int set_mode(const char *path, mode_t mode)
+{
+    struct fuse_file_info *fi = NULL;
+#else
+static int set_mode(const char *path, mode_t mode, struct fuse_file_info *fi)
+{
+#endif
+    return call((struct request){.operation = OP_SET_MODE, .path = path, .length = mode & 07777,
+        .handle = fi ? fi->fh : 0});
+}
+
 static int get_space(const char *path, struct statvfs *stat)
 {
     struct fs_space info;
@@ -358,7 +370,7 @@ static const struct fuse_operations operations = {
 #else
     .truncate = set_size,
 #endif
-    .utimens = set_times, .statfs = get_space
+    .chmod = set_mode, .utimens = set_times, .statfs = get_space
 };
 
 EXPORT int drivio_fuse_abi(void) { return DRIVIO_ABI; }

@@ -984,27 +984,18 @@ internal sealed partial class VfsVolume
             StagedContent staged = EnsureStaged(node, state, handle.Caller, truncate: false, PendingUploadCauses.Written);
             await MaterializeBaseAsync(node, state, staged, handle, cancellationToken).ConfigureAwait(false);
 
-            int count = data.Length;
-            long position = offset;
-            lock (state.Gate)
-            {
-                if (mode == WriteMode.Append)
-                    position = staged.Size;
-                if (mode == WriteMode.Constrained)
+            (long position, int count) = await staged.WriteAsync(data, offset, mode, handle.WriteThrough,
+                (size, end, length) =>
                 {
-                    if (position >= staged.Size)
-                        return new WriteResult(0, BuildInfo(node));
-                    count = (int)Math.Min(count, staged.Size - position);
-                }
-            }
-
+                    VfsStatus sizeCheck = CheckNewSize(node, size, end);
+                    if (sizeCheck != VfsStatus.Success)
+                        throw new VfsException(sizeCheck, "The volume cannot accept the new file size.");
+                    ReserveCacheSpace(Math.Max(0, end - size) + Math.Min(length, BlockSize));
+                },
+                cancellationToken).ConfigureAwait(false);
+            if (count == 0)
+                return new WriteResult(0, GetHandleInfo(handle));
             long newEnd = position + count;
-            VfsStatus sizeCheck = CheckNewSize(node, staged.Size, newEnd);
-            if (sizeCheck != VfsStatus.Success)
-                return sizeCheck;
-
-            ReserveCacheSpace(Math.Max(0, newEnd - staged.Size) + Math.Min(count, BlockSize));
-            await staged.WriteAsync(data[..count], position, handle.WriteThrough, cancellationToken).ConfigureAwait(false);
             handle.Modified = true;
 
             DateTimeOffset now = _time.GetUtcNow();
@@ -1019,8 +1010,8 @@ internal sealed partial class VfsVolume
             lock (state.Gate)
                 state.WritePosition = newEnd;
             TouchUpload(state, PendingUploadCauses.Written);
-            if (handle.WriteThrough)
-                SaveRecord(state);
+            if (handle.WriteThrough && !SaveRecord(state))
+                return VfsStatus.IoDeviceError;
 
             if (!handle.Decision.Has(FilePolicyEffects.SuppressActivity))
             {
