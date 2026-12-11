@@ -219,6 +219,7 @@ internal sealed partial class VfsVolume
         }
 
         string finalPath = GetPath(node);
+        _posixModes.ChangePath(oldPath, finalPath);
         changes.AddRange(VolumeChange.Renamed(oldPath, finalPath, isDirectory));
         ReportLocalChange(who, [.. changes]);
 

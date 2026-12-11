@@ -437,6 +437,7 @@ internal sealed partial class VfsVolume
             }
         }
 
+        _posixModes.ChangePath(path, null);
         ReportLocalChange(handle.Caller, VolumeChange.Removed(path, node.IsDirectory));
         RequestSpaceRefresh();
         return VfsStatus.Success;
@@ -497,6 +498,9 @@ internal sealed partial class VfsVolume
             if (!await _policy.CheckAccessAsync(handle.Caller, ProcessAccessKind.Write, null, cancellationToken).ConfigureAwait(false))
                 return VfsStatus.AccessDenied;
 
+            if (info.PosixMode is { } mode)
+                _posixModes.Set(GetPath(node), mode);
+
             const NodeAttributes Changeable = NodeAttributes.ReadOnly | NodeAttributes.Hidden | NodeAttributes.System
                 | NodeAttributes.Archive | NodeAttributes.Temporary | NodeAttributes.NotContentIndexed;
             DateTimeOffset now = _time.GetUtcNow();
@@ -504,8 +508,6 @@ internal sealed partial class VfsVolume
             {
                 if (info.Attributes is { } attributes)
                     node.Attributes = attributes == NodeAttributes.Normal ? NodeAttributes.None : attributes & Changeable;
-                if (info.PosixMode is { } mode)
-                    node.PosixMode = mode;
                 if (info.CreationTime is { } creation)
                     node.CreationTime = creation;
                 if (info.LastAccessTime is { } access)
@@ -514,9 +516,6 @@ internal sealed partial class VfsVolume
                     node.LastWriteTime = write;
                 node.ChangeTime = info.ChangeTime ?? now;
             }
-
-            if (info.PosixMode is not null)
-                MarkMetadataDirty();
 
             UploadRecord? record = null;
             if (node.File is { } state)

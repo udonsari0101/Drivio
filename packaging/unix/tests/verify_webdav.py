@@ -270,6 +270,10 @@ def verify(host, base, profile, mount):
             assert "/renamed.bin" not in WebDav.files
             verify_concurrent_worktree(mount)
             seed.chmod(0o740)
+            moved_seed = seed.with_name("seed moved.bin")
+            seed.rename(moved_seed)
+            assert moved_seed.stat().st_mode & 0o777 == 0o740
+            moved_seed.rename(seed)
             assert seed.stat().st_mode & 0o777 == 0o740
         finally:
             if session.poll() is None:
@@ -282,9 +286,11 @@ def verify(host, base, profile, mount):
         assert session.returncode == 0
     assert not os.path.ismount(mount)
     subprocess.run(command + ["mount", drive_id], check=True, timeout=45)
-    assert os.path.ismount(mount)
-    assert (mount / "seed.bin").stat().st_mode & 0o777 == 0o740
-    subprocess.run(command + ["unmount", "--all", "--yes"], check=True, timeout=45)
+    try:
+        assert os.path.ismount(mount)
+        assert (mount / "seed.bin").stat().st_mode & 0o777 == 0o740
+    finally:
+        subprocess.run(command + ["unmount", "--all", "--yes"], check=True, timeout=45)
     assert not os.path.ismount(mount)
     print(json.dumps({"connect_ms": round(ready["ConnectMilliseconds"], 2),
                       "first_read_ms": round(first_read / 1e6, 2),

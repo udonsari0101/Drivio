@@ -832,7 +832,7 @@ internal sealed partial class VfsVolume
             Attributes = attributes,
             Size = size,
             AllocationSize = node.IsDirectory ? 0 : NodeInfo.RoundUpToAllocationUnit(size, unit),
-            PosixMode = node.PosixMode,
+            PosixMode = _posixModes.HasOverrides ? _posixModes.Get(GetPathLocked(node)) : null,
             CreationTime = node.CreationTime,
             LastAccessTime = node.LastAccessTime,
             LastWriteTime = node.LastWriteTime,

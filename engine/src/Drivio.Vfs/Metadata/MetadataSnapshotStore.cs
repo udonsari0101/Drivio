@@ -44,7 +44,6 @@ internal sealed record MetadataNodeSnapshot
 
     public long Size { get; init; }
 
-    public int? PosixMode { get; init; }
 
     public DateTimeOffset CreationTime { get; init; }
 

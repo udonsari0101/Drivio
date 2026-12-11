@@ -69,8 +69,6 @@ internal sealed class VfsNode
 
     public long Size { get; set; }
 
-    public int? PosixMode { get; set; }
-
     public DateTimeOffset CreationTime { get; set; }
 
     public DateTimeOffset LastAccessTime { get; set; }

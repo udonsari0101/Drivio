@@ -73,6 +73,8 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
     private long _lastSpaceRefresh = long.MinValue;
     private DateTimeOffset _lastRateLimitNotice;
 
+    private readonly PosixModeStore _posixModes;
+
     public VfsVolume(
         VirtualVolumeRequest request,
         VolumeCacheLocations locations,
@@ -99,6 +101,8 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
         _provider = new ProviderHolder(request.Provider);
         _names = VfsPath.GetComparer(request.Options.Names.CaseSensitive);
         _pathLocks = new AsyncKeyedLock(_names);
+        _posixModes = new PosixModeStore(locations.IndexDirectory, request.DriveId, rootItem.Id,
+            request.Options.Names.CaseSensitive, _logger);
         _hub = new ObserverHub(loggerFactory.CreateLogger("Drivio.Vfs.Activity"));
         if (request.Observer is not null)
             _hub.Subscribe(request.Observer);
