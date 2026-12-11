@@ -346,22 +346,35 @@ internal sealed class ClientChannel : IAsyncDisposable
             TimeSpan.FromMilliseconds(20).Ticks,
             Math.Min(_options.PingInterval.Ticks, _options.ConnectionLostAfter.Ticks) / 3));
         long lastPing = 0;
+        long lastCheck = clock.GetTimestamp();
+        long? resumedAt = null;
         try
         {
             while (IsOpen)
             {
                 await Task.Delay(step, clock, _lifetime.Token).ConfigureAwait(false);
-                TimeSpan silent = clock.GetElapsedTime(Volatile.Read(ref _lastReceivedTicks));
-                if (silent >= _options.ConnectionLostAfter)
+                long now = clock.GetTimestamp();
+                if (clock.GetElapsedTime(lastCheck, now) >= _options.ConnectionLostAfter)
+                {
+                    // The watchdog itself stopped running (for example, during Windows sleep).
+                    // Probe the pipe before treating the time spent suspended as missed replies.
+                    resumedAt = now;
+                }
+
+                lastCheck = now;
+                long received = Volatile.Read(ref _lastReceivedTicks);
+                TimeSpan silent = clock.GetElapsedTime(received, now);
+                long deadlineStart = resumedAt is { } resume ? Math.Max(received, resume) : received;
+                if (clock.GetElapsedTime(deadlineStart, now) >= _options.ConnectionLostAfter)
                 {
                     ClientLog.ConnectionSilent(_logger, (long)silent.TotalSeconds);
                     Lose(null, "no frame from the engine");
                     return;
                 }
 
-                if (silent >= _options.PingInterval && clock.GetElapsedTime(lastPing) >= _options.PingInterval)
+                if (silent >= _options.PingInterval && clock.GetElapsedTime(lastPing, now) >= _options.PingInterval)
                 {
-                    lastPing = clock.GetTimestamp();
+                    lastPing = now;
                     SendPing();
                 }
             }

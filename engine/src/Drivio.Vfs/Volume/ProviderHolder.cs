@@ -38,13 +38,16 @@ internal sealed class ProviderHolder
         Slot previous;
         do
         {
+            cancellationToken.ThrowIfCancellationRequested();
             previous = Volatile.Read(ref _current);
             if (ReferenceEquals(previous.Provider, provider))
                 return;
         }
         while (!ReferenceEquals(Interlocked.CompareExchange(ref _current, next, previous), previous));
         previous.Retire();
-        await previous.Drained.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        // Once the replacement is visible, its caller will dispose the old provider and tunnel.
+        // Finish the handover even if the command is cancelled while old requests are draining.
+        await previous.Drained.Task.ConfigureAwait(false);
     }
 
     /// <summary>A provider with its call count.</summary>

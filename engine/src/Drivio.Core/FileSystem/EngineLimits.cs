@@ -354,7 +354,7 @@ public static class EngineLimits
     /// Tunable (<see cref="MetadataOptions.RefreshQueueLimit"/>). Largest number of folders that may wait
     /// for a background listing refresh; beyond it the oldest waiting requests are dropped. Own default.
     /// </summary>
-    public const int DefaultListingRefreshQueueLimit = 10_000;
+    public const int DefaultListingRefreshQueueLimit = 512;
 
     /// <summary>
     /// Tunable (<see cref="MetadataOptions.RefreshQueueWarningThreshold"/>). Length of the background

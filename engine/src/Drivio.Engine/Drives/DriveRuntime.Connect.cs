@@ -398,6 +398,9 @@ internal sealed partial class DriveRuntime
             }
 
             VfsResult resumed = await existing.Session.ResumeAsync(provider, token).ConfigureAwait(false);
+            if (resumed.Status == VfsStatus.Cancelled)
+                throw new OperationCanceledException(token);
+
             if (resumed.Status == VfsStatus.VolumeDismounted)
             {
                 throw new ConnectFailure(EngineError.Create(EngineErrorKind.ConnectionClosed, "The drive's volume is gone.", Id));

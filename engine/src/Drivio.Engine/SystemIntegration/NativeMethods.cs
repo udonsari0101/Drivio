@@ -8,7 +8,6 @@ internal static class NativeMethods
 {
     public const uint DeviceNotifyCallback = 2;
     public const uint PbtApmSuspend = 0x0004;
-    public const uint PbtApmResumeSuspend = 0x0007;
     public const uint PbtApmResumeAutomatic = 0x0012;
 
     public const uint ProcessQueryLimitedInformation = 0x1000;

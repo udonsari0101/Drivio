@@ -168,13 +168,13 @@ internal sealed partial class VfsVolume
     /// Makes sure a folder's listing may be served: lists in the foreground when it was never listed (or the
     /// refresh mode is foreground), otherwise queues a background refresh of an expired listing.
     /// </summary>
-    internal async ValueTask EnsureListingAsync(VfsNode folder, CancellationToken cancellationToken, bool forceForeground = false, CallerInfo? caller = null)
+    internal async ValueTask EnsureListingAsync(VfsNode folder, CancellationToken cancellationToken, bool forceForeground = false, CallerInfo? caller = null, bool skipFresh = false)
     {
         Task listing;
         lock (_tree)
         {
             DateTimeOffset now = _time.GetUtcNow();
-            if (folder.Listed && !IsListingExpired(folder, now) && !forceForeground)
+            if (folder.Listed && !IsListingExpired(folder, now) && (!forceForeground || skipFresh))
                 return;
 
             bool background = folder.Listed && !forceForeground
@@ -191,6 +191,9 @@ internal sealed partial class VfsVolume
             {
                 running = ListFolderAsync(folder);
                 _listings[folder] = running;
+                // The listing belongs to the volume and can finish after every caller has cancelled.
+                _ = running.ContinueWith(static failed => _ = failed.Exception, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             }
 
             listing = running;

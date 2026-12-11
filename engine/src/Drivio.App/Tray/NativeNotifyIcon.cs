@@ -28,13 +28,18 @@ internal sealed class NativeNotifyIcon : IDisposable
     private const int WmRightButtonUp = 0x0205;
     private const int WmContextMenu = 0x007B;
     private const int NinBalloonUserClick = 0x0405;
+    private const int ErrorTimeout = 1460;
+    private const uint IconFields = NifMessage | NifIcon | NifTip;
     private const int WsExToolWindow = 0x00000080;
     private static readonly IntPtr HwndTopMost = new(-1);
     private readonly IconWindow _window;
     private readonly Drawing.Icon _balloonIcon;
     private readonly WinForms.ContextMenuStrip _menu;
     private readonly ILogger _logger;
+    private readonly WinForms.Timer _retry = new() { Interval = 3000 };
     private bool _visible;
+    private bool _registered;
+    private (string Title, string Text, long ExpiresAt)? _pendingBalloon;
     private bool _disposed;
     private string _text;
 
@@ -46,6 +51,7 @@ internal sealed class NativeNotifyIcon : IDisposable
         _logger = logger;
         _balloonIcon = AppIcon.CreateTrayIcon(Math.Max(32, WinForms.SystemInformation.SmallIconSize.Width * 2));
         _window = new IconWindow(this);
+        _retry.Tick += (_, _) => RetryRegistration();
     }
 
     public event EventHandler? DoubleClicked;
@@ -65,8 +71,12 @@ internal sealed class NativeNotifyIcon : IDisposable
                 return;
 
             _text = value;
-            if (_visible)
-                Modify(NifTip);
+            if (_registered && !_retry.Enabled)
+            {
+                NativeNotifyIconData data = BaseData(NifTip);
+                if (!ShellNotifyIcon(NimModify, ref data))
+                    ScheduleRetry("updating the icon", Marshal.GetLastWin32Error());
+            }
         }
     }
 
@@ -78,10 +88,18 @@ internal sealed class NativeNotifyIcon : IDisposable
             if (_disposed || value == _visible)
                 return;
 
+            _visible = value;
             if (value)
-                Add();
+            {
+                if (!TryAdd(out int error))
+                    ScheduleRetry("adding the icon", error);
+            }
             else
+            {
+                _retry.Stop();
+                _pendingBalloon = null;
                 Remove();
+            }
         }
     }
 
@@ -90,13 +108,25 @@ internal sealed class NativeNotifyIcon : IDisposable
         if (!_visible)
             return;
 
+        int error = 0;
+        if (_registered && !_retry.Enabled && TryShowBalloon(title, message, out error))
+            return;
+
+        _pendingBalloon = (title, message, Environment.TickCount64 + 30_000);
+        if (!_retry.Enabled)
+            ScheduleRetry("showing a notification", error);
+    }
+
+    private bool TryShowBalloon(string title, string message, out int error)
+    {
         NativeNotifyIconData data = BaseData(NifInfo);
         data.InfoTitle = title;
         data.Info = message;
         data.InfoFlags = NiifUser | NiifLargeIcon;
         data.BalloonIcon = _balloonIcon.Handle;
-        if (!ShellNotifyIcon(NimModify, ref data))
-            _logger.LogWarning("Windows could not show a Drivio notification (error {Error}).", Marshal.GetLastWin32Error());
+        bool shown = ShellNotifyIcon(NimModify, ref data);
+        error = shown ? 0 : Marshal.GetLastWin32Error();
+        return shown;
     }
 
     public void Dispose()
@@ -104,35 +134,52 @@ internal sealed class NativeNotifyIcon : IDisposable
         if (_disposed)
             return;
 
-        Remove();
+        Visible = false;
         _disposed = true;
+        _retry.Dispose();
         _window.DestroyHandle();
         _balloonIcon.Dispose();
     }
 
-    private void Add()
+    private bool TryAdd(out int error)
     {
-        NativeNotifyIconData data = BaseData(NifMessage | NifIcon | NifTip);
-        _visible = ShellNotifyIcon(NimAdd, ref data);
-        if (!_visible)
-            _logger.LogWarning("Windows could not add the Drivio notification-area icon (error {Error}).", Marshal.GetLastWin32Error());
+        NativeNotifyIconData data = BaseData(IconFields);
+        _registered = ShellNotifyIcon(NimAdd, ref data);
+        error = _registered ? 0 : Marshal.GetLastWin32Error();
+        return _registered;
     }
 
     private void Remove()
     {
+        NativeNotifyIconData data = BaseData(0);
+        ShellNotifyIcon(NimDelete, ref data);
+        _registered = false;
+    }
+
+    private void ScheduleRetry(string operation, int error)
+    {
+        _logger.LogWarning("The Windows notification area did not respond while {Operation} (error {Error}); retrying.",
+            operation, error);
+        _retry.Start();
+    }
+
+    private void RetryRegistration()
+    {
         if (!_visible)
             return;
 
-        NativeNotifyIconData data = BaseData(0);
-        ShellNotifyIcon(NimDelete, ref data);
-        _visible = false;
-    }
+        NativeNotifyIconData data = BaseData(IconFields);
+        // An earlier timed-out call may have reached Explorer. Update that icon if it exists.
+        _registered = ShellNotifyIcon(NimModify, ref data);
+        if (!_registered && (Marshal.GetLastWin32Error() == ErrorTimeout || !TryAdd(out _)))
+            return;
 
-    private void Modify(uint flags)
-    {
-        NativeNotifyIconData data = BaseData(flags);
-        if (!ShellNotifyIcon(NimModify, ref data))
-            _logger.LogWarning("Windows could not update the Drivio notification-area icon (error {Error}).", Marshal.GetLastWin32Error());
+        if (_pendingBalloon is { } pending && Environment.TickCount64 < pending.ExpiresAt
+            && !TryShowBalloon(pending.Title, pending.Text, out _))
+            return;
+
+        _pendingBalloon = null;
+        _retry.Stop();
     }
 
     private NativeNotifyIconData BaseData(uint flags) => new()
@@ -222,8 +269,8 @@ internal sealed class NativeNotifyIcon : IDisposable
             else if (message.Msg == _taskbarCreated && _owner._visible)
             {
                 // Explorer discards notification icons when it restarts. Recreate this one in the new shell.
-                _owner._visible = false;
-                _owner.Add();
+                _owner._registered = false;
+                _owner._retry.Start();
             }
 
             base.WndProc(ref message);

@@ -44,7 +44,8 @@ internal sealed class PowerEventSource : IPowerEventSource
         PowerTransition? transition = type switch
         {
             NativeMethods.PbtApmSuspend => PowerTransition.Suspending,
-            NativeMethods.PbtApmResumeAutomatic or NativeMethods.PbtApmResumeSuspend => PowerTransition.Resumed,
+            // ResumeAutomatic is sent on every wake. ResumeSuspend follows when there is user activity.
+            NativeMethods.PbtApmResumeAutomatic => PowerTransition.Resumed,
             _ => null,
         };
 

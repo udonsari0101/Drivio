@@ -408,7 +408,6 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
         if (IsDisposed)
             return VfsStatus.VolumeDismounted;
 
-        VfsStatus status = VfsStatus.Success;
         if (provider is not null)
         {
             try
@@ -417,7 +416,7 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
             }
             catch (OperationCanceledException)
             {
-                status = VfsStatus.Cancelled;
+                return VfsStatus.Cancelled;
             }
 
             Volatile.Write(ref _facts, Facts with { IsReadOnly = Options.ReadOnly || provider.Info.IsReadOnly });
@@ -446,7 +445,7 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
         RequestSpaceRefresh();
         if (_lockStore is not null && Volatile.Read(ref _replay) is not null)
             RunBackground(async ct => await ReleaseLeftoverLocksAsync(ct).ConfigureAwait(false));
-        return status;
+        return VfsStatus.Success;
     }
 
     public void UpdateAccessPolicy(ProcessAccessPolicy policy) => _policy.UpdateAccessPolicy(policy);

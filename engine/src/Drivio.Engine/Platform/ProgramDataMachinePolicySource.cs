@@ -156,6 +156,7 @@ internal sealed class ProgramDataMachinePolicySource : IMachinePolicySource
         private readonly Action _changed;
         private readonly ILogger _logger;
         private readonly FileSystemWatcher _parent;
+        private readonly Timer _productRetry;
         private FileSystemWatcher? _product;
         private bool _disposed;
 
@@ -165,6 +166,7 @@ internal sealed class ProgramDataMachinePolicySource : IMachinePolicySource
             _policyPath = policyPath;
             _changed = changed;
             _logger = logger;
+            _productRetry = new Timer(_ => RetryProductWatch());
             // Watch only direct children of ProgramData to catch creation, replacement or removal of Drivio.
             // The much busier ProgramData subtree is never recursively watched.
             _parent = new FileSystemWatcher(baseDirectory)
@@ -214,6 +216,7 @@ internal sealed class ProgramDataMachinePolicySource : IMachinePolicySource
                 _product = null;
                 if (!Directory.Exists(_productDirectory))
                 {
+                    _productRetry.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
                     return;
                 }
 
@@ -229,16 +232,19 @@ internal sealed class ProgramDataMachinePolicySource : IMachinePolicySource
                     watcher.Created += OnPolicyChanged;
                     watcher.Deleted += OnPolicyChanged;
                     watcher.Renamed += OnPolicyRenamed;
-                    watcher.Error += OnError;
+                    watcher.Error += OnProductError;
                     watcher.EnableRaisingEvents = true;
                     _product = watcher;
+                    _productRetry.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
                 {
                     watcher?.Dispose();
-                    // A directory can disappear between Exists and constructing the watcher. The parent
-                    // watcher remains active and will re-arm this one when Drivio reappears.
-                    _logger.LogWarning(exception, "The machine policy directory could not be watched.");
+                    if (!Directory.Exists(_productDirectory))
+                        return;
+
+                    _logger.LogDebug(exception, "The machine policy directory could not be watched; retrying.");
+                    ScheduleProductRetry();
                 }
             }
         }
@@ -260,6 +266,31 @@ internal sealed class ProgramDataMachinePolicySource : IMachinePolicySource
             }
         }
 
+        private void ScheduleProductRetry() =>
+            _productRetry.Change(TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
+
+        private void RetryProductWatch()
+        {
+            RearmProduct();
+            lock (_gate)
+            {
+                if (_disposed)
+                    return;
+            }
+            _changed();
+        }
+
+        private void OnProductError(object? sender, ErrorEventArgs e)
+        {
+            lock (_gate)
+            {
+                if (_disposed || !ReferenceEquals(sender, _product))
+                    return;
+                ScheduleProductRetry();
+            }
+            _logger.LogWarning(e.GetException(), "The machine policy watcher stopped; restarting it.");
+        }
+
         private void OnError(object? _, ErrorEventArgs e) =>
             _logger.LogWarning(e.GetException(), "The machine policy watcher stopped; refresh machine facts to reload the policy.");
 
@@ -274,6 +305,7 @@ internal sealed class ProgramDataMachinePolicySource : IMachinePolicySource
 
                 _disposed = true;
                 _parent.Dispose();
+                _productRetry.Dispose();
                 _product?.Dispose();
                 _product = null;
             }

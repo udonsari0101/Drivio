@@ -421,7 +421,7 @@ internal sealed class CacheEntry
             stream = _stream;
             _stream = null;
             foreach (TaskCompletionSource<bool> waiter in Inflight.Values)
-                waiter.TrySetException(new Core.FileSystem.VfsException(Core.FileSystem.VfsStatus.FileInvalid, "The cached content was discarded."));
+                FailBlock(waiter, new Core.FileSystem.VfsException(Core.FileSystem.VfsStatus.FileInvalid, "The cached content was discarded."));
             Inflight.Clear();
         }
 
@@ -438,6 +438,14 @@ internal sealed class CacheEntry
         bool ok = TryDelete(DataPath);
         ok &= TryDelete(MetaPath);
         return ok;
+    }
+
+    internal static void FailBlock(TaskCompletionSource<bool> waiter, Exception error)
+    {
+        // Read-ahead blocks may have no reader, and a reader can stop waiting before the fetch fails.
+        // Observe the fault here as well; readers that do await the task still receive the same error.
+        if (waiter.TrySetException(error))
+            _ = waiter.Task.Exception;
     }
 
     public CacheEntryRecord ToRecordLocked()

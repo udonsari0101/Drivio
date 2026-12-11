@@ -17,15 +17,16 @@ internal sealed partial class VfsVolume
     private static readonly TimeSpan MaintenanceInterval = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan SpaceRefreshInterval = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan PendingSpaceRetryInterval = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan RefreshWarningInterval = TimeSpan.FromMinutes(1);
 
     private readonly Lock _backgroundGate = new();
     private readonly HashSet<Task> _backgroundTasks = [];
     private readonly Lock _refreshGate = new();
     private readonly LinkedList<(VfsNode Folder, string? Process)> _refreshQueue = new();
     private readonly Dictionary<string, int> _refreshPerProcess = new(StringComparer.OrdinalIgnoreCase);
-    private readonly SemaphoreSlim _refreshSignal = new(0);
+    private readonly SemaphoreSlim _refreshSignal = new(0, 1);
     private AdaptiveInterval? _pollInterval;
-    private int _lastWarnedQueueLength;
+    private long? _lastQueueWarning;
     private long _lastHealthCheck;
     private long _lastMaintenance;
     private long _lastJournalFlush;
@@ -560,6 +561,9 @@ internal sealed partial class VfsVolume
         (VfsNode Folder, string? Process)? dropped = null;
         lock (_refreshGate)
         {
+            if (_refreshQueue.Count == 0 && _refreshSignal.CurrentCount == 0)
+                _refreshSignal.Release();
+
             _refreshQueue.AddLast((folder, process));
             _refreshPerProcess[process] = _refreshPerProcess.GetValueOrDefault(process) + 1;
             int limit = Options.Metadata.RefreshQueueLimit;
@@ -575,7 +579,6 @@ internal sealed partial class VfsVolume
 
         if (dropped is { } item)
             item.Folder.RefreshQueued = false;
-        _refreshSignal.Release();
         WarnIfOverloaded(length, caller);
     }
 
@@ -594,20 +597,18 @@ internal sealed partial class VfsVolume
         MetadataOptions options = Options.Metadata;
         int threshold = options.RefreshQueueWarningThreshold;
         int step = Math.Max(1, options.RefreshQueueWarningStep);
-        if (length < threshold)
-        {
-            if (length < threshold / 2)
-                Volatile.Write(ref _lastWarnedQueueLength, 0);
-            return;
-        }
-
-        bool due = length == threshold || (length > threshold && (length - threshold) % step == 0);
-        if (!due || Interlocked.Exchange(ref _lastWarnedQueueLength, length) == length)
+        if (length < threshold || (length - threshold) % step != 0)
             return;
 
         string? process;
         lock (_refreshGate)
+        {
+            long now = _time.GetTimestamp();
+            if (_lastQueueWarning is { } last && _time.GetElapsedTime(last, now) < RefreshWarningInterval)
+                return;
+            _lastQueueWarning = now;
             process = _refreshPerProcess.OrderByDescending(p => p.Value).FirstOrDefault().Key;
+        }
         _logger.LogWarning("Drive {DriveId} has {Length} folders waiting for a background refresh, mostly for {Process}.", _driveId, length, process);
         _hub.Notification(EngineNotification.Create(EngineNotificationKind.ListingRefreshOverloaded, _driveId, _time) with
         {
@@ -622,44 +623,48 @@ internal sealed partial class VfsVolume
         while (!cancellationToken.IsCancellationRequested)
         {
             await _refreshSignal.WaitAsync(cancellationToken).ConfigureAwait(false);
-            (VfsNode Folder, string? Process) next;
-            lock (_refreshGate)
+            while (TakeNextRefresh() is { } folder)
             {
-                if (_refreshQueue.First is not { } first)
-                    continue;
-                next = first.Value;
-                _refreshQueue.RemoveFirst();
-                DecrementProcess(next.Process);
-            }
-
-            await WaitWhilePausedAsync(cancellationToken).ConfigureAwait(false);
-            VfsNode folder = next.Folder;
-            try
-            {
-                if (!folder.Removed)
-                    await EnsureListingAsync(folder, cancellationToken, forceForeground: true).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is StorageException or VfsException && !cancellationToken.IsCancellationRequested)
-            {
-                // The old listing stays; the folder is refreshed again later.
-                _logger.LogDebug("A background folder refresh failed ({Type}); it is retried.", ex.GetType().Name);
-                lock (_tree)
-                    folder.ListingStale = true;
-                RunBackground(async ct =>
+                await WaitWhilePausedAsync(cancellationToken).ConfigureAwait(false);
+                try
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(5), _time, ct).ConfigureAwait(false);
+                    if (!folder.Removed)
+                        await EnsureListingAsync(folder, cancellationToken, forceForeground: true, skipFresh: true).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is StorageException or VfsException && !cancellationToken.IsCancellationRequested)
+                {
+                    // The old listing stays; the folder is refreshed again later.
+                    _logger.LogDebug("A background folder refresh failed ({Type}); it is retried.", ex.GetType().Name);
                     lock (_tree)
+                        folder.ListingStale = true;
+                    RunBackground(async ct =>
                     {
-                        folder.RefreshQueued = false;
-                        if (!folder.Removed && folder.Listed)
-                            QueueRefreshLocked(folder, null);
-                    }
-                });
-                continue;
-            }
+                        await Task.Delay(TimeSpan.FromSeconds(5), _time, ct).ConfigureAwait(false);
+                        lock (_tree)
+                        {
+                            folder.RefreshQueued = false;
+                            if (!folder.Removed && folder.Listed)
+                                QueueRefreshLocked(folder, null);
+                        }
+                    });
+                    continue;
+                }
 
-            lock (_tree)
-                folder.RefreshQueued = false;
+                lock (_tree)
+                    folder.RefreshQueued = false;
+            }
+        }
+    }
+
+    private VfsNode? TakeNextRefresh()
+    {
+        lock (_refreshGate)
+        {
+            if (_refreshQueue.First is not { } first)
+                return null;
+            _refreshQueue.RemoveFirst();
+            DecrementProcess(first.Value.Process);
+            return first.Value.Folder;
         }
     }
 

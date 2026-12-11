@@ -836,7 +836,7 @@ internal sealed partial class VfsVolume
             {
                 if (run.Entry.Inflight.TryGetValue(block, out TaskCompletionSource<bool>? registered) && ReferenceEquals(registered, completion))
                     run.Entry.Inflight.Remove(block);
-                completion.TrySetException(exception);
+                CacheEntry.FailBlock(completion, exception);
             }
 
             run.Blocks.Clear();

@@ -166,7 +166,14 @@ public sealed class UserDrivePresentation
         {
             if (_records.Count == 0)
             {
-                File.Delete(_journal);
+                try
+                {
+                    File.Delete(_journal);
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    // A fresh profile has no journal directory yet.
+                }
                 return;
             }
 
