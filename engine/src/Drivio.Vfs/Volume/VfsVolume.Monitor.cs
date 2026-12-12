@@ -418,6 +418,17 @@ internal sealed partial class VfsVolume
             }
 
             _replay = new JournalReplayResult { RecoveredUploads = recovered, RecoveredBytes = bytes, DamagedRecords = damaged, Replayed = true };
+            if (damaged > 0)
+            {
+                _hub.Notification(EngineNotification.Create(EngineNotificationKind.CacheFailure, _driveId, _time) with
+                {
+                    Status = VfsStatus.FileCorrupt,
+                    Arguments = new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        [FileSystemStringKeys.Arguments.Directory] = _locations.StagingDirectory,
+                    },
+                });
+            }
             if (recovered > 0)
             {
                 _logger.LogInformation("Recovered {Count} pending uploads ({Bytes} bytes) of drive {DriveId}.", recovered, bytes, _driveId);

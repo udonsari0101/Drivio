@@ -76,7 +76,7 @@ internal sealed partial class VfsVolume
             BaseLimit = baseLimit,
         };
 
-        StagedContent staged = StagedContent.Open(_journal.GetDataPath(id), size, baseLimit, null, truncateFile: true);
+        StagedContent staged = StagedContent.CreateUpload(_journal.GetDataPath(id), size, baseLimit);
         if (baseItem is not null)
         {
             // The changes of a file the storage has can later be saved in place (IRandomWriteOperations).
@@ -260,13 +260,15 @@ internal sealed partial class VfsVolume
                 {
                     if (flushData)
                         staged.Flush();
-                    (long size, long baseLimit, List<long[]> valid, _) = staged.Snapshot();
-                    record.Data.LocalSize = size;
-                    record.Data.BaseLimit = baseLimit;
-                    record.Data.Valid = valid;
-                    (List<long[]>? changed, long lowWater) = staged.ChangeSnapshot();
-                    record.Data.Changed = changed;
-                    record.Data.ChangedLowWater = lowWater;
+                    // A concurrent truncate or append must not split one checkpoint across revisions.
+                    lock (staged.Gate)
+                    {
+                        (long size, long baseLimit, List<long[]> valid, _) = staged.Snapshot();
+                        record.Data.LocalSize = size;
+                        record.Data.BaseLimit = baseLimit;
+                        record.Data.Valid = valid;
+                        (record.Data.Changed, record.Data.ChangedLowWater) = staged.ChangeSnapshot();
+                    }
                 }
 
                 if (record.Node is { } node)
@@ -806,6 +808,11 @@ internal sealed partial class VfsVolume
                 await FillBaseAsync(node, state, staged, gaps, cachedOnly: false, null, cancellationToken).ConfigureAwait(false);
             }
         }
+
+        // A recovered edit may still be waiting for its parent folder to become available.
+        // Never send sparse placeholders in place of the missing remote ranges.
+        if (!staged.IsMaterialized)
+            throw new VfsException(VfsStatus.FileCorrupt, "The base content of this upload is unavailable.");
 
         // The attempt takes over the changes made so far; writes that arrive meanwhile are tracked for the next one.
         ChangePlan plan = await staged.BeginSendAsync(cancellationToken).ConfigureAwait(false);

@@ -430,25 +430,15 @@ internal sealed partial class VfsVolume
     /// <summary>A local-only file became an ordinary file: its content moves to staging and is uploaded.</summary>
     private void PromoteToUpload(VfsNode node, FileState state, CallerInfo who, StorageItem? identity)
     {
-        StagedContent? local;
-        lock (state.Gate)
-        {
-            local = state.Staged;
-            state.Staged = null;
-        }
-
-        long size = local?.Size ?? 0;
         long id = _journal.Allocate();
         string dataPath = _journal.GetDataPath(id);
+        StagedContent? local;
+        lock (state.Gate)
+            local = state.Staged;
+        StagedContent staged = local ?? StagedContent.CreateUpload(dataPath, 0, 0);
         if (local is not null)
-        {
-            local.Dispose();
-            File.Move(local.DataPath, dataPath, overwrite: true);
-        }
-
-        var valid = new RangeSet();
-        valid.Add(0, size);
-        StagedContent staged = StagedContent.Open(dataPath, size, 0, valid, truncateFile: local is null);
+            local.MoveToStaging(dataPath);
+        long size = staged.Size;
 
         DateTimeOffset now = _time.GetUtcNow();
         string path;

@@ -50,7 +50,24 @@ internal sealed class StagedContent : IDisposable
 
     public Lock Gate { get; } = new();
 
-    public string DataPath { get; }
+    public string DataPath { get; private set; }
+
+    /// <summary>Promotes a local-only file without closing it or overwriting a pending edit.</summary>
+    public void MoveToStaging(string path)
+    {
+        _ioGate.Wait();
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            // The handle is shared for rename. On failure it remains valid at the original path.
+            File.Move(DataPath, path, overwrite: false);
+            DataPath = path;
+        }
+        finally
+        {
+            _ioGate.Release();
+        }
+    }
 
     /// <summary>The logical length.</summary>
     public long Size { get; private set; }
@@ -121,17 +138,24 @@ internal sealed class StagedContent : IDisposable
     /// <param name="lowWater">The lowest length since the remote version the changes are based on; with <paramref name="changed"/>.</param>
     /// <param name="recover">Open an existing journal file without silently recreating missing data.</param>
     public static StagedContent Open(string path, long size, long baseLimit, RangeSet? valid, bool truncateFile, RangeSet? changed = null, long? lowWater = null, bool recover = false)
+        => OpenCore(path, size, baseLimit, valid, recover ? FileMode.Open : truncateFile ? FileMode.Create : FileMode.OpenOrCreate, changed, lowWater);
+
+    // Even if an earlier process left a stale counter, its staged bytes must never be replaced.
+    public static StagedContent CreateUpload(string path, long size, long baseLimit)
+        => OpenCore(path, size, baseLimit, null, FileMode.CreateNew, null, null);
+
+    private static StagedContent OpenCore(string path, long size, long baseLimit, RangeSet? valid, FileMode mode, RangeSet? changed, long? lowWater)
     {
-        bool existed = File.Exists(path);
+        bool sparse = mode is FileMode.Create or FileMode.CreateNew || (mode == FileMode.OpenOrCreate && !File.Exists(path));
         var stream = new FileStream(path, new FileStreamOptions
         {
-            Mode = recover ? FileMode.Open : truncateFile ? FileMode.Create : FileMode.OpenOrCreate,
+            Mode = mode,
             Access = FileAccess.ReadWrite,
             Share = FileShare.ReadWrite | FileShare.Delete,
             Options = FileOptions.Asynchronous | FileOptions.RandomAccess,
             BufferSize = 0,
         });
-        if (!existed || truncateFile)
+        if (sparse)
             NativeMethods.TrySetSparse(stream.SafeFileHandle);
 
         var staged = new StagedContent(path, stream)
@@ -150,9 +174,14 @@ internal sealed class StagedContent : IDisposable
 
         try
         {
-            if (recover && (size < 0 || stream.Length < size))
-                throw new IOException("The staged file is shorter than its upload journal entry.");
-            if (stream.Length != size)
+            // A longer file can contain edits persisted just before a crash. Never resize a
+            // recovery source to fit a stale checkpoint, in either direction.
+            if (mode == FileMode.Open)
+            {
+                if (stream.Length != size)
+                    throw new IOException("The staged file length differs from its upload journal entry.");
+            }
+            else if (stream.Length != size)
                 stream.SetLength(size);
         }
         catch

@@ -162,10 +162,46 @@ internal sealed class UploadJournal
 
         // Temporary files of writes a crash interrupted; the record they were meant to replace is still there.
         AtomicFile.DeleteLeftovers(_directory);
-        foreach (string file in System.IO.Directory.EnumerateFiles(_directory, "*.json"))
+        long highest = 0;
+        foreach (string file in System.IO.Directory.EnumerateFiles(_directory))
         {
-            UploadRecordData? record = AtomicFile.ReadJson<UploadRecordData>(file, JsonOptions);
-            if (record is null || record.UploadId <= 0 || string.IsNullOrEmpty(record.Path))
+            string extension = System.IO.Path.GetExtension(file);
+            bool isRecord = extension == ".json";
+            if (!isRecord && extension != ".dat")
+                continue;
+
+            // An interrupted checkpoint can leave just the data file. Reserve its number even
+            // if journal.next was lost or reset and the JSON record cannot be recovered.
+            string stem = System.IO.Path.GetFileNameWithoutExtension(file);
+            if (long.TryParse(stem, NumberStyles.None, CultureInfo.InvariantCulture, out long id)
+                && id is > 0 and < long.MaxValue - ReservationSize)
+                highest = Math.Max(highest, id);
+            if (!isRecord)
+                continue;
+
+            UploadRecordData? record;
+            try
+            {
+                record = JsonSerializer.Deserialize<UploadRecordData>(File.ReadAllBytes(file), JsonOptions);
+            }
+            catch (JsonException)
+            {
+                record = null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Sharing violations and temporary I/O failures do not prove corruption.
+                _logger.LogWarning("An upload journal record is unavailable. It will be retried on reconnect.");
+                damaged++;
+                continue;
+            }
+
+            if (record is null || record.UploadId is <= 0 or >= long.MaxValue - ReservationSize
+                || stem != record.UploadId.ToString(CultureInfo.InvariantCulture)
+                || !VfsPath.IsWellFormed(record.Path) || VfsPath.IsRoot(record.Path) || string.IsNullOrEmpty(record.RemoteName)
+                || record.LocalSize < 0 || record.BaseLimit < 0 || record.BaseLimit > record.LocalSize
+                || !ValidRanges(record.Valid, record.LocalSize)
+                || (record.Changed is not null && !ValidRanges(record.Changed, record.LocalSize)))
             {
                 _logger.LogWarning("An upload journal record could not be read and was set aside.");
                 MoveAside(file);
@@ -173,24 +209,28 @@ internal sealed class UploadJournal
                 continue;
             }
 
-            if (!File.Exists(GetDataPath(record.UploadId)))
-            {
-                _logger.LogWarning("The staged data of pending upload {UploadId} is missing; the record was set aside.", record.UploadId);
-                MoveAside(file);
-                damaged++;
-                continue;
-            }
-
+            // Replay opens the file with FileMode.Open and verifies its exact length.
             records.Add(record);
-            lock (_gate)
-            {
-                if (record.UploadId >= _nextId)
-                    _nextId = record.UploadId + 1;
-            }
         }
 
+        lock (_gate)
+            _nextId = Math.Max(_nextId, highest + 1);
         records.Sort((a, b) => a.UploadId.CompareTo(b.UploadId));
         return (records, damaged);
+    }
+
+    private static bool ValidRanges(List<long[]>? ranges, long size)
+    {
+        if (ranges is null)
+            return false;
+        long previousEnd = 0;
+        foreach (long[] pair in ranges)
+        {
+            if (pair is not { Length: 2 } || pair[0] < previousEnd || pair[0] >= pair[1] || pair[1] > size)
+                return false;
+            previousEnd = pair[1];
+        }
+        return true;
     }
 
     /// <summary>Total bytes of staged data and number of records, read from disk (for a drive that is not connected).</summary>
@@ -225,7 +265,8 @@ internal sealed class UploadJournal
         try
         {
             string path = System.IO.Path.Combine(_directory, CounterFileName);
-            if (File.Exists(path) && long.TryParse(File.ReadAllText(path).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long value) && value > 0)
+            if (File.Exists(path) && long.TryParse(File.ReadAllText(path).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out long value)
+                && value is > 0 and <= long.MaxValue - ReservationSize)
                 return value;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -240,7 +281,7 @@ internal sealed class UploadJournal
     {
         try
         {
-            File.Move(file, file + ".damaged", overwrite: true);
+            File.Move(file, file + ".damaged", overwrite: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
