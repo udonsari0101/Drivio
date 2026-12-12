@@ -380,6 +380,7 @@ internal sealed partial class VfsVolume
         VfsNode? parent;
         ItemId remoteId;
         bool remote;
+        PendingDelete? pending;
         lock (_tree)
         {
             parent = node.Parent;
@@ -387,7 +388,9 @@ internal sealed partial class VfsVolume
             remoteId = node.Id;
             node.DeletePending = false;
             RemoveSubtreeLocked(node);
+            pending = remote && parent is not null ? BeginDeleteLocked(parent) : null;
         }
+        using var deleteScope = pending;
 
         if (node.File is { } state)
         {

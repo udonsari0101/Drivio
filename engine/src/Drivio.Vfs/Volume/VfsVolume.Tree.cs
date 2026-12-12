@@ -21,6 +21,31 @@ internal sealed partial class VfsVolume
 
     private readonly Dictionary<VfsNode, Task> _listings = [];
 
+    // A remote delete detaches the child locally before the provider removes it. A listing
+    // overlapping either end of that window may still contain the detached child.
+    private readonly Dictionary<VfsNode, int> _pendingDeletes = [];
+    private readonly HashSet<VfsNode> _invalidListings = [];
+
+    private sealed class PendingDelete(VfsVolume volume, VfsNode parent) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (volume._tree)
+            {
+                if (--volume._pendingDeletes[parent] == 0)
+                    volume._pendingDeletes.Remove(parent);
+            }
+        }
+    }
+
+    private PendingDelete BeginDeleteLocked(VfsNode parent)
+    {
+        _pendingDeletes[parent] = _pendingDeletes.GetValueOrDefault(parent) + 1;
+        if (_listings.ContainsKey(parent))
+            _invalidListings.Add(parent);
+        return new PendingDelete(this, parent);
+    }
+
     /// <summary>Nodes taken out of the tree while handles were still open on them (guarded by <c>_tree</c>).</summary>
     private readonly HashSet<VfsNode> _detachedOpen = [];
 
@@ -189,6 +214,8 @@ internal sealed partial class VfsVolume
 
             if (!_listings.TryGetValue(folder, out Task? running))
             {
+                if (_pendingDeletes.ContainsKey(folder))
+                    _invalidListings.Add(folder);
                 running = ListFolderAsync(folder);
                 _listings[folder] = running;
                 // The listing belongs to the volume and can finish after every caller has cancelled.
@@ -211,7 +238,14 @@ internal sealed partial class VfsVolume
             List<StorageItem> items = await ListAllAsync(id, Lifetime).ConfigureAwait(false);
             List<VolumeChange> changes;
             lock (_tree)
+            {
+                if (_invalidListings.Contains(folder))
+                {
+                    folder.ListingStale = true;
+                    return;
+                }
                 changes = MergeListingLocked(folder, items);
+            }
             MarkMetadataDirty();
             if (changes.Count > 0)
             {
@@ -223,7 +257,10 @@ internal sealed partial class VfsVolume
         finally
         {
             lock (_tree)
+            {
                 _listings.Remove(folder);
+                _invalidListings.Remove(folder);
+            }
         }
     }
 
