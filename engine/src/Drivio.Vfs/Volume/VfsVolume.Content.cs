@@ -780,7 +780,6 @@ internal sealed partial class VfsVolume
         while (filled < destination.Length)
         {
             int chunk = Math.Min(TransferChunkBytes, destination.Length - filled);
-            await _downloadBucket.AcquireAsync(chunk, cancellationToken).ConfigureAwait(false);
             using CancellationTokenSource idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             idle.CancelAfter(Options.RemoteRequestTimeout);
             int read;
@@ -795,6 +794,7 @@ internal sealed partial class VfsVolume
 
             if (read == 0)
                 throw new VfsException(VfsStatus.FileInvalid, "The remote file is shorter than expected; it changed while it was read.");
+            await _downloadBucket.AcquireAsync(read, cancellationToken).ConfigureAwait(false);
             filled += read;
             transfer.Progress(transferredBefore + filled);
         }

@@ -2,9 +2,14 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Drivio.Core.FileSystem;
+using Drivio.Core.Storage;
 using Drivio.Vfs.Common;
 
 namespace Drivio.Vfs.Upload;
+
+/// <summary>A provider session is bound to one destination, conflict rule and part layout.</summary>
+internal sealed record UploadSessionBinding(
+    string? Parent, string? Name, string? Existing, string? IfVersion, ConflictPolicy Conflict, long Size, long PartSize);
 
 /// <summary>
 /// The durable form of one pending upload (<c>staging\&lt;id&gt;.json</c>, next to its data in
@@ -64,6 +69,8 @@ internal sealed class UploadRecordData
     public List<long[]> Valid { get; set; } = [];
 
     public string? ResumeToken { get; set; }
+
+    public UploadSessionBinding? ResumeBinding { get; set; }
 
     /// <summary>
     /// The ranges that differ from the remote version the changes are based on (see <c>StagedContent.BeginSend</c>);

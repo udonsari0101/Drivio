@@ -516,10 +516,10 @@ internal sealed partial class VfsVolume
             round = record.RoundsUsed;
             record.Running = true;
             record.DueAt = null;
-            record.Data.State = PendingUploadState.Uploading;
+            record.Data.State = PendingUploadState.Queued;
             runCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Lifetime);
             record.RunCancellation = runCancellation;
-            record.UploadStartedAt = _time.GetUtcNow();
+            record.UploadStartedAt = null;
             record.UploadedBytes = 0;
             transfer = record.Transfer ?? _transfers.Start(TransferDirection.Upload, record.Data.Path, null, staged.Size, record.Data.ProcessId, record.Data.ProcessName);
             record.Transfer = transfer;
@@ -539,13 +539,16 @@ internal sealed partial class VfsVolume
             for (int attempt = 1; attempt <= Math.Max(1, retry.AttemptsPerRound); attempt++)
             {
                 await WaitWhilePausedAsync(runCancellation.Token).ConfigureAwait(false);
-                transfer.Running(round);
                 try
                 {
                     await _uploadSlots.WaitAsync(runCancellation.Token).ConfigureAwait(false);
                     try
                     {
-                        uploaded = await UploadOnceAsync(record, staged, transfer, runCancellation.Token).ConfigureAwait(false);
+                        lock (record.Gate)
+                            record.UploadStartedAt ??= _time.GetUtcNow();
+                        transfer.Running(round);
+                        SetRunningState(record, PendingUploadState.Uploading);
+                        (uploaded, generation) = await UploadOnceAsync(record, staged, transfer, runCancellation.Token).ConfigureAwait(false);
                     }
                     finally
                     {
@@ -622,7 +625,16 @@ internal sealed partial class VfsVolume
         {
             // The storage cannot hold an empty file: it stays a local, empty new file until data arrives.
             transfer.Completed();
-            FinishRecord(record, PendingUploadState.Completed, adopt: null, item: null);
+            if (!FinishRecord(record, PendingUploadState.Completed, adopt: null, item: null, expectedGeneration: generation))
+            {
+                lock (record.Gate)
+                {
+                    record.Transfer = null;
+                    record.Data.State = PendingUploadState.Editing;
+                }
+                if (IsReleased(record))
+                    QueueUpload(record);
+            }
             return VfsStatus.Success;
         }
 
@@ -647,6 +659,9 @@ internal sealed partial class VfsVolume
             }
 
             transfer.Cancelled(user ? TransferStopReason.UserCancelled : Lifetime.IsCancellationRequested ? TransferStopReason.DriveStopping : TransferStopReason.None);
+            if (!user && trigger == UploadTrigger.FlushAll && !Lifetime.IsCancellationRequested
+                && ModeFor(record) == UploadMode.Deferred && IsReleased(record))
+                ScheduleDeferred(record);
             SaveRecord(record);
             _hub.PendingUploadChanged(record.ToPending(_driveId));
             return VfsStatus.Cancelled;
@@ -779,7 +794,7 @@ internal sealed partial class VfsVolume
     /// Sends the staged content once: decides the target, handles conflicts, saves a few changed ranges of a
     /// large file in place, or picks a simple or a session upload of the whole file.
     /// </summary>
-    private async Task<StorageItem> UploadOnceAsync(UploadRecord record, StagedContent staged, TransferTracker.Transfer transfer, CancellationToken cancellationToken)
+    private async Task<(StorageItem Item, long Generation)> UploadOnceAsync(UploadRecord record, StagedContent staged, TransferTracker.Transfer transfer, CancellationToken cancellationToken)
     {
         VfsNode? node = record.Node;
         if (node is not null)
@@ -793,13 +808,13 @@ internal sealed partial class VfsVolume
         }
 
         // The attempt takes over the changes made so far; writes that arrive meanwhile are tracked for the next one.
-        ChangePlan plan = staged.BeginSend();
+        ChangePlan plan = await staged.BeginSendAsync(cancellationToken).ConfigureAwait(false);
         bool sent = false;
         try
         {
             StorageItem item = await UploadPlannedAsync(record, staged, plan, transfer, cancellationToken).ConfigureAwait(false);
             sent = true;
-            return item;
+            return (item, plan.Generation);
         }
         finally
         {
@@ -1186,32 +1201,91 @@ internal sealed partial class VfsVolume
         }, cancellationToken, retries: 0).ConfigureAwait(false);
     }
 
+    private void InvalidateSessionBeforeEdit(UploadRecord record)
+    {
+        string? abandoned;
+        lock (record.Gate)
+        {
+            if (record.Finished || record.Data.ResumeToken is not { } token)
+                return;
+            // Journal the invalidation first. If this fails the edit must not change the file.
+            UploadRecordData cleared = record.Data.Clone();
+            cleared.ResumeToken = null;
+            cleared.ResumeBinding = null;
+            _journal.Save(cleared);
+            record.Data.ResumeToken = null;
+            record.Data.ResumeBinding = null;
+            // A running attempt owns the session until all of its part requests have settled.
+            abandoned = record.Running ? null : token;
+        }
+        if (abandoned is not null)
+            AbortAbandonedSession(abandoned);
+    }
+
     private async Task<StorageItem> SendWithSessionAsync(UploadRecord record, StagedContent staged, UploadTarget target, long size, UploadOptions options, TransferTracker.Transfer transfer, CancellationToken cancellationToken)
     {
         ProviderInfo info = ProviderInfo;
+        long wanted = Options.Write.Chunked.Enabled ? Options.Write.Chunked.PartSizeBytes : info.Limits.PreferredPartSize ?? EngineLimits.DefaultChunkSizeBytes;
+        var binding = new UploadSessionBinding(target.Parent?.Value, target.Name, target.Existing?.Value,
+            options.IfVersion, options.Conflict, size, wanted);
         IUploadSession? session = null;
         string? resumeToken;
+        string? abandoned = null;
         lock (record.Gate)
+        {
+            if (!staged.IsCurrentSend)
+                throw new IOException("The staged file changed before the transfer started.");
             resumeToken = record.Data.ResumeToken;
+            if (resumeToken is not null && record.Data.ResumeBinding != binding)
+            {
+                // Includes legacy tokens for which the destination cannot be verified.
+                abandoned = resumeToken;
+                resumeToken = record.Data.ResumeToken = null;
+                record.Data.ResumeBinding = null;
+            }
+        }
+        if (abandoned is not null)
+        {
+            SaveRecord(record);
+            AbortAbandonedSession(abandoned);
+        }
 
         if (resumeToken is not null && info.Can(ProviderCapabilities.PersistentUploadSession))
         {
-            session = await CallAsync((p, ct) => p.ResumeUploadAsync(resumeToken, ct), StorageContext.Upload, cancellationToken, retries: 0).ConfigureAwait(false);
+            try
+            {
+                session = await CallAsync((p, ct) => p.ResumeUploadAsync(resumeToken, ct), StorageContext.Upload, cancellationToken, retries: 0).ConfigureAwait(false);
+            }
+            catch (StorageException ex) when (ex.Kind == StorageErrorKind.SessionExpired)
+            {
+                // Start a fresh session below, just as for a null resume result.
+            }
             if (session is not null)
                 _logger.LogInformation("Pending upload {UploadId} resumes its upload session at {Bytes} bytes.", record.UploadId, session.CommittedBytes);
+            else
+                ClearResumeToken(record);
         }
 
         session ??= await CallAsync((p, ct) => p.BeginUploadAsync(target, size, options, ct), StorageContext.Upload, cancellationToken, retries: 0).ConfigureAwait(false);
         try
         {
-            return await SendPartsAsync(record, staged, session, size, transfer, cancellationToken).ConfigureAwait(false);
+            return await SendPartsAsync(record, staged, session, binding, transfer, cancellationToken).ConfigureAwait(false);
         }
-        catch (StorageException ex) when (ex.Kind == StorageErrorKind.SessionExpired)
+        catch (Exception ex)
         {
-            // The service forgot the session: the next attempt starts a new one from the first byte.
-            lock (record.Gate)
-                record.Data.ResumeToken = null;
-            SaveRecord(record);
+            if (!staged.IsCurrentSend || ex is StorageException { Kind: StorageErrorKind.SessionExpired or StorageErrorKind.Integrity
+                or StorageErrorKind.Conflict or StorageErrorKind.AlreadyExists } || session.ResumeToken is null)
+            {
+                ClearResumeToken(record);
+                try
+                {
+                    await CallAsync((_, ct) => session.AbortAsync(ct), StorageContext.Upload, Lifetime, retries: 0).ConfigureAwait(false);
+                }
+                catch (Exception cleanup) when (cleanup is not OutOfMemoryException)
+                {
+                    _logger.LogDebug("A failed upload session could not be aborted ({Type}).", cleanup.GetType().Name);
+                }
+            }
             throw;
         }
         finally
@@ -1220,63 +1294,66 @@ internal sealed partial class VfsVolume
         }
     }
 
-    private async Task<StorageItem> SendPartsAsync(UploadRecord record, StagedContent staged, IUploadSession session, long size, TransferTracker.Transfer transfer, CancellationToken cancellationToken)
+    private void ClearResumeToken(UploadRecord record)
+    {
+        lock (record.Gate)
+        {
+            record.Data.ResumeToken = null;
+            record.Data.ResumeBinding = null;
+        }
+        SaveRecord(record);
+    }
+
+    private async Task<StorageItem> SendPartsAsync(UploadRecord record, StagedContent staged, IUploadSession session, UploadSessionBinding binding, TransferTracker.Transfer transfer, CancellationToken cancellationToken)
     {
         ProviderInfo info = ProviderInfo;
+        PersistResumeToken(record, staged, session, binding);
+
+        IReadOnlyList<UploadPart> parts = UploadPlan.Create(binding.Size, binding.PartSize, info.Limits, session.PartSize);
+        long committed = session.CommittedBytes;
+        if (committed < 0 || committed > binding.Size)
+            throw StorageException.Integrity("invalid committed upload length");
+
+        bool unordered = info.Can(ProviderCapabilities.ParallelParts);
+        int parallel = unordered ? Math.Max(1, Math.Min(Options.Write.Chunked.Parallelism, info.Limits.MaxParallelParts)) : 1;
+        var progress = new UploadProgress(this, record, transfer, committed);
+        int first = 0;
+        while (first < parts.Count && parts[first].Length > 0 && parts[first].Offset + parts[first].Length <= committed)
+            first++;
+
+        async ValueTask SendAsync(int index, CancellationToken token)
         {
-            PersistResumeToken(record, session);
-
-            long wanted = Options.Write.Chunked.Enabled ? Options.Write.Chunked.PartSizeBytes : info.Limits.PreferredPartSize ?? EngineLimits.DefaultChunkSizeBytes;
-            IReadOnlyList<UploadPart> parts = UploadPlan.Create(size, wanted, info.Limits, session.PartSize);
-            long committed = session.CommittedBytes;
-            int parallel = info.Can(ProviderCapabilities.ParallelParts) ? Math.Max(1, Math.Min(Options.Write.Chunked.Parallelism, info.Limits.MaxParallelParts)) : 1;
-            var progress = new UploadProgress(this, record, transfer, committed);
-
-            List<UploadPart> remaining = parts.Where(p => p.Offset + p.Length > committed || (p.Length == 0 && committed == 0)).ToList();
-            if (parallel == 1)
-            {
-                foreach (UploadPart part in remaining)
-                {
-                    await SendPartAsync(session, staged, part, progress, cancellationToken).ConfigureAwait(false);
-                    PersistResumeToken(record, session);
-                }
-            }
-            else
-            {
-                using var gate = new SemaphoreSlim(parallel);
-                var tasks = new List<Task>();
-                foreach (UploadPart part in remaining.Where(p => !p.IsLast))
-                {
-                    await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-                    tasks.Add(SendWithGate(part));
-                }
-
-                await Task.WhenAll(tasks).ConfigureAwait(false);
-                foreach (UploadPart part in remaining.Where(p => p.IsLast))
-                {
-                    await SendPartAsync(session, staged, part, progress, cancellationToken).ConfigureAwait(false);
-                    PersistResumeToken(record, session);
-                }
-
-                async Task SendWithGate(UploadPart part)
-                {
-                    try
-                    {
-                        await SendPartAsync(session, staged, part, progress, cancellationToken).ConfigureAwait(false);
-                        PersistResumeToken(record, session);
-                    }
-                    finally
-                    {
-                        gate.Release();
-                    }
-                }
-            }
-
-            StorageItem item = await CallAsync((_, ct) => session.CompleteAsync(ct), StorageContext.Upload, cancellationToken, retries: 1).ConfigureAwait(false);
-            lock (record.Gate)
-                record.Data.ResumeToken = null;
-            return item;
+            UploadPart part = parts[index];
+            // A sequential service can retain a prefix ending in the middle of a part.
+            if (!unordered && part.Offset < committed)
+                part = part with { Offset = committed, Length = part.Offset + part.Length - committed };
+            await SendPartAsync(session, staged, part, progress, token).ConfigureAwait(false);
+            PersistResumeToken(record, staged, session, binding);
         }
+
+        if (parallel == 1)
+        {
+            for (int index = first; index < parts.Count; index++)
+                await SendAsync(index, cancellationToken).ConfigureAwait(false);
+        }
+        else if (first < parts.Count)
+        {
+            // Drain every worker before disposing the session, including on cancellation. The final
+            // range can commit the object, so it cannot race any of the preceding requests.
+            await Parallel.ForEachAsync(Enumerable.Range(first, parts.Count - first - 1),
+                new ParallelOptions { MaxDegreeOfParallelism = parallel, CancellationToken = cancellationToken },
+                SendAsync).ConfigureAwait(false);
+            await SendAsync(parts.Count - 1, cancellationToken).ConfigureAwait(false);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        StorageItem item = await CallAsync((_, ct) => session.CompleteAsync(ct), StorageContext.Upload, cancellationToken, retries: 1).ConfigureAwait(false);
+        lock (record.Gate)
+        {
+            record.Data.ResumeToken = null;
+            record.Data.ResumeBinding = null;
+        }
+        return item;
     }
 
     /// <summary>
@@ -1284,16 +1361,23 @@ internal sealed partial class VfsVolume
     /// every part (for example to carry a running checksum), so it is read again after each one; a restart then
     /// resumes with what the service last handed out.
     /// </summary>
-    private void PersistResumeToken(UploadRecord record, IUploadSession session)
+    private void PersistResumeToken(UploadRecord record, StagedContent staged, IUploadSession session, UploadSessionBinding binding)
     {
-        if (session.ResumeToken is not { } token)
-            return;
         bool changed;
         lock (record.Gate)
         {
+            if (record.Finished || session.ResumeToken is not { } token)
+                return;
+            if (record.Data.ResumeToken is null)
+                staged.BeforeEdit(() => InvalidateSessionBeforeEdit(record));
+            if (!staged.IsCurrentSend)
+                return;
             changed = !string.Equals(record.Data.ResumeToken, token, StringComparison.Ordinal);
             if (changed)
+            {
                 record.Data.ResumeToken = token;
+                record.Data.ResumeBinding = binding;
+            }
         }
 
         if (changed)
@@ -1327,10 +1411,13 @@ internal sealed partial class VfsVolume
                                               && ProviderInfo.Can(ProviderCapabilities.ResumableUpload))
             {
                 await Task.Delay(GetRetryDelay(ex, attempt), _time, cancellationToken).ConfigureAwait(false);
-                long committed = await CallAsync((_, ct) => session.QueryCommittedAsync(ct), StorageContext.Upload, cancellationToken).ConfigureAwait(false);
+                // QueryCommittedAsync is not safe while sibling part requests are active.
                 if (!sequential)
                     continue;
-                if (committed >= end && !part.IsLast)
+                long committed = await CallAsync((_, ct) => session.QueryCommittedAsync(ct), StorageContext.Upload, cancellationToken).ConfigureAwait(false);
+                if (committed < offset || committed > end)
+                    throw StorageException.Integrity("the upload position is outside the current part");
+                if (committed == end && part.Length > 0)
                     return;
                 if (committed > offset && committed < end)
                     offset = committed;
@@ -1694,41 +1781,30 @@ internal sealed partial class VfsVolume
     {
         if (IsDisposed)
             return VfsStatus.VolumeDismounted;
+        if (cancellationToken.IsCancellationRequested)
+            return VfsStatus.Cancelled;
 
         Interlocked.Exchange(ref _flushSentBytes, 0);
         long started = _time.GetTimestamp();
         ReportFlush(progress, started);
-        var running = new List<Task<VfsStatus>>();
-        foreach (UploadRecord record in UploadsSnapshot())
-        {
-            bool start;
-            lock (record.Gate)
-            {
-                start = !record.Finished && !record.NeedsAttention && record.Staged is not null;
-                record.DueAt = null;
-            }
-
-            if (start)
-                running.Add(RunRoundAsync(record, UploadTrigger.FlushAll, cancellationToken).AsTask());
-        }
-
-        Task all = Task.WhenAll(running);
+        Task<VfsStatus> all = FlushPendingAsync(cancellationToken);
         while (!all.IsCompleted)
         {
             Task delay = Task.Delay(TimeSpan.FromMilliseconds(500), _time, cancellationToken);
             Task finished = await Task.WhenAny(all, delay).ConfigureAwait(false);
             if (cancellationToken.IsCancellationRequested)
                 return VfsStatus.Cancelled;
-            ReportFlush(progress, started);
             if (finished == all)
                 break;
+            ReportFlush(progress, started);
         }
 
+        VfsStatus outcome = await all.ConfigureAwait(false);
         ReportFlush(progress, started);
         if (cancellationToken.IsCancellationRequested)
             return VfsStatus.Cancelled;
 
-        bool failed = false;
+        bool failed = outcome != VfsStatus.Success;
         foreach (UploadRecord record in UploadsSnapshot())
         {
             lock (record.Gate)
@@ -1741,6 +1817,38 @@ internal sealed partial class VfsVolume
         }
 
         return failed ? VfsStatus.Retry : VfsStatus.Success;
+    }
+
+    private async Task<VfsStatus> FlushPendingAsync(CancellationToken token)
+    {
+        // Do not create a task, timer and transfer entry for every file at disconnect. Entries
+        // that never start keep their deferred deadlines if the user cancels the disconnect.
+        try
+        {
+            int failed = 0;
+            await Parallel.ForEachAsync(UploadsSnapshot(),
+                new ParallelOptions { MaxDegreeOfParallelism = _uploadConcurrency, CancellationToken = token },
+                async (record, ct) =>
+                {
+                    lock (record.Gate)
+                    {
+                        if (record.Finished || record.NeedsAttention || record.Staged is null)
+                            return;
+                    }
+                    if (await RunRoundAsync(record, UploadTrigger.FlushAll, ct).ConfigureAwait(false) != VfsStatus.Success)
+                        Interlocked.Exchange(ref failed, 1);
+                }).ConfigureAwait(false);
+            return failed == 0 ? VfsStatus.Success : VfsStatus.Retry;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return VfsStatus.Cancelled;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogError(ex, "Saving pending uploads on drive {DriveId} failed.", _driveId);
+            return VfsStatus.Retry;
+        }
     }
 
     private void ReportFlush(IProgress<VolumeFlushProgress>? progress, long started)
@@ -1832,10 +1940,11 @@ internal sealed partial class VfsVolume
                 cancellationToken = deadline.Token;
 
             int count = Math.Min(buffer.Length, TransferChunkBytes);
-            await bucket.AcquireAsync(count, cancellationToken).ConfigureAwait(false);
             int read = await inner.ReadAsync(buffer[..count], cancellationToken).ConfigureAwait(false);
             if (read > 0)
             {
+                // Providers often ask for a full buffer even on the last read and at EOF.
+                await bucket.AcquireAsync(read, cancellationToken).ConfigureAwait(false);
                 deadline.CancelAfter(timeout);
                 progress.Add(read);
             }

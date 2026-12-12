@@ -522,7 +522,11 @@ internal sealed partial class VfsVolume
         lock (state.Gate)
         {
             if (state.Handles.Count == 0)
+            {
                 state.OpenedAt = _time.GetTimestamp();
+                lock (_activeFilesGate)
+                    _activeFiles[state] = node;
+            }
             state.Handles.Add(handle);
             if (handle.CanWrite)
                 state.Writers++;

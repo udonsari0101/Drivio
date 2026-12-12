@@ -223,6 +223,15 @@ public sealed record VolumeUsage
     /// <summary>Bytes of content those files still have to send.</summary>
     public long PendingUploadBytes { get; init; }
 
+    /// <summary>Pending uploads requiring attention, when available without a detailed listing.</summary>
+    public int? FailedUploads { get; init; }
+
+    /// <summary>Aggregate transfer speeds when the volume supplies them with its usage report.</summary>
+    public long? UploadBytesPerSecond { get; init; }
+
+    /// <summary>Aggregate download speed in bytes per second, when supplied.</summary>
+    public long? DownloadBytesPerSecond { get; init; }
+
     /// <summary>Uploads that are transferring at this moment.</summary>
     public int ActiveUploads { get; init; }
 

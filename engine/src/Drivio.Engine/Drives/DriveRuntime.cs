@@ -404,8 +404,11 @@ internal sealed partial class DriveRuntime
         try
         {
             IVolumeMonitor monitor = connection.Session.Monitor;
-            int failed = monitor.GetPendingUploads().Count(upload => upload.NeedsAttention);
-            counters = DriveTransferCounters.From(connection.Session.Volume.GetUsage(), monitor.GetActivitySnapshot(), failed);
+            VolumeUsage usage = connection.Session.Volume.GetUsage();
+            int failed = usage.FailedUploads ?? monitor.GetPendingUploads().Count(upload => upload.NeedsAttention);
+            DriveActivitySnapshot? details = usage.UploadBytesPerSecond.HasValue && usage.DownloadBytesPerSecond.HasValue
+                ? null : monitor.GetActivitySnapshot();
+            counters = DriveTransferCounters.From(usage, details, failed);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

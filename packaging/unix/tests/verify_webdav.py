@@ -27,6 +27,7 @@ class WebDav(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     files = {"/seed.bin": bytes(range(256)) * 4096}
     directories = {"/"}
+    short_uploads = []
     lock = threading.RLock()
     dav = "{DAV:}"
     document_type = "application/xml; charset=utf-8"
@@ -107,8 +108,13 @@ class WebDav(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         key = self.key()
-        data = self.rfile.read(int(self.headers["Content-Length"]))
+        expected = int(self.headers["Content-Length"])
+        data = self.rfile.read(expected)
         with self.lock:
+            if len(data) != expected:
+                self.short_uploads.append((key, len(data), expected))
+                self.close_connection = True
+                return
             old = self.files.get(key)
             if key in self.directories or self.parent(key) not in self.directories:
                 self.reply(409)
@@ -195,8 +201,6 @@ def verify_concurrent_worktree(mount):
         assert (worktree / (name + ".saved")).read_bytes() == (name + "\n").encode()
         assert not (worktree / (name + ".copy")).exists()
 
-    append_log = worktree / "append.log"
-    append_log.write_bytes(b"")
     records = [f"{index:04}\n".encode() for index in range(32)]
 
     def append(record):
@@ -204,8 +208,16 @@ def verify_concurrent_worktree(mount):
             assert stream.write(record) == len(record)
 
     with ThreadPoolExecutor(max_workers=8) as files:
-        list(files.map(append, records))
-    assert sorted(append_log.read_bytes().splitlines(keepends=True)) == records
+        for name, prefix in (("append.log", b""), ("existing.log", b"x" * 131072)):
+            append_log = worktree / name
+            append_log.write_bytes(prefix)
+            list(files.map(append, records))
+            result = append_log.read_bytes()
+            assert result.startswith(prefix)
+            assert sorted(result[len(prefix):].splitlines(keepends=True)) == records
+            assert WebDav.files[f"/worktree/{name}"] == result
+    assert not WebDav.short_uploads, WebDav.short_uploads
+    assert not any(" (conflict " in key for key in WebDav.files)
 
     def git(*args):
         env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}

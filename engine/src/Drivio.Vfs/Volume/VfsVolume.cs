@@ -49,6 +49,7 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
     private readonly TokenBucket _uploadBucket;
     private readonly SemaphoreSlim _downloadSlots;
     private readonly SemaphoreSlim _uploadSlots;
+    private readonly int _uploadConcurrency;
     private readonly Lock _uploadsGate = new();
     private readonly Dictionary<long, UploadRecord> _uploads = [];
     private readonly Lock _stateGate = new();
@@ -123,7 +124,8 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
         _uploadBucket = new TokenBucket(request.Options.Bandwidth.UploadBytesPerSecond, _time);
         ProviderLimits limits = request.Provider.Info.Limits;
         _downloadSlots = new SemaphoreSlim(Math.Max(1, Math.Min(request.Options.Read.MaxParallelDownloads, Math.Max(limits.MaxConcurrency, 1) * 2)));
-        _uploadSlots = new SemaphoreSlim(Math.Clamp(limits.MaxConcurrency, 1, 4));
+        _uploadConcurrency = Math.Clamp(limits.MaxConcurrency, 1, 4);
+        _uploadSlots = new SemaphoreSlim(_uploadConcurrency, _uploadConcurrency);
 
         bool readOnly = request.Options.ReadOnly || request.Provider.Info.IsReadOnly;
         _facts = new VolumeFacts
@@ -295,7 +297,7 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
         int handles = 0;
         int files = 0;
         int writers = 0;
-        foreach (FileState state in OpenStates())
+        foreach ((FileState state, _) in ActiveFiles())
         {
             lock (state.Gate)
             {
@@ -312,18 +314,23 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
         int pending = 0;
         long pendingBytes = 0;
         int activeUploads = 0;
+        int failedUploads = 0;
         foreach (UploadRecord record in UploadsSnapshot())
         {
-            PendingUpload snapshot = record.ToPending(_driveId);
-            if (snapshot.IsFinished)
-                continue;
-            pending++;
-            pendingBytes += Math.Max(0, snapshot.LocalSize - snapshot.UploadedBytes);
-            if (snapshot.State == PendingUploadState.Uploading)
-                activeUploads++;
+            lock (record.Gate)
+            {
+                if (record.Finished)
+                    continue;
+                pending++;
+                pendingBytes += Math.Max(0, (record.Staged?.Size ?? record.Data.LocalSize) - record.UploadedBytes);
+                if (record.Data.State == PendingUploadState.Uploading)
+                    activeUploads++;
+                if (record.NeedsAttention)
+                    failedUploads++;
+            }
         }
 
-        (_, _, int downloads, _) = _transfers.Speeds();
+        (long down, long up, int downloads, _) = _transfers.Speeds();
         return new VolumeUsage
         {
             OpenHandles = handles,
@@ -331,6 +338,9 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
             FilesOpenForWrite = writers,
             PendingUploads = pending,
             PendingUploadBytes = pendingBytes,
+            FailedUploads = failedUploads,
+            UploadBytesPerSecond = up,
+            DownloadBytesPerSecond = down,
             ActiveUploads = activeUploads,
             ActiveDownloads = downloads,
             QueuedListingRefreshes = RefreshQueueLength,

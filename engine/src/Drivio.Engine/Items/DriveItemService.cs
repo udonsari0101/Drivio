@@ -1397,18 +1397,16 @@ internal sealed partial class DriveItemService : IDriveItemService, IShellChanne
     private static async Task WriteLocalFileAsync(
         Stream content, IVirtualVolumeSession session, string destination, long? length, IProgress<ItemOperationProgress>? progress, string source, CancellationToken cancellationToken)
     {
-        string temporary = destination + ".drivio-part";
+        string temporary = Path.Combine(Path.GetDirectoryName(destination)!, $".{Guid.NewGuid():N}.drivio-part");
+        bool created = false;
         try
         {
-            var buffer = new byte[TransferBudgetChunkBytes];
             long done = 0;
-            await using (var file = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true))
+            await using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true))
             {
-                int read;
-                while ((read = await content.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                created = true;
+                await CopyDownloadAsync(content, file, length, session, read =>
                 {
-                    await session.ReserveTransferAsync(TransferDirection.Download, read, cancellationToken).ConfigureAwait(false);
-                    await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     done += read;
                     progress?.Report(new ItemOperationProgress
                     {
@@ -1419,14 +1417,16 @@ internal sealed partial class DriveItemService : IDriveItemService, IShellChanne
                         CurrentSource = source,
                         CurrentDestination = destination,
                     });
-                }
+                }, cancellationToken).ConfigureAwait(false);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporary, destination, overwrite: true);
         }
         catch
         {
-            TryDelete(temporary);
+            if (created)
+                TryDelete(temporary);
             throw;
         }
     }

@@ -132,7 +132,7 @@ internal sealed partial class VfsVolume
     {
         long now = _time.GetTimestamp();
         DecayIndicators();
-        foreach (FileState state in OpenStates())
+        foreach ((FileState state, _) in ActiveFiles())
         {
             VfsFileHandle[] handles;
             lock (state.Gate)

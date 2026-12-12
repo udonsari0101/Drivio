@@ -37,6 +37,10 @@ internal sealed class StagedContent : IDisposable
     // The changes a running upload attempt took over; given back when it fails (guarded by Gate).
     private RangeSet? _sending;
     private long _sendingLowWater;
+    private long? _sendingGeneration;
+    private long _lastPrefixEdit;
+    private byte[]? _sendSnapshot;
+    private Action? _beforeEdit;
 
     private StagedContent(string path, FileStream stream)
     {
@@ -60,6 +64,41 @@ internal sealed class StagedContent : IDisposable
     /// <summary>Incremented by every change; an upload that saw an older value must be repeated.</summary>
     public long Generation { get; private set; }
 
+    // Install while holding the upload record lock. The callback runs outside Gate, before any
+    // staged bytes change, so a restart cannot reuse a server prefix from before the edit.
+    public void BeforeEdit(Action invalidate)
+    {
+        lock (Gate)
+            _beforeEdit = invalidate;
+    }
+
+    private void PrepareEdit(bool changesExistingBytes)
+    {
+        Action? invalidate;
+        lock (Gate)
+        {
+            Generation++;
+            if (changesExistingBytes)
+                _lastPrefixEdit = Generation;
+            invalidate = _beforeEdit;
+        }
+        invalidate?.Invoke();
+        if (invalidate is not null)
+        {
+            lock (Gate)
+                _beforeEdit = null;
+        }
+    }
+
+    public bool IsCurrentSend
+    {
+        get
+        {
+            lock (Gate)
+                return _sendingGeneration == Generation;
+        }
+    }
+
     /// <summary>True when the whole content is local (nothing has to come from the base version).</summary>
     public bool IsMaterialized
     {
@@ -80,12 +119,13 @@ internal sealed class StagedContent : IDisposable
     /// <param name="truncateFile">True to empty an existing file.</param>
     /// <param name="changed">The tracked changes of an earlier run (<see cref="ChangeSnapshot"/>); <see langword="null"/> when not tracked.</param>
     /// <param name="lowWater">The lowest length since the remote version the changes are based on; with <paramref name="changed"/>.</param>
-    public static StagedContent Open(string path, long size, long baseLimit, RangeSet? valid, bool truncateFile, RangeSet? changed = null, long? lowWater = null)
+    /// <param name="recover">Open an existing journal file without silently recreating missing data.</param>
+    public static StagedContent Open(string path, long size, long baseLimit, RangeSet? valid, bool truncateFile, RangeSet? changed = null, long? lowWater = null, bool recover = false)
     {
         bool existed = File.Exists(path);
         var stream = new FileStream(path, new FileStreamOptions
         {
-            Mode = truncateFile ? FileMode.Create : FileMode.OpenOrCreate,
+            Mode = recover ? FileMode.Open : truncateFile ? FileMode.Create : FileMode.OpenOrCreate,
             Access = FileAccess.ReadWrite,
             Share = FileShare.ReadWrite | FileShare.Delete,
             Options = FileOptions.Asynchronous | FileOptions.RandomAccess,
@@ -108,8 +148,18 @@ internal sealed class StagedContent : IDisposable
             staged._lowWater = Math.Clamp(lowWater ?? size, 0, size);
         }
 
-        if (stream.Length != size)
-            stream.SetLength(size);
+        try
+        {
+            if (recover && (size < 0 || stream.Length < size))
+                throw new IOException("The staged file is shorter than its upload journal entry.");
+            if (stream.Length != size)
+                stream.SetLength(size);
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
         return staged;
     }
 
@@ -130,14 +180,48 @@ internal sealed class StagedContent : IDisposable
     /// current length, and starts recording anew. <see cref="EndSend"/> ends the attempt.
     /// </summary>
     /// <returns>The changes the attempt has to send.</returns>
+    public async ValueTask<ChangePlan> BeginSendAsync(CancellationToken cancellationToken)
+    {
+        await _ioGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // Hold the local gate only long enough to freeze a small file. Another append or
+            // editor save can then proceed without interrupting a PUT already on the wire.
+            byte[]? snapshot = null;
+            if (Size is > 0 and <= 64 * 1024)
+            {
+                snapshot = new byte[(int)Size];
+                int offset = 0;
+                while (offset < snapshot.Length)
+                {
+                    int read = await RandomAccess.ReadAsync(Handle, snapshot.AsMemory(offset), offset, cancellationToken).ConfigureAwait(false);
+                    if (read == 0)
+                        throw new EndOfStreamException("The staged file is shorter than expected.");
+                    offset += read;
+                }
+            }
+            lock (Gate)
+            {
+                ChangePlan plan = BeginSend();
+                _sendSnapshot = snapshot;
+                return plan;
+            }
+        }
+        finally
+        {
+            _ioGate.Release();
+        }
+    }
+
     public ChangePlan BeginSend()
     {
         lock (Gate)
         {
+            _sendingGeneration = Generation;
             if (_changed is null)
             {
                 _sending = null;
-                return new ChangePlan(Size, null, 0);
+                return new ChangePlan(Size, null, 0, Generation);
             }
 
             RangeSet taken = _changed;
@@ -156,7 +240,7 @@ internal sealed class StagedContent : IDisposable
             _sendingLowWater = low;
             _changed = new RangeSet();
             _lowWater = Size;
-            return new ChangePlan(Size, [.. taken.Ranges], low);
+            return new ChangePlan(Size, [.. taken.Ranges], low, Generation);
         }
     }
 
@@ -167,6 +251,8 @@ internal sealed class StagedContent : IDisposable
         lock (Gate)
         {
             RangeSet? taken = _sending;
+            _sendingGeneration = null;
+            _sendSnapshot = null;
             _sending = null;
             if (sent || taken is null || _changed is null)
                 return;
@@ -236,28 +322,19 @@ internal sealed class StagedContent : IDisposable
                 throw new VfsException(VfsStatus.FileTooLarge, "The write position is too large.");
             long end = offset + data.Length;
             validateSize?.Invoke(size, end, data.Length);
-
-            lock (Gate)
-            {
-                if (end > Size)
-                {
-                    // Bytes between the old end and the write are zeros, not base content.
-                    if (offset > Size)
-                    {
-                        Valid.Add(Size, offset);
-                        MarkChangedLocked(Size, offset);
-                    }
-
-                    Size = end;
-                    _stream.SetLength(end);
-                }
-
-                Generation++;
-            }
-
+            cancellationToken.ThrowIfCancellationRequested();
+            PrepareEdit(offset < size);
+            // Positional writes extend the file. Do not publish a larger logical size or valid
+            // zero ranges until the write succeeds (for example, the cache disk may be full).
             await RandomAccess.WriteAsync(_stream.SafeFileHandle, data, offset, cancellationToken).ConfigureAwait(false);
             lock (Gate)
             {
+                if (offset > Size)
+                {
+                    Valid.Add(Size, offset);
+                    MarkChangedLocked(Size, offset);
+                }
+                Size = Math.Max(Size, end);
                 Valid.Add(offset, end);
                 MarkChangedLocked(offset, end);
                 Generation++;
@@ -316,8 +393,10 @@ internal sealed class StagedContent : IDisposable
 
     private void SetLengthCore(long length)
     {
+        PrepareEdit(length < Size);
         lock (Gate)
         {
+            _stream.SetLength(length);
             if (length < Size)
             {
                 Valid.Truncate(length);
@@ -333,7 +412,6 @@ internal sealed class StagedContent : IDisposable
             }
 
             Size = length;
-            _stream.SetLength(length);
             Generation++;
         }
     }
@@ -384,7 +462,29 @@ internal sealed class StagedContent : IDisposable
     }
 
     /// <summary>A read-only stream over <c>[offset, offset + length)</c> of the local file, for uploads.</summary>
-    public Stream OpenWindow(long offset, long length) => new WindowStream(_stream.SafeFileHandle, offset, length);
+    public Stream OpenWindow(long offset, long length)
+    {
+        lock (Gate)
+        {
+            if (_sendSnapshot is { } snapshot)
+                return new MemoryStream(snapshot, checked((int)offset), checked((int)length), writable: false);
+            return new WindowStream(this, _sendingGeneration ?? Generation, offset, length, allowGrowth: _sendingGeneration.HasValue);
+        }
+    }
+
+    public async ValueTask<Stream> OpenCopyAsync(CancellationToken cancellationToken)
+    {
+        await _ioGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            lock (Gate)
+                return new WindowStream(this, Generation, 0, Size);
+        }
+        finally
+        {
+            _ioGate.Release();
+        }
+    }
 
     public void Dispose()
     {
@@ -406,9 +506,24 @@ internal sealed class StagedContent : IDisposable
     }
 
     /// <summary>A forward-only read window over a file, read with positional I/O.</summary>
-    private sealed class WindowStream(SafeFileHandle handle, long start, long length) : Stream
+    private sealed class WindowStream(StagedContent owner, long generation, long start, long length, bool allowGrowth = false) : Stream
     {
         private long _position;
+
+        private int Accept(int read)
+        {
+            lock (owner.Gate)
+            {
+                // A fixed-length upload can finish while a log grows. Replacing or truncating
+                // existing bytes invalidates every outstanding window, including a later part.
+                if (allowGrowth ? owner._lastPrefixEdit > generation : owner.Generation != generation)
+                    throw new IOException("The staged file changed during transfer.");
+            }
+            if (read == 0)
+                throw new EndOfStreamException("The staged file is shorter than expected.");
+            _position += read;
+            return read;
+        }
 
         public override bool CanRead => true;
 
@@ -431,15 +546,7 @@ internal sealed class StagedContent : IDisposable
             int count = (int)Math.Min(buffer.Length, length - _position);
             if (count <= 0)
                 return 0;
-            int read = RandomAccess.Read(handle, buffer[..count], start + _position);
-            if (read == 0)
-            {
-                buffer[..count].Clear();
-                read = count;
-            }
-
-            _position += read;
-            return read;
+            return Accept(RandomAccess.Read(owner.Handle, buffer[..count], start + _position));
         }
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
@@ -447,15 +554,7 @@ internal sealed class StagedContent : IDisposable
             int count = (int)Math.Min(buffer.Length, length - _position);
             if (count <= 0)
                 return 0;
-            int read = await RandomAccess.ReadAsync(handle, buffer[..count], start + _position, cancellationToken).ConfigureAwait(false);
-            if (read == 0)
-            {
-                buffer.Span[..count].Clear();
-                read = count;
-            }
-
-            _position += read;
-            return read;
+            return Accept(await RandomAccess.ReadAsync(owner.Handle, buffer[..count], start + _position, cancellationToken).ConfigureAwait(false));
         }
 
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
@@ -489,7 +588,8 @@ internal sealed class StagedContent : IDisposable
 /// <paramref name="Size"/>; <see langword="null"/> when changes are not tracked (only a whole-file upload is possible).
 /// </param>
 /// <param name="LowWater">The lowest length the file had since that version; the remote bytes from there on are not kept.</param>
-internal sealed record ChangePlan(long Size, IReadOnlyList<(long Start, long End)>? Changed, long LowWater)
+/// <param name="Generation">The exact staged revision handed to the uploader.</param>
+internal sealed record ChangePlan(long Size, IReadOnlyList<(long Start, long End)>? Changed, long LowWater, long Generation)
 {
     /// <summary>The number of bytes in <see cref="Changed"/>.</summary>
     public long ChangedBytes => Changed?.Sum(static range => range.End - range.Start) ?? 0;

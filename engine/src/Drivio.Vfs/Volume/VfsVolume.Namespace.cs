@@ -143,6 +143,11 @@ internal sealed partial class VfsVolume
             }
 
             remaining = state.Handles.Count;
+            if (remaining == 0)
+            {
+                lock (_activeFilesGate)
+                    _activeFiles.Remove(state);
+            }
             writers = state.Writers;
             record = state.Upload;
         }

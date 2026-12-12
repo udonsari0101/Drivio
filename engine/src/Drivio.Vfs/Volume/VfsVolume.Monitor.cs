@@ -21,6 +21,18 @@ internal sealed partial class VfsVolume
     private bool _readingIndicator;
     private bool _writingIndicator;
 
+    // Only handles participate in usage, activity and periodic I/O reporting. Keep lock renewal,
+    // checkout recovery and disposal on the full tree: those also need files after last close.
+    private readonly Lock _activeFilesGate = new();
+    private readonly Dictionary<FileState, VfsNode> _activeFiles = [];
+
+    private KeyValuePair<FileState, VfsNode>[] ActiveFiles()
+    {
+        // Never take a state or tree lock while holding the index lock.
+        lock (_activeFilesGate)
+            return _activeFiles.Count == 0 ? [] : [.. _activeFiles];
+    }
+
     public IDisposable Subscribe(IVolumeObserver observer) => _hub.Subscribe(observer);
 
     // ------------------------------------------------------------------ snapshots
@@ -63,8 +75,11 @@ internal sealed partial class VfsVolume
             return [];
 
         var result = new List<(long Opened, OpenFileActivity Activity)>();
-        IReadOnlyList<TransferInfo> transfers = _transfers.Snapshot();
-        foreach ((VfsNode node, FileState state) in OpenNodes())
+        var active = ActiveFiles();
+        if (active.Length == 0)
+            return [];
+        var transfers = _transfers.Snapshot().ToLookup(t => t.Path, StringComparer.OrdinalIgnoreCase);
+        foreach ((FileState state, VfsNode node) in active)
         {
             List<VfsFileHandle> handles;
             long readPosition;
@@ -100,10 +115,8 @@ internal sealed partial class VfsVolume
             long downloadSpeed = 0;
             long uploadSpeed = 0;
             long uploaded = 0;
-            foreach (TransferInfo transfer in transfers)
+            foreach (TransferInfo transfer in transfers[path])
             {
-                if (!string.Equals(transfer.Path, path, StringComparison.OrdinalIgnoreCase))
-                    continue;
                 if (transfer.Direction == TransferDirection.Download)
                 {
                     downloadSpeed += transfer.BytesPerSecond;
@@ -280,7 +293,7 @@ internal sealed partial class VfsVolume
             staged = record.Staged;
         if (staged is null)
             return VfsStatus.ObjectNameNotFound;
-        if (!Path.IsPathFullyQualified(destinationPath))
+        if (!Path.IsPathFullyQualified(destinationPath) || Path.GetDirectoryName(destinationPath) is not { } directory)
             return VfsStatus.ObjectPathInvalid;
 
         try
@@ -296,20 +309,28 @@ internal sealed partial class VfsVolume
             return Fail(ex, StorageContext.Read);
         }
 
+        string temporary = Path.Combine(directory, $".{Guid.NewGuid():N}.drivio-part");
+        bool created = false;
         try
         {
-            await using (Stream source = staged.OpenWindow(0, staged.Size))
-            await using (var destination = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+            if (string.Equals(Path.GetFullPath(destinationPath), staged.DataPath, StringComparison.OrdinalIgnoreCase))
+                return VfsStatus.ObjectPathInvalid;
+            await using (Stream source = await staged.OpenCopyAsync(cancellationToken).ConfigureAwait(false))
+            await using (var destination = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
             {
+                created = true;
                 await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
                 await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporary, destinationPath, overwrite: true);
             return VfsStatus.Success;
         }
         catch (Exception ex)
         {
-            AtomicFile.TryDelete(destinationPath);
+            if (created)
+                AtomicFile.TryDelete(temporary);
             return ex switch
             {
                 OperationCanceledException => VfsStatus.Cancelled,
@@ -360,7 +381,7 @@ internal sealed partial class VfsVolume
                         RangeSet.FromPairs(data.Valid),
                         truncateFile: false,
                         data.Changed is null ? null : RangeSet.FromPairs(data.Changed),
-                        data.ChangedLowWater);
+                        data.ChangedLowWater, recover: true);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -375,6 +396,8 @@ internal sealed partial class VfsVolume
                 if (data.State != PendingUploadState.Conflict)
                     data.State = PendingUploadState.Queued;
                 var record = new UploadRecord(data) { Staged = staged, UploadedGeneration = -1 };
+                if (data.ResumeToken is not null)
+                    staged.BeforeEdit(() => InvalidateSessionBeforeEdit(record));
                 try
                 {
                     record.Node = await PlaceRecoveredAsync(record, cancellationToken).ConfigureAwait(false);

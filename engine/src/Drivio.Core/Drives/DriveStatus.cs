@@ -88,7 +88,7 @@ public sealed record DriveTransferCounters
 
     /// <summary>Builds the figures from the volume's own reports.</summary>
     /// <param name="usage">The volume's usage; must not be <see langword="null"/>.</param>
-    /// <param name="activity">The volume's activity snapshot, for the speeds; <see langword="null"/> leaves them 0.</param>
+    /// <param name="activity">An optional activity snapshot. Otherwise use speeds reported by the volume.</param>
     /// <param name="failedUploads">The number of failed pending uploads.</param>
     /// <returns>The figures.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="usage"/> is <see langword="null"/>.</exception>
@@ -102,8 +102,8 @@ public sealed record DriveTransferCounters
             FailedUploads = failedUploads,
             ActiveUploads = usage.ActiveUploads,
             ActiveDownloads = usage.ActiveDownloads,
-            UploadBytesPerSecond = activity?.UploadBytesPerSecond ?? 0,
-            DownloadBytesPerSecond = activity?.DownloadBytesPerSecond ?? 0,
+            UploadBytesPerSecond = activity?.UploadBytesPerSecond ?? usage.UploadBytesPerSecond ?? 0,
+            DownloadBytesPerSecond = activity?.DownloadBytesPerSecond ?? usage.DownloadBytesPerSecond ?? 0,
             OpenFiles = usage.OpenFiles,
             QueuedListingRefreshes = usage.QueuedListingRefreshes,
         };
