@@ -365,10 +365,25 @@ internal sealed partial class VfsVolume
             var queue = new List<UploadRecord>();
             foreach (UploadRecordData data in records)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                UploadRecord? restored;
                 lock (_uploadsGate)
+                    _uploads.TryGetValue(data.UploadId, out restored);
+                if (restored is not null)
                 {
-                    if (_uploads.ContainsKey(data.UploadId))
-                        continue;
+                    // An earlier call can be cancelled while placing the next file, before
+                    // lock recovery and dispatch. Reuse its attached record and staging.
+                    lock (restored.Gate)
+                    {
+                        if (restored.Finished || (restored.Data.Causes & PendingUploadCauses.Recovered) == 0)
+                            continue;
+                        recovered++;
+                        bytes += restored.Data.LocalSize;
+                        if (restored.Data.State == PendingUploadState.Queued && !restored.Queued
+                            && !restored.Running && restored.DueAt is null)
+                            queue.Add(restored);
+                    }
+                    continue;
                 }
 
                 StagedContent staged;
@@ -405,6 +420,12 @@ internal sealed partial class VfsVolume
                 catch (Exception ex) when (ex is StorageException or VfsException)
                 {
                     _logger.LogWarning("Pending upload {UploadId} could not be placed in the folder tree yet ({Type}).", data.UploadId, ex.GetType().Name);
+                }
+                catch
+                {
+                    // This record has no owner yet. Keep the bytes for the next replay.
+                    staged.Dispose();
+                    throw;
                 }
 
                 lock (_uploadsGate)

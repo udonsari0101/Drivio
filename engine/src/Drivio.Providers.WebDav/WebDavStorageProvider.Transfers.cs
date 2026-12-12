@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Net;
 using System.Net.Http.Headers;
 using Drivio.Core.Storage;
@@ -98,20 +100,22 @@ internal sealed partial class WebDavStorageProvider
                 long? limit = length;
                 if (status == 206)
                 {
+                    // Without an unambiguous byte range a partial response could be cached at
+                    // the wrong offset. A server may return a wider range that covers ours.
+                    if (response.Content.Headers.ContentRange is not { From: long from, To: long to } range
+                        || !string.Equals(range.Unit, "bytes", StringComparison.OrdinalIgnoreCase)
+                        || from > offset || to < offset || to == long.MaxValue
+                        || (response.Content.Headers.ContentLength is long size && size != to - from + 1))
+                    {
+                        throw StorageException.Transient("The server returned an invalid or unrelated byte range.");
+                    }
+
+                    skip = offset - from;
+                    limit = Math.Min(length ?? long.MaxValue, to - offset + 1);
                     if (Interlocked.Exchange(ref _rangeIgnored, 0) == 1)
                     {
                         // Stored as a quirk earlier, but the server honours Range now: forget it.
                         StoreQuirks();
-                    }
-
-                    if (response.Content.Headers.ContentRange is { From: { } from } && from != offset)
-                    {
-                        if (from > offset)
-                        {
-                            throw StorageException.Transient("The server returned another range than the one asked for.");
-                        }
-
-                        skip = offset - from;
                     }
                 }
                 else if (ranged)
@@ -270,7 +274,8 @@ internal sealed partial class WebDavStorageProvider
                     previousStarted = false;
                 }
 
-                var body = new UploadContent(content, length, progress);
+                // Only small, known-length saves qualify for a bounded read-back on disconnect.
+                var body = new UploadContent(content, length, progress, verifyOnDisconnect: length is > 0 and <= 4 * 1024 * 1024);
                 body.Headers.ContentType = MediaTypeHeaderValue.TryParse(options.ContentType, out MediaTypeHeaderValue? type)
                     ? type
                     : new MediaTypeHeaderValue(DefaultContentType);
@@ -312,7 +317,21 @@ internal sealed partial class WebDavStorageProvider
                 using (var watchdog = new InactivityWatchdog(RequestTimeout, cancellationToken))
                 {
                     body.Attach(watchdog);
-                    response = await SendAsync(session.Transport, request, HttpCompletionOption.ResponseContentRead, watchdog, connecting: false, cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        response = await SendAsync(session.Transport, request, HttpCompletionOption.ResponseContentRead, watchdog, connecting: false, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (StorageException error) when (!cancellationToken.IsCancellationRequested
+                        && error.Kind is StorageErrorKind.Offline or StorageErrorKind.Transient or StorageErrorKind.Timeout
+                        && body.CompletedDigest is { } digest && body.BytesSent == length)
+                    {
+                        // The server may have accepted the entire PUT before the connection closed.
+                        // Never turn an explicit rejection (e.g. 412) into a successful write.
+                        StorageItem? saved = await VerifyLostPutAsync(session, handle, body.BytesSent, digest, cancellationToken).ConfigureAwait(false);
+                        if (saved is null)
+                            throw;
+                        return saved;
+                    }
                 }
 
                 previousStarted = body.Started;
@@ -428,6 +447,57 @@ internal sealed partial class WebDavStorageProvider
             cancellationToken.ThrowIfCancellationRequested();
             // The server acknowledged the upload. A temporary metadata failure must not trigger another upload.
             WebDavLog.CommittedUploadMetadataUnavailable(_logger, exception.Kind);
+            return null;
+        }
+    }
+
+    private async Task<StorageItem?> VerifyLostPutAsync(WebDavSession session, string handle, long size, byte[] sentDigest, CancellationToken token)
+    {
+        try
+        {
+            StorageItem? item = await StatItemAsync(session, handle, token).ConfigureAwait(false);
+            if (item is not { Kind: ItemKind.File, Version: { } version } || item.Size != size
+                || !EntityTagHeaderValue.TryParse(version, out var tag) || tag.IsWeak || tag.Tag == "*")
+                return null;
+
+            using var watchdog = new InactivityWatchdog(RequestTimeout, token);
+            using HttpRequestMessage request = NewRequest(HttpMethod.Get, session.Url(handle));
+            request.Headers.IfMatch.Add(tag);
+            using HttpResponseMessage response = await SendAsync(session.Transport, request, HttpCompletionOption.ResponseHeadersRead,
+                watchdog, connecting: false, token).ConfigureAwait(false);
+            if (response.StatusCode != HttpStatusCode.OK || !tag.Equals(response.Headers.ETag)
+                || (response.Content.Headers.ContentLength is { } length && length != size))
+                return null;
+
+            await using Stream stream = await response.Content.ReadAsStreamAsync(watchdog.Token).ConfigureAwait(false);
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+            try
+            {
+                long remaining = size;
+                while (remaining > 0)
+                {
+                    int n = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)), watchdog.Token).ConfigureAwait(false);
+                    if (n == 0)
+                        return null;
+                    hash.AppendData(buffer, 0, n);
+                    remaining -= n;
+                    watchdog.Kick();
+                }
+                if (await stream.ReadAsync(buffer.AsMemory(0, 1), watchdog.Token).ConfigureAwait(false) != 0
+                    || !hash.GetHashAndReset().AsSpan().SequenceEqual(sentDigest))
+                    return null;
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+            StorageItem? current = await StatItemAsync(session, handle, token).ConfigureAwait(false);
+            return current?.Version == version && current.Size == size ? current : null;
+        }
+        catch (Exception ex) when (ex is StorageException or IOException or HttpRequestException or OperationCanceledException)
+        {
+            token.ThrowIfCancellationRequested();
             return null;
         }
     }

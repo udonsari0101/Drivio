@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Logging;
 using Drivio.Core.Drives;
 using Drivio.Core.Engine;
@@ -941,6 +942,7 @@ internal sealed partial class DriveItemService
         int parallelism, OperationTracker tracker, CancellationToken cancellationToken)
     {
         var inFlight = new Dictionary<string, Task>(parallelism, StringComparer.OrdinalIgnoreCase);
+        ExceptionDispatchInfo? firstFailure = null;
         try
         {
             await foreach (T child in children.WithCancellation(cancellationToken).ConfigureAwait(false))
@@ -964,11 +966,11 @@ internal sealed partial class DriveItemService
                 tracker.AddTotal(1);
                 if (directory)
                 {
-                    tracker.CountNested(await transfer(child).ConfigureAwait(false));
+                    await TransferChildAsync(child).ConfigureAwait(false);
                 }
                 else
                 {
-                    inFlight.Add(name, TransferFileAsync(child));
+                    inFlight.Add(name, TransferChildAsync(child));
                 }
             }
         }
@@ -977,8 +979,35 @@ internal sealed partial class DriveItemService
             await FinishBatchAsync().ConfigureAwait(false);
         }
 
-        async Task TransferFileAsync(T file) =>
-            tracker.CountNested(await transfer(file).ConfigureAwait(false));
+        cancellationToken.ThrowIfCancellationRequested();
+        firstFailure?.Throw();
+
+        async Task TransferChildAsync(T child)
+        {
+            try
+            {
+                await transfer(child).ConfigureAwait(false);
+            }
+            catch (Exception error) when (IsChildFailure(error))
+            {
+                // Record the folder as partially failed, but still process independent siblings.
+                // Cancellation, lost connectivity and exhausted storage must stop scheduling work.
+                Interlocked.CompareExchange(ref firstFailure, ExceptionDispatchInfo.Capture(error), null);
+            }
+            finally
+            {
+                tracker.CountNested();
+            }
+        }
+
+        static bool IsChildFailure(Exception error) =>
+            // Windows sharing and byte-range locks on a local file are scoped to that file.
+            (OperatingSystem.IsWindows() && error is IOException io && (io.HResult & 0xFFFF) is 32 or 33)
+            || error is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException or PathTooLongException
+                or StorageException { Kind: StorageErrorKind.NotFound or StorageErrorKind.AlreadyExists
+                    or StorageErrorKind.AccessDenied or StorageErrorKind.Conflict or StorageErrorKind.Locked
+                    or StorageErrorKind.CheckedOut or StorageErrorKind.InvalidName or StorageErrorKind.TooLarge
+                    or StorageErrorKind.WrongItemType or StorageErrorKind.ContentUnavailable };
 
         async Task FinishBatchAsync()
         {
@@ -1238,7 +1267,7 @@ internal sealed partial class DriveItemService
             Send(force: false);
         }
 
-        public void CountNested(bool skipped)
+        public void CountNested()
         {
             Interlocked.Increment(ref _done);
         }

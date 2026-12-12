@@ -366,6 +366,8 @@ internal sealed partial class VfsVolume
     /// <summary>Queues a record for the background uploader (after a rename made it an ordinary file, at recovery, retry).</summary>
     private void QueueUpload(UploadRecord record)
     {
+        if (IsReadOnly)
+            return;
         lock (record.Gate)
         {
             if (record.Finished || record.Queued)
@@ -388,6 +390,8 @@ internal sealed partial class VfsVolume
     /// <summary>Starts deferred uploads whose waiting period is over (called by the ticker).</summary>
     private void KickUploads()
     {
+        if (IsReadOnly)
+            return;
         long now = _time.GetTimestamp();
         foreach (UploadRecord record in UploadsSnapshot())
         {
@@ -406,6 +410,8 @@ internal sealed partial class VfsVolume
     /// </summary>
     private void RetryAfterReconnect()
     {
+        if (IsReadOnly)
+            return;
         foreach (UploadRecord record in UploadsSnapshot())
         {
             if (!IsReleased(record))
@@ -478,6 +484,8 @@ internal sealed partial class VfsVolume
         {
             if (record.Finished)
                 return VfsStatus.Success;
+            if (IsReadOnly)
+                return VfsStatus.MediaWriteProtected;
             if (record.NeedsAttention && trigger is not UploadTrigger.Retry)
                 return VfsStatus.Retry;
             if (record.Node is { DeletePending: true })
@@ -546,6 +554,11 @@ internal sealed partial class VfsVolume
                     await _uploadSlots.WaitAsync(runCancellation.Token).ConfigureAwait(false);
                     try
                     {
+                        if (IsReadOnly)
+                        {
+                            status = VfsStatus.MediaWriteProtected;
+                            break;
+                        }
                         lock (record.Gate)
                             record.UploadStartedAt ??= _time.GetUtcNow();
                         transfer.Running(round);
@@ -557,6 +570,11 @@ internal sealed partial class VfsVolume
                         _uploadSlots.Release();
                     }
                     status = VfsStatus.Success;
+                    break;
+                }
+                catch (VfsException ex) when (ex.Status == VfsStatus.MediaWriteProtected)
+                {
+                    status = ex.Status;
                     break;
                 }
                 catch (UploadConflictException)
@@ -640,7 +658,7 @@ internal sealed partial class VfsVolume
             return VfsStatus.Success;
         }
 
-        if (status is VfsStatus.Cancelled or VfsStatus.VolumeDismounted)
+        if (status is VfsStatus.Cancelled or VfsStatus.VolumeDismounted or VfsStatus.MediaWriteProtected)
         {
             bool user = transfer.UserCancelled;
             lock (record.Gate)
@@ -661,12 +679,12 @@ internal sealed partial class VfsVolume
             }
 
             transfer.Cancelled(user ? TransferStopReason.UserCancelled : Lifetime.IsCancellationRequested ? TransferStopReason.DriveStopping : TransferStopReason.None);
-            if (!user && trigger == UploadTrigger.FlushAll && !Lifetime.IsCancellationRequested
+            if (!user && status == VfsStatus.Cancelled && trigger == UploadTrigger.FlushAll && !Lifetime.IsCancellationRequested
                 && ModeFor(record) == UploadMode.Deferred && IsReleased(record))
                 ScheduleDeferred(record);
             SaveRecord(record);
             _hub.PendingUploadChanged(record.ToPending(_driveId));
-            return VfsStatus.Cancelled;
+            return status == VfsStatus.MediaWriteProtected ? status : VfsStatus.Cancelled;
         }
 
         return OnRoundFailed(record, status, message, conflictHeld, transfer);
@@ -1102,7 +1120,7 @@ internal sealed partial class VfsVolume
                     return mode == InPlaceMode.AppendOnly
                         ? await writer.AppendAsync(file, window, length, null, deadline.Token).ConfigureAwait(false)
                         : await writer.WriteAtAsync(file, start, window, length, null, deadline.Token).ConfigureAwait(false);
-                }, cancellationToken, retries: 0).ConfigureAwait(false);
+                }, StorageContext.Upload, cancellationToken, retries: 0).ConfigureAwait(false);
             }
         }
         catch (StorageException ex) when (ex.Kind == StorageErrorKind.NotSupported)
@@ -1205,7 +1223,7 @@ internal sealed partial class VfsVolume
         {
             await using Stream window = new ThrottledReadStream(staged.OpenWindow(0, size), _uploadBucket, progress, deadline, timeout);
             return await p.UploadAsync(target, window, size, options, null, deadline.Token).ConfigureAwait(false);
-        }, cancellationToken, retries: 0).ConfigureAwait(false);
+        }, StorageContext.Upload, cancellationToken, retries: 0).ConfigureAwait(false);
     }
 
     private void InvalidateSessionBeforeEdit(UploadRecord record)
@@ -1411,7 +1429,7 @@ internal sealed partial class VfsVolume
                     await using Stream window = new ThrottledReadStream(staged.OpenWindow(sendOffset, sendLength), _uploadBucket, progress, deadline, timeout);
                     await session.WritePartAsync(sendOffset, window, sendLength, part.IsLast, null, deadline.Token).ConfigureAwait(false);
                     return true;
-                }, cancellationToken, retries: 0).ConfigureAwait(false);
+                }, StorageContext.Upload, cancellationToken, retries: 0).ConfigureAwait(false);
                 return;
             }
             catch (StorageException ex) when (attempt < 3 && ex.RetryHint is StorageRetryHint.Backoff or StorageRetryHint.AfterDelay or StorageRetryHint.Once
@@ -1790,6 +1808,11 @@ internal sealed partial class VfsVolume
             return VfsStatus.VolumeDismounted;
         if (cancellationToken.IsCancellationRequested)
             return VfsStatus.Cancelled;
+        if (IsReadOnly)
+        {
+            lock (_uploadsGate)
+                return _uploads.Count == 0 ? VfsStatus.Success : VfsStatus.MediaWriteProtected;
+        }
 
         Interlocked.Exchange(ref _flushSentBytes, 0);
         long started = _time.GetTimestamp();

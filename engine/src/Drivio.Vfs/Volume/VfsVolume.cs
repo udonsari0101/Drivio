@@ -606,10 +606,11 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
         StorageContext context,
         CancellationToken cancellationToken,
         int retries = 2) =>
-        CallWithDeadlineAsync((provider, deadline, _) => operation(provider, deadline.Token), cancellationToken, retries);
+        CallWithDeadlineAsync((provider, deadline, _) => operation(provider, deadline.Token), context, cancellationToken, retries);
 
     private async Task<T> CallWithDeadlineAsync<T>(
         Func<IStorageProvider, CancellationTokenSource, TimeSpan, Task<T>> operation,
+        StorageContext context,
         CancellationToken cancellationToken,
         int retries)
     {
@@ -623,6 +624,10 @@ internal sealed partial class VfsVolume : IVirtualVolume, IVolumeMonitor, IVirtu
             ProviderHolder.Lease lease = _provider.Acquire();
             try
             {
+                // A reconnect may have swapped in a read-only provider while the upload
+                // was waiting for a slot, a retry or a session refresh.
+                if (context == StorageContext.Upload && (IsReadOnly || lease.Provider.Info.IsReadOnly))
+                    throw new VfsException(VfsStatus.MediaWriteProtected);
                 T result = await operation(lease.Provider, deadline, timeout).ConfigureAwait(false);
                 OnStorageSuccess();
                 return result;

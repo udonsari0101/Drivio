@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Diagnostics;
 using System.Net;
+using System.Security.Cryptography;
 using Drivio.Core.Storage;
 
 namespace Drivio.Providers.WebDav.Http;
@@ -23,15 +24,17 @@ internal sealed class UploadContent : HttpContent
     private readonly long? _length;
     private readonly long _startPosition;
     private readonly IProgress<long>? _progress;
+    private readonly bool _verifyOnDisconnect;
     private InactivityWatchdog? _watchdog;
     private int _started;
     private long _sent;
 
-    public UploadContent(Stream source, long? length, IProgress<long>? progress)
+    public UploadContent(Stream source, long? length, IProgress<long>? progress, bool verifyOnDisconnect = false)
     {
         _source = source;
         _length = length;
         _progress = progress;
+        _verifyOnDisconnect = verifyOnDisconnect;
         _startPosition = source.CanSeek ? source.Position : -1;
     }
 
@@ -44,6 +47,9 @@ internal sealed class UploadContent : HttpContent
     /// <summary>Bytes sent by the last attempt.</summary>
     public long BytesSent => Interlocked.Read(ref _sent);
 
+    /// <summary>Digest of a complete request body, cleared when the transport replays a request.</summary>
+    public byte[]? CompletedDigest { get; private set; }
+
     /// <summary>The watchdog to kick while bytes move; set per attempt.</summary>
     public void Attach(InactivityWatchdog? watchdog) => _watchdog = watchdog;
 
@@ -52,6 +58,7 @@ internal sealed class UploadContent : HttpContent
 
     protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
     {
+        CompletedDigest = null;
         if (Interlocked.Exchange(ref _started, 1) == 1)
         {
             if (_startPosition < 0)
@@ -63,6 +70,7 @@ internal sealed class UploadContent : HttpContent
         }
 
         Interlocked.Exchange(ref _sent, 0);
+        using IncrementalHash? hash = _verifyOnDisconnect ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : null;
         byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
         try
         {
@@ -83,6 +91,7 @@ internal sealed class UploadContent : HttpContent
                 }
 
                 await stream.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                hash?.AppendData(buffer, 0, read);
                 remaining -= read;
                 long sent = Interlocked.Add(ref _sent, read);
                 _watchdog?.Kick();
@@ -93,7 +102,7 @@ internal sealed class UploadContent : HttpContent
                     _progress.Report(sent);
                 }
             }
-
+            CompletedDigest = hash?.GetHashAndReset();
         }
         finally
         {

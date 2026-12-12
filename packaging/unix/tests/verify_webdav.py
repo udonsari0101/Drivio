@@ -26,6 +26,7 @@ class DavServer(ThreadingHTTPServer):
 class WebDav(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     files = {"/seed.bin": bytes(range(256)) * 4096}
+    lost_replies = set()
     directories = {"/"}
     short_uploads = []
     lock = threading.RLock()
@@ -93,6 +94,9 @@ class WebDav(BaseHTTPRequestHandler):
         if data is None:
             self.reply(404)
             return
+        if not self.matches(data):
+            self.reply(412)
+            return
         headers = {"ETag": self.etag(data), "Accept_Ranges": "bytes"}
         if request_range := re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", "")):
             offset = int(request_range[1])
@@ -123,6 +127,14 @@ class WebDav(BaseHTTPRequestHandler):
                 self.reply(412)
                 return
             self.files[key] = data
+            if key in ("/lost.txt", "/changed.txt") and key not in self.lost_replies:
+                # Commit the entire PUT and drop only the reply. A second writer races
+                # one of the saves with different bytes of exactly the same length.
+                self.lost_replies.add(key)
+                if key == "/changed.txt":
+                    self.files[key] = b"their edit"
+                self.close_connection = True
+                return
         self.reply(204 if old is not None else 201, ETag=self.etag(data))
 
     def matches(self, data):
@@ -238,6 +250,18 @@ def verify_concurrent_worktree(mount):
     print("Concurrent write, fsync, append, copy, rename and Git worktree passed.")
 
 
+def verify_lost_replies(mount):
+    for name in ("lost.txt", "changed.txt"):
+        (mount / name).write_bytes(b"local edit")
+    with WebDav.lock:
+        assert WebDav.lost_replies == {"/lost.txt", "/changed.txt"}
+        assert WebDav.files["/lost.txt"] == b"local edit"
+        assert WebDav.files["/changed.txt"] == b"their edit"
+        copies = [(k, v) for k, v in WebDav.files.items() if " (conflict " in k]
+        assert len(copies) == 1 and copies[0][0].startswith("/changed ") and copies[0][1] == b"local edit", copies
+    print("Lost PUT responses and simultaneous edits passed.")
+
+
 def verify(host, base, profile, mount):
     command = [str(host), "--data-root", str(profile)]
     defined = subprocess.check_output(command + ["add-webdav", base, str(mount), "WebDAV smoke"],
@@ -281,6 +305,7 @@ def verify(host, base, profile, mount):
             renamed.unlink()
             assert "/renamed.bin" not in WebDav.files
             verify_concurrent_worktree(mount)
+            verify_lost_replies(mount)
             seed.chmod(0o740)
             moved_seed = seed.with_name("seed moved.bin")
             seed.rename(moved_seed)
