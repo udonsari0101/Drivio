@@ -455,7 +455,7 @@ internal sealed class StagedContent : IDisposable
         }
     }
 
-    /// <summary>Reads local bytes; ranges that are neither valid nor base read as zeros (sparse).</summary>
+    /// <summary>Reads local bytes, including sparse holes within the staged file's logical length.</summary>
     public async ValueTask<int> ReadLocalAsync(Memory<byte> buffer, long offset, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -472,8 +472,14 @@ internal sealed class StagedContent : IDisposable
             int read = await RandomAccess.ReadAsync(_stream.SafeFileHandle, buffer.Slice(total, count - total), offset + total, cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
-                buffer.Span.Slice(total, count - total).Clear();
-                break;
+                // A concurrent truncate may shorten a read. Missing bytes in
+                // authoritative staging must never be silently padded with zeros.
+                lock (Gate)
+                {
+                    if (offset + total >= Size)
+                        return total;
+                }
+                throw new VfsException(VfsStatus.FileCorrupt, "The staged file is shorter than expected.");
             }
 
             total += read;

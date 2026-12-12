@@ -235,7 +235,7 @@ internal sealed partial class VfsVolume
                         StartReadAhead(entry, node, ahead, readAhead, handle);
                 }
 
-                read = await entry.ReadAsync(buffer[..count], offset, cancellationToken).ConfigureAwait(false);
+                read = await ReadCachedAsync(entry, node, buffer[..count], offset, cachedOnly, handle, cancellationToken).ConfigureAwait(false);
             }
 
             lock (state.Gate)
@@ -458,6 +458,24 @@ internal sealed partial class VfsVolume
             foreach (DownloadRun run in runs)
                 run.StopRequested = true;
             runs.Clear();
+        }
+    }
+
+    private async ValueTask<int> ReadCachedAsync(CacheEntry entry, VfsNode node, Memory<byte> buffer, long offset,
+        bool cachedOnly, VfsFileHandle? handle, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await entry.ReadAsync(buffer, offset, cancellationToken).ConfigureAwait(false);
+        }
+        catch (EndOfStreamException)
+        {
+            // The cache has invalidated the truncated tail. Re-fetch it once under
+            // the same version precondition before reading or staging a partial edit.
+            if (cachedOnly)
+                throw new VfsException(VfsStatus.FileNotAvailable, "The content is not cached.");
+            await EnsureRangeAsync(entry, node, offset, buffer.Length, 0, handle, cancellationToken).ConfigureAwait(false);
+            return await entry.ReadAsync(buffer, offset, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -924,7 +942,7 @@ internal sealed partial class VfsVolume
                         await EnsureRangeAsync(entry, node, position, chunk, 0, handle, cancellationToken).ConfigureAwait(false);
                     }
 
-                    int read = await entry.ReadAsync(buffer.AsMemory(0, chunk), position, cancellationToken).ConfigureAwait(false);
+                    int read = await ReadCachedAsync(entry, node, buffer.AsMemory(0, chunk), position, cachedOnly, handle, cancellationToken).ConfigureAwait(false);
                     await staged.FillAsync(buffer.AsMemory(0, read), position, cancellationToken).ConfigureAwait(false);
                 }
             }

@@ -209,10 +209,38 @@ internal sealed class CacheEntry
             FromUpload = record.FromUpload,
         };
 
-        if (!File.Exists(entry.DataPath))
+        try
+        {
+            entry.ForgetMissingTail(new FileInfo(entry.DataPath).Length);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
             return null;
+        }
 
         return entry;
+    }
+
+    // Sparse holes inside the file are valid. No block spanning or following
+    // physical EOF can be complete, even if the persisted bitmap claims it is.
+    private void ForgetMissingTail(long length)
+    {
+        if (length >= Size)
+            return;
+        int block = (int)Math.Min(BlockCount, length / BlockSize);
+        if (block >= BlockCount)
+            return;
+        lock (Gate)
+        {
+            int word = block >> 6;
+            ulong keep = (1UL << (block & 63)) - 1;
+            Span<ulong> tail = _present.AsSpan(word + 1);
+            if ((_present[word] & ~keep) == 0 && !tail.ContainsAnyExcept(0UL))
+                return; // Normal partially downloaded sparse file.
+            _present[word] &= keep;
+            tail.Clear();
+            _metaDirty = true;
+        }
     }
 
     public long BlockLength(int block) => Math.Min(BlockSize, Size - ((long)block * BlockSize));
@@ -304,9 +332,8 @@ internal sealed class CacheEntry
                 int read = await RandomAccess.ReadAsync(handle, buffer.Slice(total, count - total), offset + total, cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {
-                    // The sparse file is shorter than the block claims: the area was never written. Zeros.
-                    buffer.Span.Slice(total, count - total).Clear();
-                    break;
+                    ForgetMissingTail(RandomAccess.GetLength(handle));
+                    throw new EndOfStreamException("A cached block is shorter than expected.");
                 }
 
                 total += read;

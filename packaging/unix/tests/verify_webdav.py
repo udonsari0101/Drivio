@@ -4,6 +4,7 @@
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+import errno
 import hashlib
 import json
 import os
@@ -250,7 +251,44 @@ def verify_concurrent_worktree(mount):
     git("-c", "user.name=Drivio Test", "-c", "user.email=drivio@example.invalid", "commit", "--quiet", "-m", "Save from editor")
     assert not git("status", "--porcelain")
     assert git("show", f"HEAD:{fixture[0]}") == "updated source\n"
+    for _ in range(10):
+        git("maintenance", "run", "--auto")
+        assert not (worktree / ".git/objects/maintenance.lock").exists()
     print("Concurrent write, fsync, append, copy, rename and Git worktree passed.")
+
+
+def verify_descriptor_release(mount):
+    held = mount / "held.txt"
+    replacement = mount / "replacement.txt"
+    replacement.write_bytes(b"replacement")
+    with held.open("wb") as writer:
+        writer.write(b"live")
+        writer.flush()
+        os.fsync(writer.fileno())
+        # Closing a duplicate flushes the file but does not release the last descriptor.
+        os.close(os.dup(writer.fileno()))
+        for action in (held.unlink, lambda: os.replace(replacement, held)):
+            try:
+                action()
+            except OSError as error:
+                assert error.errno == errno.EBUSY, error
+            else:
+                raise AssertionError("An open file was removed or replaced")
+        writer.write(b" file")
+    assert held.read_bytes() == b"live file"
+    os.replace(replacement, held)
+    assert held.read_bytes() == b"replacement"
+    # A flush at the staging name must not satisfy a save to the old target's identity.
+    updated = b"replacement with more data"
+    with replacement.open("wb") as writer:
+        writer.write(updated)
+        writer.flush()
+        os.close(os.dup(writer.fileno()))
+        os.replace(replacement, held)
+    assert held.read_bytes() == updated
+    assert WebDav.files.get("/held.txt") == updated
+    held.unlink()
+    print("Open handles protected and closed handles released.")
 
 
 def verify_lost_replies(mount):
@@ -330,6 +368,7 @@ def verify(host, base, profile, mount):
             assert WebDav.files.get("/renamed.bin") == payload
             renamed.unlink()
             assert "/renamed.bin" not in WebDav.files
+            verify_descriptor_release(mount)
             verify_concurrent_worktree(mount)
             verify_lost_replies(mount)
             seed.chmod(0o740)

@@ -14,6 +14,8 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
     {
         internal IVirtualFile File { get; } = file;
         internal bool Append { get; } = append;
+        internal volatile bool DescriptorFlushed;
+        internal int Releasing;
         internal List<string> DirectoryNames { get; } = [];
     }
 
@@ -103,12 +105,16 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
                 case Operation.Write:
                     return Transfer(request, budget);
                 case Operation.Flush:
-                    return ForHandle(request, handle => Translate(Wait(
-                        request.Flags.HasFlag(OpenFlags.Sync)
-                            ? handle.File.SyncAsync(budget.Token)
-                            : handle.File.FlushClosingDescriptorAsync(budget.Token), budget).Status));
+                    return ForHandle(request, handle =>
+                    {
+                        if (request.Flags.HasFlag(OpenFlags.Sync))
+                            return Translate(Wait(handle.File.SyncAsync(budget.Token), budget).Status);
+                        var result = Wait(handle.File.FlushClosingDescriptorAsync(budget.Token), budget);
+                        handle.DescriptorFlushed = result.IsSuccess;
+                        return Translate(result.Status);
+                    });
                 case Operation.Release:
-                    return _handles.TryRemove(request.Handle, out Handle? removed) ? Close(removed.File, CleanupIntent.None, budget) : 0;
+                    return Release(request.Handle, budget);
                 case Operation.List:
                     return ForHandle(request, handle => ListDirectory(request, handle, budget));
                 case Operation.Mkdir:
@@ -168,8 +174,10 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
     private unsafe int Lookup(Request request, CancellationTokenSource budget)
     {
         NodeInfo info;
-        if (request.Handle != 0 && _handles.TryGetValue(request.Handle, out Handle? handle))
+        if (request.Handle != 0)
         {
+            if (!_handles.TryGetValue(request.Handle, out Handle? handle))
+                return -(int)Error.BadHandle;
             VfsResult<NodeInfo> value = Wait(handle.File.GetInfoAsync(budget.Token), budget);
             if (!value.IsSuccess)
                 return Translate(value.Status);
@@ -251,6 +259,7 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
     {
         if (!_handles.TryGetValue(request.Handle, out Handle? handle))
             return -(int)Error.BadHandle;
+        handle.DescriptorFlushed = false;
         if (request.Length is < 0 or > int.MaxValue || request.Offset < 0 || (request.Length != 0 && request.Data == 0))
             return -(int)Error.Invalid;
         using var buffer = new BorrowedBuffer((byte*)request.Data, (int)request.Length);
@@ -267,7 +276,7 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
     private int Remove(Request request, CancellationTokenSource budget)
     {
         string path = SeamPath(request.Path);
-        if (HasOpenHandle(path))
+        if (WaitForClosingHandles(path))
             return -(int)Error.Busy;
         CreateOptions kind = request.Flags.HasFlag(OpenFlags.Directory) ? CreateOptions.DirectoryFile : CreateOptions.NonDirectoryFile;
         return ModifyPath(request, FileAccessRights.ReadAttributes | FileAccessRights.Delete, CreateDisposition.Open, kind, budget,
@@ -281,16 +290,70 @@ internal sealed class FuseVolumeBridge(IVirtualVolume volume, MountOptions optio
 
     private int Rename(Request request, CancellationTokenSource budget)
     {
+        string source = SeamPath(request.Path);
         string target = SeamPath(request.Target);
         bool noReplace = (int)request.Flags != 0;
-        if (!noReplace && HasOpenHandle(target) && !PathsEqual(target, SeamPath(request.Path)))
+        if (!noReplace && !PathsEqual(target, source) && WaitForClosingHandles(target))
+            return -(int)Error.Busy;
+        // A just-closed source may still be handing its staged data to the cache.
+        // Let that finish before the move rekeys the cache. Renaming a live source
+        // remains valid and must not require the writer to close it.
+        if (WaitForClosingHandles(source, allowLive: true))
             return -(int)Error.Busy;
         return ModifyPath(request, FileAccessRights.ReadAttributes | FileAccessRights.Delete,
             CreateDisposition.Open, CreateOptions.None, budget,
             file => Translate(Wait(file.RenameAsync(target, !noReplace, budget.Token), budget).Status));
     }
 
-    private bool HasOpenHandle(string path) => _handles.Values.Any(handle => PathsEqual(handle.File.Path, path));
+    private int Release(ulong key, CancellationTokenSource budget)
+    {
+        if (!_handles.TryGetValue(key, out Handle? handle) || Interlocked.Exchange(ref handle.Releasing, 1) != 0)
+            return 0;
+        try { return Close(handle.File, CleanupIntent.None, budget); }
+        finally
+        {
+            lock (handle)
+            {
+                _handles.TryRemove(key, out _);
+                Monitor.PulseAll(handle);
+            }
+        }
+    }
+
+    // Returns true when a handle still blocks this operation.
+    private bool WaitForClosingHandles(string path, bool allowLive = false)
+    {
+        // close(2) can return after FLUSH but before the kernel delivers RELEASE.
+        // A duplicate descriptor may still be live. Only RELEASE proves it is safe
+        // to remove or replace the file, never FLUSH or an elapsed timeout.
+        long until = Environment.TickCount64 + 750;
+        foreach ((ulong key, Handle handle) in _handles)
+        {
+            if (!PathsEqual(handle.File.Path, path))
+                continue;
+            lock (handle)
+            {
+                while (_handles.ContainsKey(key))
+                {
+                    if (!handle.DescriptorFlushed && Volatile.Read(ref handle.Releasing) == 0)
+                    {
+                        if (allowLive)
+                            break;
+                        return true;
+                    }
+                    long left = until - Environment.TickCount64;
+                    if (left <= 0)
+                    {
+                        if (allowLive && Volatile.Read(ref handle.Releasing) == 0)
+                            break;
+                        return true;
+                    }
+                    Monitor.Wait(handle, (int)left);
+                }
+            }
+        }
+        return false;
+    }
 
     private bool PathsEqual(string left, string right) =>
         string.Equals(left, right, volume.Facts.CaseSensitiveSearch ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);

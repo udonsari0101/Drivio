@@ -286,6 +286,8 @@ internal sealed class ContentStore
             }
         }
 
+        if (new FileInfo(sourcePath).Length != size)
+            throw new IOException("The uploaded copy does not match the reported file size.");
         string key = NewKey();
         DateTimeOffset now = _time.GetUtcNow();
         var entry = CacheEntry.Create(_directory, key, id, version, size, remoteModified, blockSize, now);

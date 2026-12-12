@@ -550,6 +550,13 @@ internal sealed partial class VfsVolume
             return;
         lock (record.Gate)
         {
+            // A flush to the former path does not commit this generation at the
+            // destination. A later close must still write the adopted identity.
+            if (record.LastUploadedItem?.Id != identity.Id)
+            {
+                record.UploadedGeneration = -1;
+                record.LastUploadedItem = null;
+            }
             record.Data.RemoteItemId = identity.Id.Value;
             record.Data.BaseVersion = identity.Version;
             record.Data.BaseContentVersion = identity.EffectiveContentVersion;
@@ -625,6 +632,21 @@ internal sealed partial class VfsVolume
             {
                 replacedRemote = replaced.Kind == NodeKind.Remote && !replaced.Id.IsEmpty && !replaced.RemoteIdentityTransferred;
                 replacedItem = replaced.Remote;
+            }
+
+            // On POSIX, a successful descriptor flush can precede the final
+            // release. Move that committed file atomically instead of deleting
+            // the uploaded source and scheduling another write at the target.
+            if (record is not null && target is not null && replacedRemote
+                && ProviderInfo.Can(ProviderCapabilities.MoveOverwrite))
+            {
+                bool sent;
+                lock (record.Gate)
+                    sent = record.LastUploadedItem is not null && record.Staged is { } staged
+                        && record.UploadedGeneration == staged.Generation;
+                if (sent)
+                    return await MoveRemoteAsync(node, targetParent, targetParentId, newName, ConflictPolicy.Replace,
+                        cancellationToken, (target, who, changes)).ConfigureAwait(false);
             }
 
             if (record is not null && replacedRemote && replacedItem is not null)
@@ -767,6 +789,8 @@ internal sealed partial class VfsVolume
                 if (record.Data.RemoteItemId is not null)
                 {
                     record.Data.RemoteItemId = moved.Id.Value;
+                    if (record.LastUploadedItem?.Id == id)
+                        record.LastUploadedItem = moved;
                     if ((ReferenceEquals(record, pending) && priorVersion is not null && record.Data.BaseVersion == priorVersion)
                         || (moved.ContentVersion is not null && moved.ContentVersion == record.Data.BaseContentVersion))
                     {

@@ -351,6 +351,9 @@ static void *start_filesystem(struct fuse_conn_info *connection, struct fuse_con
     config->negative_timeout = 0;
     /* Keep conflicts in the VFS instead of renaming live remote files to .fuse_hidden. */
     config->hard_remove = 1;
+    /* File-handle callbacks do not need a path. RELEASE must be able to
+       finish even while unlink or rename holds the path lock. */
+    config->nullpath_ok = 1;
 #endif
     (void)connection;
     struct mount *mount = fuse_get_context()->private_data;
