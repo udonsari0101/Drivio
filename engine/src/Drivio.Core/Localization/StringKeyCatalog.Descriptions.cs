@@ -586,6 +586,7 @@ public static partial class StringKeyCatalog
         ("field.sftp.key.file.placeholder", ProviderFields, "Placeholder of the key-file box: a key file can be selected.", []),
         ("field.sftp.key.passphrase", ProviderFields, "Caption: key passphrase.", []),
         ("field.sftp.password.description", ProviderFields, "Explanation of the SFTP password box: optional with a key file.", []),
+        ("field.sftp.path.from.home", ProviderFields, "Checkbox for resolving the remote path relative to the initial SFTP login directory.", []),
         ("field.sharepoint.site", ProviderFields, "Caption: site.", []),
         ("field.sharepoint.site.scope", ProviderFields, "Caption: site search scope.", []),
         ("field.sharepoint.site.url", ProviderFields, "Caption: site address.", []),
