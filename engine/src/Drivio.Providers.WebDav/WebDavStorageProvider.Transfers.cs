@@ -347,7 +347,7 @@ internal sealed partial class WebDavStorageProvider
 
                         string? etag = response.Headers.ETag?.ToString()
                             ?? (response.Headers.TryGetValues("OC-ETag", out IEnumerable<string>? ocTags) ? ocTags.FirstOrDefault() : null);
-                        return await TryGetCommittedUploadItemAsync(session, handle, cancellationToken).ConfigureAwait(false)
+                        return await TryGetCommittedItemAsync(session, handle, cancellationToken).ConfigureAwait(false)
                             ?? new StorageItem
                             {
                                 Id = id,
@@ -435,18 +435,20 @@ internal sealed partial class WebDavStorageProvider
         }
     }
 
-    private async Task<StorageItem?> TryGetCommittedUploadItemAsync(WebDavSession session, string handle, CancellationToken cancellationToken)
+    /// <summary>Only for optional metadata after a confirmed change. Replaying the change can overwrite a newer edit.</summary>
+    private async Task<StorageItem?> TryGetCommittedItemAsync(WebDavSession session, string handle, CancellationToken cancellationToken)
     {
         try
         {
             return await StatItemAsync(session, handle, cancellationToken).ConfigureAwait(false);
         }
         catch (StorageException exception) when (exception.Kind is StorageErrorKind.Transient or StorageErrorKind.Offline
-            or StorageErrorKind.Timeout or StorageErrorKind.Throttled)
+            or StorageErrorKind.Timeout or StorageErrorKind.Throttled
+            or StorageErrorKind.AuthenticationRequired or StorageErrorKind.InteractionRequired)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            // The server acknowledged the upload. A temporary metadata failure must not trigger another upload.
-            WebDavLog.CommittedUploadMetadataUnavailable(_logger, exception.Kind);
+            // If the session expired between the change and PROPFIND, the next operation will require sign-in.
+            WebDavLog.CommittedMetadataUnavailable(_logger, exception.Kind);
             return null;
         }
     }
@@ -494,6 +496,12 @@ internal sealed partial class WebDavStorageProvider
             }
             StorageItem? current = await StatItemAsync(session, handle, token).ConfigureAwait(false);
             return current?.Version == version && current.Size == size ? current : null;
+        }
+        catch (StorageException error) when (error.Kind is StorageErrorKind.InteractionRequired or StorageErrorKind.AuthenticationRequired)
+        {
+            // An unacknowledged PUT still needs verification. A login challenge is not an offline retry.
+            token.ThrowIfCancellationRequested();
+            throw;
         }
         catch (Exception ex) when (ex is StorageException or IOException or HttpRequestException or OperationCanceledException)
         {
@@ -849,7 +857,7 @@ internal sealed partial class WebDavStorageProvider
             using HttpResponseMessage response = await ExchangeAsync(session.Transport, request, cancellationToken).ConfigureAwait(false);
             if (response.IsSuccessStatusCode)
             {
-                return await TryGetCommittedUploadItemAsync(session, handle, cancellationToken).ConfigureAwait(false)
+                return await TryGetCommittedItemAsync(session, handle, cancellationToken).ConfigureAwait(false)
                     ?? StorageItem.File(new ItemId(handle), DavPath.Name(handle), totalLength, new ItemId(DavPath.Parent(handle)), state.ModifiedUtc);
             }
 

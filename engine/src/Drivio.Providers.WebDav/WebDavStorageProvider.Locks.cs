@@ -130,7 +130,8 @@ internal sealed partial class WebDavStorageProvider
                     LockState state = await GetLockStateAsync(item, cancellationToken).ConfigureAwait(false);
                     holder = state.Locks.FirstOrDefault(candidate => !candidate.IsOwnedByCaller)?.Owner;
                 }
-                catch (StorageException exception) when (exception.Kind is not (StorageErrorKind.Offline or StorageErrorKind.AuthenticationRequired))
+                catch (StorageException exception) when (exception.Kind is not (StorageErrorKind.Offline or StorageErrorKind.AuthenticationRequired
+                    or StorageErrorKind.InteractionRequired))
                 {
                     WebDavLog.LockExchange(_logger, "LOCKDISCOVERY", handle, exception.Kind.ToString());
                 }

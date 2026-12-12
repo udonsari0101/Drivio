@@ -53,6 +53,7 @@ internal sealed class CloudflareAccessTunnel : IDriveTunnelLease
 
     private static async Task<string> RunSignInAsync(string executable, string application, bool captureToken, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using var signIn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         signIn.CancelAfter(TimeSpan.FromMinutes(5));
         using Process child = Start(executable, "access", "login", captureToken ? "--no-verbose" : "--quiet", application);
@@ -65,7 +66,14 @@ internal sealed class CloudflareAccessTunnel : IDriveTunnelLease
             {
                 throw StorageException.InteractionRequired("Cloudflare Access sign-in for the published application");
             }
-            return await output.ConfigureAwait(false);
+            // A browser launched by the helper can inherit a pipe. Once the helper
+            // itself has exited, only buffered output should remain to be read.
+            return await output.WaitAsync(TimeSpan.FromSeconds(2), signIn.Token).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw StorageException.Timeout("reading the Cloudflare Access sign-in result");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -155,21 +163,29 @@ internal sealed class CloudflareAccessTunnel : IDriveTunnelLease
                 using Process child = Start(_executable, "access", "ssh", "--hostname", _host);
                 using var relay = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 Task errors = child.StandardError.BaseStream.CopyToAsync(Stream.Null, relay.Token);
+                Task send = Task.CompletedTask;
+                Task receive = Task.CompletedTask;
                 try
                 {
                     await socket.WriteAsync(new byte[] { 5, 0, 0, 1, 127, 0, 0, 1, 0, 0 }, handshake.Token).ConfigureAwait(false);
-                    Task send = socket.CopyToAsync(child.StandardInput.BaseStream, relay.Token);
-                    Task receive = child.StandardOutput.BaseStream.CopyToAsync(socket, relay.Token);
-                    await Task.WhenAny(send, receive).ConfigureAwait(false);
-                    await relay.CancelAsync().ConfigureAwait(false);
-                    Stop(child);
-                    await IgnorePipeEndAsync(send, receive).ConfigureAwait(false);
+                    Stream input = child.StandardInput.BaseStream;
+                    send = socket.CopyToAsync(input, relay.Token);
+                    receive = child.StandardOutput.BaseStream.CopyToAsync(socket, relay.Token);
+                    if (await Task.WhenAny(send, receive).ConfigureAwait(false) == send
+                        && send.IsCompletedSuccessfully && !receive.IsCompleted && !relay.IsCancellationRequested)
+                    {
+                        // EOF from the local client closes only the upload direction. Let the helper
+                        // deliver its last reply, without holding a session open indefinitely.
+                        input.Close();
+                        try { await receive.WaitAsync(TimeSpan.FromSeconds(3), relay.Token).ConfigureAwait(false); }
+                        catch (TimeoutException) { }
+                    }
                 }
                 finally
                 {
                     await relay.CancelAsync().ConfigureAwait(false);
                     Stop(child);
-                    await IgnorePipeEndAsync(errors).ConfigureAwait(false);
+                    await IgnorePipeEndAsync(errors, send, receive).ConfigureAwait(false);
                 }
             }
             catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or StorageException)
@@ -271,7 +287,8 @@ internal sealed class CloudflareAccessTunnel : IDriveTunnelLease
 
     private static async Task IgnorePipeEndAsync(params Task[] tasks)
     {
-        try { await Task.WhenAll(tasks).ConfigureAwait(false); }
-        catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException) { }
+        try { await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); }
+        catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException
+            or TimeoutException or ObjectDisposedException) { }
     }
 }

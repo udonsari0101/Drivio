@@ -73,6 +73,6 @@ internal static partial class WebDavLog
     public static partial void TransportDisposeFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(EventId = 17, Level = LogLevel.Debug,
-        Message = "The WebDAV upload committed, but its metadata could not be read ({Kind}).")]
-    public static partial void CommittedUploadMetadataUnavailable(ILogger logger, StorageErrorKind kind);
+        Message = "The WebDAV change committed, but its metadata could not be read ({Kind}).")]
+    public static partial void CommittedMetadataUnavailable(ILogger logger, StorageErrorKind kind);
 }

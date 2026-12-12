@@ -621,7 +621,8 @@ internal sealed partial class WebDavStorageProvider
             string? version = root.TryGetProperty("versionstring", out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
             return product is null ? null : version is null ? product : product + " " + version;
         }
-        catch (StorageException exception) when (exception.Kind is not (StorageErrorKind.Offline or StorageErrorKind.AuthenticationRequired or StorageErrorKind.UntrustedServer))
+        catch (StorageException exception) when (exception.Kind is not (StorageErrorKind.Offline or StorageErrorKind.AuthenticationRequired
+            or StorageErrorKind.InteractionRequired or StorageErrorKind.UntrustedServer))
         {
             WebDavLog.ConnectStepFailed(_logger, "status", exception.Kind.ToString());
             return null;

@@ -322,6 +322,7 @@ internal sealed partial class DriveRuntime
             return;
         }
 
+        IStorageProvider provider = connection.Provider;
         var cause = new StorageError
         {
             Kind = problem == VolumeConnectionProblem.SignInRequired ? StorageErrorKind.AuthenticationRequired : StorageErrorKind.Offline,
@@ -333,11 +334,11 @@ internal sealed partial class DriveRuntime
         {
             if (problem == VolumeConnectionProblem.SignInRequired)
             {
-                OnSignInRequired(connection, cause);
+                OnSignInRequired(connection, provider, cause);
             }
             else
             {
-                OnConnectionLost(connection, cause);
+                OnConnectionLost(connection, provider, cause);
             }
         });
     }
@@ -869,29 +870,61 @@ internal sealed partial class DriveRuntime
     /// <summary>Checks that the storage still answers; a lost connection or a refused session changes the drive's state.</summary>
     public async Task RunHealthCheckAsync(DriveConnection connection, bool forceRefresh)
     {
-        if (Interlocked.Exchange(ref connection.HealthRunning, 1) == 1)
+        IStorageProvider provider;
+        IDriveTunnelLease? tunnel;
+        CancellationToken lifetime;
+        lock (_sync)
         {
-            return;
+            if (!ReferenceEquals(_connection, connection) || _status.State != DriveState.Connected)
+                return;
+
+            provider = connection.Provider;
+            if (ReferenceEquals(connection.HealthProvider, provider))
+            {
+                // A wake or network change during a periodic check still needs a fresh session.
+                connection.ForceHealthPending |= forceRefresh;
+                return;
+            }
+            connection.HealthProvider = provider;
+            connection.ForceHealthPending = false;
+            tunnel = connection.Tunnel;
+            lifetime = connection.Lifetime.Token;
         }
 
-        try
+        while (true)
         {
+            await ProbeSessionAsync(connection, provider, tunnel, forceRefresh, lifetime).ConfigureAwait(false);
             lock (_sync)
             {
-                if (!ReferenceEquals(_connection, connection) || _status.State != DriveState.Connected)
+                if (!ReferenceEquals(connection.HealthProvider, provider))
+                    return;
+                if (!connection.ForceHealthPending || !ReferenceEquals(_connection, connection)
+                    || !ReferenceEquals(connection.Provider, provider) || _status.State != DriveState.Connected
+                    || lifetime.IsCancellationRequested)
                 {
+                    connection.HealthProvider = null;
+                    connection.ForceHealthPending = false;
                     return;
                 }
+                connection.ForceHealthPending = false;
+                forceRefresh = true;
             }
+        }
+    }
 
-            CancellationToken lifetime = connection.Lifetime.Token;
+    private async Task ProbeSessionAsync(DriveConnection connection, IStorageProvider provider,
+        IDriveTunnelLease? tunnel, bool forceRefresh, CancellationToken lifetime)
+    {
+        try
+        {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
             limit.CancelAfter(connection.Session.Monitor.Options.RemoteRequestTimeout);
-            IStorageProvider provider = connection.Provider;
             try
             {
-                if (connection.Tunnel is { IsRunning: false })
+                if (tunnel is { IsRunning: false })
                 {
+                    if (tunnel is CloudflareWebAccessSession)
+                        throw StorageException.InteractionRequired("Cloudflare Access sign-in for the published WebDAV application");
                     throw StorageException.Offline("The drive's tunnel has stopped.");
                 }
                 await RefreshSessionWithRetriesAsync(provider, forceRefresh, limit.Token).ConfigureAwait(false);
@@ -903,11 +936,11 @@ internal sealed partial class DriveRuntime
             {
                 if (exception.Kind is StorageErrorKind.AuthenticationRequired or StorageErrorKind.InteractionRequired)
                 {
-                    OnSignInRequired(connection, exception.ToError());
+                    OnSignInRequired(connection, provider, exception.ToError());
                 }
                 else if (exception.Kind is StorageErrorKind.Offline or StorageErrorKind.Timeout or StorageErrorKind.Transient)
                 {
-                    OnConnectionLost(connection, exception.ToError());
+                    OnConnectionLost(connection, provider, exception.ToError());
                 }
                 else
                 {
@@ -916,7 +949,7 @@ internal sealed partial class DriveRuntime
             }
             catch (OperationCanceledException) when (!lifetime.IsCancellationRequested)
             {
-                OnConnectionLost(connection, new StorageError { Kind = StorageErrorKind.Timeout, Message = "The storage did not answer the health check in time.", IsTransient = true });
+                OnConnectionLost(connection, provider, new StorageError { Kind = StorageErrorKind.Timeout, Message = "The storage did not answer the health check in time.", IsTransient = true });
             }
             catch (OperationCanceledException)
             {
@@ -925,10 +958,6 @@ internal sealed partial class DriveRuntime
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             _logger.LogError(exception, "The health check of drive {DriveId} failed unexpectedly.", Id);
-        }
-        finally
-        {
-            Interlocked.Exchange(ref connection.HealthRunning, 0);
         }
     }
 
@@ -984,13 +1013,14 @@ internal sealed partial class DriveRuntime
         }
     }
 
-    private void OnConnectionLost(DriveConnection connection, StorageError? cause)
+    private void OnConnectionLost(DriveConnection connection, IStorageProvider provider, StorageError? cause)
     {
         DriveState previous;
         bool moved;
         lock (_sync)
         {
-            if (!ReferenceEquals(_connection, connection) || _status.State is not (DriveState.Connected or DriveState.SavingPendingUploads))
+            if (!ReferenceEquals(_connection, connection) || !ReferenceEquals(connection.Provider, provider)
+                || _status.State is not (DriveState.Connected or DriveState.SavingPendingUploads))
             {
                 return;
             }
@@ -1026,14 +1056,15 @@ internal sealed partial class DriveRuntime
         EnsureReconnectLoop(cause?.RetryAfter);
     }
 
-    private void OnSignInRequired(DriveConnection connection, StorageError cause)
+    private void OnSignInRequired(DriveConnection connection, IStorageProvider provider, StorageError cause)
     {
         DriveState previous;
         bool moved;
         EngineError error = EngineError.FromStorage(cause, Id);
         lock (_sync)
         {
-            if (!ReferenceEquals(_connection, connection) || _status.State != DriveState.Connected)
+            if (!ReferenceEquals(_connection, connection) || !ReferenceEquals(connection.Provider, provider)
+                || _status.State != DriveState.Connected)
             {
                 return;
             }

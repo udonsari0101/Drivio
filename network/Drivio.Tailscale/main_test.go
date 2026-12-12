@@ -133,3 +133,81 @@ func TestProxyRequiresCredentialsAndPassesTheDestinationToItsDialer(t *testing.T
 		t.Fatal("proxy did not stop on cancellation")
 	}
 }
+
+func TestProxyConnectDeadlineAndShutdown(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	read, write := io.Pipe()
+	defer read.Close()
+	defer write.Close()
+	pending := make(chan context.Context, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- serveProxy(ctx, json.NewEncoder(write), func(dial context.Context, _, _ string) (net.Conn, error) {
+			pending <- dial
+			<-dial.Done()
+			return nil, dial.Err()
+		})
+		_ = write.Close()
+	}()
+	var ready message
+	if err := json.NewDecoder(read).Decode(&ready); err != nil {
+		t.Fatal(err)
+	}
+	open := func() net.Conn {
+		t.Helper()
+		conn, err := net.DialTimeout("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(ready.Port)), time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Close() })
+		if err := conn.SetDeadline(time.Now().Add(4 * time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = conn.Write([]byte{5, 1, 2}); err != nil {
+			t.Fatal(err)
+		}
+		var reply [2]byte
+		if _, err = io.ReadFull(conn, reply[:]); err != nil || reply != [2]byte{5, 2} {
+			t.Fatalf("greeting failed: %v", err)
+		}
+		return conn
+	}
+	idle, connecting := open(), open()
+	login := append([]byte{1, byte(len(ready.Username))}, ready.Username...)
+	login = append(login, byte(len(ready.Password)))
+	login = append(login, ready.Password...)
+	request := append(login, 5, 1, 0, 1, 127, 0, 0, 1, 0, 22)
+	if _, err := connecting.Write(request); err != nil {
+		t.Fatal(err)
+	}
+	var dial context.Context
+	select {
+	case dial = <-pending:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no pending dial")
+	}
+	if deadline, ok := dial.Deadline(); !ok || time.Until(deadline) < 20*time.Second || time.Until(deadline) > 30*time.Second {
+		t.Errorf("unexpected dial timeout: %v", time.Until(deadline))
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("proxy did not stop")
+	}
+	select {
+	case <-dial.Done():
+	case <-time.After(time.Second):
+		t.Error("dial remained active after shutdown")
+	}
+	_ = idle.SetReadDeadline(time.Now().Add(time.Second))
+	if _, err := idle.Read(make([]byte, 1)); err == nil {
+		t.Error("still connected after shutdown")
+	} else if ne, ok := err.(net.Error); ok && ne.Timeout() {
+		t.Error("handshake remained active after shutdown")
+	}
+}

@@ -204,7 +204,9 @@ internal sealed class DriveConnection
 
     public ITimer? HealthTimer { get; set; }
 
-    public int HealthRunning;
+    // Protected by DriveRuntime._sync. Reconnect reuses the mount but replaces its provider.
+    public IStorageProvider? HealthProvider;
+    public bool ForceHealthPending;
 
     public volatile bool Unmounting;
 

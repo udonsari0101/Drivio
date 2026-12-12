@@ -13,12 +13,24 @@ namespace Drivio.Engine.Runtime;
 /// <summary>One userspace Tailscale node and its authenticated SOCKS5 listener.</summary>
 internal sealed class TailscaleSession(Process child, ProviderProxy proxy, Task drainOutput, Task drainErrors) : IAsyncDisposable
 {
+    private int _disposed;
+
     public ProviderProxy Proxy => proxy;
-    public bool IsRunning => !child.HasExited;
+    public bool IsRunning
+    {
+        get
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+                return false;
+            try { return !child.HasExited; }
+            catch (InvalidOperationException) { return false; } // Disposed by the last lease.
+        }
+    }
 
     public static async Task<TailscaleSession> StartAsync(EngineContext engine, InteractionSubject subject, bool interactive,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         string executable = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Drivio.Tailscale.exe" : "Drivio.Tailscale");
         if (!File.Exists(executable))
         {
@@ -153,7 +165,8 @@ internal sealed class TailscaleSession(Process child, ProviderProxy proxy, Task 
         return new ProviderProxy { Kind = ProxyKind.Socks5, Host = "127.0.0.1", Port = port, UserName = username, Password = password };
     }
 
-    public ValueTask DisposeAsync() => StopAsync(child, drainErrors, drainOutput);
+    public ValueTask DisposeAsync() => Interlocked.Exchange(ref _disposed, 1) == 0
+        ? StopAsync(child, drainErrors, drainOutput) : ValueTask.CompletedTask;
 
     private static async ValueTask StopAsync(Process process, params Task[] drains)
     {
@@ -165,21 +178,23 @@ internal sealed class TailscaleSession(Process child, ProviderProxy proxy, Task 
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
                 await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (Exception exception) when (exception is IOException or OperationCanceledException)
             {
-                if (!process.HasExited)
+                try
                 {
-                    process.Kill();
+                    if (!process.HasExited)
+                        process.Kill();
+                }
+                catch (Exception end) when (end is Win32Exception or InvalidOperationException)
+                {
+                    // The helper can exit between the timeout and the termination request.
                 }
             }
-            catch (IOException)
+            try { await Task.WhenAll(drains).WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); }
+            catch (Exception exception) when (exception is IOException or TimeoutException)
             {
-                if (!process.HasExited)
-                {
-                    process.Kill();
-                }
+                // Do not hold the shared route gate on broken or inherited process pipes.
             }
-            await Task.WhenAll(drains).ConfigureAwait(false);
         }
     }
 }

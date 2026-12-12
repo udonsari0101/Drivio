@@ -91,7 +91,7 @@ internal sealed partial class WebDavStorageProvider
             using HttpResponseMessage response = await ExchangeAsync(session.Transport, request, cancellationToken).ConfigureAwait(false);
             if (response.IsSuccessStatusCode)
             {
-                return await StatItemAsync(session, handle, cancellationToken).ConfigureAwait(false)
+                return await TryGetCommittedItemAsync(session, handle, cancellationToken).ConfigureAwait(false)
                     ?? StorageItem.Folder(new ItemId(handle), name, new ItemId(parentHandle));
             }
 
@@ -163,7 +163,7 @@ internal sealed partial class WebDavStorageProvider
             await SendTransferAsync(session, method, source, temporary, overwrite: false, ifVersion, item, cancellationToken).ConfigureAwait(false);
             await SendTransferAsync(session, method, temporary, destination, overwrite: false, null, item, cancellationToken).ConfigureAwait(false);
             _locks.ForgetAt(source, includeBelow: true, comparison);
-            return await StatItemAsync(session, destination, cancellationToken).ConfigureAwait(false)
+            return await TryGetCommittedItemAsync(session, destination, cancellationToken).ConfigureAwait(false)
                 ?? (isFolder ? StorageItem.Folder(new ItemId(destination), newName, new ItemId(parent)) : StorageItem.File(new ItemId(destination), newName, null, new ItemId(parent)));
         }
 
@@ -212,7 +212,7 @@ internal sealed partial class WebDavStorageProvider
             _locks.ForgetAt(source, includeBelow: true, comparison);
         }
 
-        return await StatItemAsync(session, destination, cancellationToken).ConfigureAwait(false)
+        return await TryGetCommittedItemAsync(session, destination, cancellationToken).ConfigureAwait(false)
             ?? (isFolder ? StorageItem.Folder(new ItemId(destination), finalName, new ItemId(parent)) : StorageItem.File(new ItemId(destination), finalName, null, new ItemId(parent)));
     }
 

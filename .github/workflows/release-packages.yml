@@ -57,6 +57,12 @@ jobs:
         with:
           go-version-file: network/Drivio.Tailscale/go.mod
           cache: false
+      - name: Test tunnel helpers on loopback
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          go -C network/Drivio.WireGuard test -mod=readonly -trimpath -count=1 -timeout=2m .
+          go -C network/Drivio.Tailscale test -mod=readonly -trimpath -tags ts_omit_logtail -count=1 -timeout=2m .
       - name: Build Linux packages
         if: runner.os == 'Linux'
         run: |
@@ -148,6 +154,13 @@ jobs:
         with:
           go-version-file: network/Drivio.Tailscale/go.mod
           cache: false
+      - name: Test tunnel helpers on loopback
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          go -C network/Drivio.WireGuard test -mod=readonly -trimpath -count=1 -timeout=2m .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go -C network/Drivio.Tailscale test -mod=readonly -trimpath -tags ts_omit_logtail -count=1 -timeout=2m .
       - name: Build Windows packages
         shell: powershell
         run: |

@@ -136,6 +136,9 @@ func (proxy *proxyServer) handle(client net.Conn) {
 	dialContext, cancel := context.WithTimeout(proxy.ctx, 30*time.Second)
 	remote, err := proxy.dial(dialContext, "tcp", target)
 	cancel()
+	// Dialing a sleeping peer may take longer than the greeting timeout.
+	// The final SOCKS reply needs its own budget on both success and failure.
+	_ = client.SetWriteDeadline(time.Now().Add(10 * time.Second))
 	if err != nil {
 		writeReply(client, 1)
 		return
@@ -154,18 +157,29 @@ func (proxy *proxyServer) handle(client net.Conn) {
 	_ = client.SetDeadline(time.Time{})
 	uploadDone := make(chan struct{})
 	go func() {
-		_, _ = io.Copy(remote, client)
-		if half, ok := remote.(interface{ CloseWrite() error }); ok {
-			_ = half.CloseWrite()
-		} else {
-			_ = remote.Close()
-		}
+		relay(remote, client)
 		close(uploadDone)
 	}()
-	_, _ = io.Copy(client, remote)
-	_ = client.Close()
-	_ = remote.Close()
+	relay(client, remote)
 	<-uploadDone
+}
+
+func relay(dst, src net.Conn) {
+	// EOF only ends one direction. The other peer may still have a request
+	// or response in flight, including after the server sends its final byte.
+	_, err := io.Copy(dst, src)
+	if half, ok := dst.(interface{ CloseWrite() error }); ok {
+		if closeErr := half.CloseWrite(); err == nil && closeErr == nil {
+			return
+		}
+	} else {
+		_ = dst.Close()
+	}
+	// On I/O failure bound the reverse copy, leaving time to drain a reply
+	// already in flight (e.g. a server refusing an upload).
+	deadline := time.Now().Add(5 * time.Second)
+	_ = dst.SetReadDeadline(deadline)
+	_ = src.SetWriteDeadline(deadline)
 }
 
 func (proxy *proxyServer) authenticate(client net.Conn) bool {

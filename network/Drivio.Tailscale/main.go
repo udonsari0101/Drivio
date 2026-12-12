@@ -246,8 +246,6 @@ func tailnetDial(server *tsnet.Server) proxyDial {
 		if network != "tcp" || dialer.UseNetstackForIP == nil || dialer.NetstackDialTCP == nil {
 			return nil, errRouteUnavailable
 		}
-		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		defer cancel()
 		host, service, err := net.SplitHostPort(address)
 		if err != nil {
 			return nil, err
@@ -278,7 +276,35 @@ func tailnetDial(server *tsnet.Server) proxyDial {
 	}
 }
 
+// Closing the listener only stops new accepts. Tie existing sockets, including
+// clients still in the greeting, to the lifetime of this helper too.
+type proxyListener struct {
+	*net.TCPListener
+	ctx context.Context
+}
+
+func (l proxyListener) Accept() (net.Conn, error) {
+	client, err := l.AcceptTCP()
+	if err != nil {
+		return nil, err
+	}
+	stop := context.AfterFunc(l.ctx, func() { _ = client.Close() })
+	return &proxyClient{client, stop}, nil
+}
+
+type proxyClient struct {
+	*net.TCPConn
+	stop func() bool
+}
+
+func (c *proxyClient) Close() error {
+	c.stop()
+	return c.TCPConn.Close()
+}
+
 func serveProxy(ctx context.Context, output *json.Encoder, dial proxyDial) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
 	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		return err
@@ -289,9 +315,16 @@ func serveProxy(ctx context.Context, output *json.Encoder, dial proxyDial) error
 		return err
 	}
 	password := hex.EncodeToString(token[:])
-	proxy := &socks5.Server{Dialer: dial, Username: proxyUser, Password: password, Logf: logger.Discard}
+	// socks5.Server creates a separate five-second background context. Use
+	// the helper's lifetime and full DNS + connection budget instead.
+	connect := func(_ context.Context, network, address string) (net.Conn, error) {
+		dialCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		return dial(dialCtx, network, address)
+	}
+	proxy := &socks5.Server{Dialer: connect, Username: proxyUser, Password: password, Logf: logger.Discard}
 	done := make(chan error, 1)
-	go func() { done <- proxy.Serve(listener) }()
+	go func() { done <- proxy.Serve(proxyListener{listener, ctx}) }()
 	if err := output.Encode(message{Port: listener.Addr().(*net.TCPAddr).Port, Username: proxyUser, Password: password}); err != nil {
 		return err
 	}
