@@ -327,7 +327,8 @@ internal sealed partial class WebDavStorageProvider
                     {
                         // The server may have accepted the entire PUT before the connection closed.
                         // Never turn an explicit rejection (e.g. 412) into a successful write.
-                        StorageItem? saved = await VerifyLostPutAsync(session, handle, body.BytesSent, digest, cancellationToken).ConfigureAwait(false);
+                        StorageItem? saved = await VerifyLostPutAsync(session, handle, body.BytesSent, digest,
+                            mode, options.IfVersion, cancellationToken).ConfigureAwait(false);
                         if (saved is null)
                             throw;
                         return saved;
@@ -453,7 +454,8 @@ internal sealed partial class WebDavStorageProvider
         }
     }
 
-    private async Task<StorageItem?> VerifyLostPutAsync(WebDavSession session, string handle, long size, byte[] sentDigest, CancellationToken token)
+    private async Task<StorageItem?> VerifyLostPutAsync(WebDavSession session, string handle, long size, byte[] sentDigest,
+        PutMode mode, string? ifVersion, CancellationToken token)
     {
         try
         {
@@ -486,16 +488,27 @@ internal sealed partial class WebDavStorageProvider
                     remaining -= n;
                     watchdog.Kick();
                 }
-                if (await stream.ReadAsync(buffer.AsMemory(0, 1), watchdog.Token).ConfigureAwait(false) != 0
-                    || !hash.GetHashAndReset().AsSpan().SequenceEqual(sentDigest))
+                if (await stream.ReadAsync(buffer.AsMemory(0, 1), watchdog.Token).ConfigureAwait(false) != 0)
                     return null;
             }
             finally
             {
                 ArrayPool<byte>.Shared.Return(buffer);
             }
+
+            bool matches = hash.GetHashAndReset().AsSpan().SequenceEqual(sentDigest);
+            // Different bytes alone prove nothing. Only a failed creation or a concrete, superseded
+            // If-Match can be resolved without repeating the conditional PUT.
+            if (!matches && mode != PutMode.CreateOnly
+                && (mode != PutMode.ReplaceExisting || !EntityTagHeaderValue.TryParse(ifVersion, out var original)
+                    || original.IsWeak || original.Tag == "*" || original.Equals(tag)))
+                return null;
+
             StorageItem? current = await StatItemAsync(session, handle, token).ConfigureAwait(false);
-            return current?.Version == version && current.Size == size ? current : null;
+            if (current is not { Kind: ItemKind.File } || current.Version != version || current.Size != size)
+                return null;
+            if (matches)
+                return current;
         }
         catch (StorageException error) when (error.Kind is StorageErrorKind.InteractionRequired or StorageErrorKind.AuthenticationRequired)
         {
@@ -508,6 +521,12 @@ internal sealed partial class WebDavStorageProvider
             token.ThrowIfCancellationRequested();
             return null;
         }
+
+        // The read-back and final stat agree, so another PUT would only elicit a 412.
+        token.ThrowIfCancellationRequested();
+        throw mode == PutMode.CreateOnly
+            ? StorageException.AlreadyExists(new ItemId(DavPath.Parent(handle)), DavPath.Name(handle))
+            : StorageException.Conflict(new ItemId(handle), "its version no longer matches");
     }
 
     private static string? ChecksumHeader(ContentHash hash) => hash.Algorithm switch

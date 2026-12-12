@@ -2,6 +2,7 @@
 """Verify the portable host, the WebDAV provider and a real FUSE mount on loopback."""
 
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -27,6 +28,7 @@ class WebDav(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     files = {"/seed.bin": bytes(range(256)) * 4096}
     lost_replies = set()
+    put_attempts = Counter()
     directories = {"/"}
     short_uploads = []
     lock = threading.RLock()
@@ -115,6 +117,7 @@ class WebDav(BaseHTTPRequestHandler):
         expected = int(self.headers["Content-Length"])
         data = self.rfile.read(expected)
         with self.lock:
+            self.put_attempts[key] += 1
             if len(data) != expected:
                 self.short_uploads.append((key, len(data), expected))
                 self.close_connection = True
@@ -259,7 +262,30 @@ def verify_lost_replies(mount):
         assert WebDav.files["/changed.txt"] == b"their edit"
         copies = [(k, v) for k, v in WebDav.files.items() if " (conflict " in k]
         assert len(copies) == 1 and copies[0][0].startswith("/changed ") and copies[0][1] == b"local edit", copies
+        for path in ("/lost.txt", "/changed.txt", copies[0][0]):
+            assert WebDav.put_attempts[path] == 1, (path, WebDav.put_attempts[path])
     print("Lost PUT responses and simultaneous edits passed.")
+
+
+def stop_session(session, mount):
+    start = time.monotonic()
+    session.terminate()
+    for limit in (5, 20):
+        try:
+            session.wait(timeout=max(0, start + limit - time.monotonic()))
+            print(f"Foreground disconnect took {time.monotonic() - start:.3f}s", flush=True)
+            return
+        except subprocess.TimeoutExpired:
+            # Avoid issuing a stat through FUSE while diagnosing a stalled detach.
+            info = Path("/proc/self/mountinfo")
+            mounted = "unknown"
+            if info.exists():
+                mounted = any(row.split()[4].replace(r"\040", " ") == str(mount)
+                              for row in info.read_text().splitlines())
+            print(f"Disconnect still pending at {limit}s, mounted={mounted}", flush=True)
+            if limit == 20:
+                session.kill()
+                raise
 
 
 def verify(host, base, profile, mount):
@@ -314,12 +340,7 @@ def verify(host, base, profile, mount):
             assert seed.stat().st_mode & 0o777 == 0o740
         finally:
             if session.poll() is None:
-                session.terminate()
-                try:
-                    session.wait(timeout=20)
-                except subprocess.TimeoutExpired:
-                    session.kill()
-                    raise
+                stop_session(session, mount)
         assert session.returncode == 0
     assert not os.path.ismount(mount)
     subprocess.run(command + ["mount", drive_id], check=True, timeout=45)
