@@ -49,11 +49,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The native compiler the SDK brings (10.0.8) carries a published security advisory; the servicing
-         release of the line the solution pins (10.0.15, as Microsoft.Extensions) is used instead. The SDK
-         adds the compiler package itself, so the version is set on its known-pack item rather than through a
-         package reference. -->
-    <KnownILCompilerPack Update="@(KnownILCompilerPack)" ILCompilerPackVersion="10.0.15" />
+    <!-- Keep older SDKs on a serviced compiler. Newer SDKs must use their matching NativeAOT
+         pack so that the compiler never lags behind the runtime's System.Private.CoreLib. -->
+    <KnownILCompilerPack Update="@(KnownILCompilerPack)">
+      <ILCompilerPackVersion Condition="'%(KnownILCompilerPack.TargetFramework)' == 'net10.0' and $([MSBuild]::VersionLessThan('%(KnownILCompilerPack.ILCompilerPackVersion)', '10.0.16'))">10.0.16</ILCompilerPackVersion>
+    </KnownILCompilerPack>
   </ItemGroup>
 
   <!--
