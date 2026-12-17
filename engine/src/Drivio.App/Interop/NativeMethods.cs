@@ -6,6 +6,10 @@ namespace Drivio.App.Interop;
 /// <summary>The few Win32 functions the user interface needs.</summary>
 internal static partial class NativeMethods
 {
+    /// <summary>Allow Windows to offer a restart after a crash or a hang of the installed application.</summary>
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int RegisterApplicationRestart(string arguments, uint flags);
+
     /// <summary>The monitor that contains the point, or the nearest one.</summary>
     public const uint MonitorDefaultToNearest = 2;
 

@@ -65,6 +65,9 @@ public sealed record EngineCompositionOptions
     /// </summary>
     public bool NoAutoConnect { get; init; }
 
+    /// <summary>Named and portable sessions do not own the installed user's startup registration.</summary>
+    public bool IsolatedStartup { get; init; }
+
     /// <summary>
     /// The content source of the drives' marker files of the file-manager integration; <c>null</c> for none.
     /// When set, every volume the engine creates is given this source (unless its request already carries
@@ -174,6 +177,7 @@ public static partial class EngineComposition
             {
                 TimeProvider = time,
                 SideEffects = core.Drives,
+                Autostart = options.IsolatedStartup ? new AutostartUnavailable() : null,
                 Notices = core.Notices,
                 MachinePolicySource = parts.MachinePolicySource,
                 LanguageFiles = new LocalizationLanguageFileLoader(),

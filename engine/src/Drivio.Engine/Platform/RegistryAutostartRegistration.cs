@@ -30,13 +30,14 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
     private readonly string _valueName;
     private readonly Func<(string ApplicationPath, bool AutostartSelected)?> _readInstallation;
     private readonly Func<string, bool> _fileExists;
+    private readonly ILogonTask? _logon;
 
     /// <summary>Creates the registration for a user-interface executable.</summary>
     /// <param name="appExecutablePath">The absolute path of the user-interface executable; must not be <see langword="null"/> or empty.</param>
     /// <exception cref="ArgumentException"><paramref name="appExecutablePath"/> is <see langword="null"/>, empty or not fully qualified.</exception>
     public RegistryAutostartRegistration(string appExecutablePath)
         : this(appExecutablePath, Registry.CurrentUser, RunKeyPath, ApprovedKeyPath, AutostartContract.RunValueName,
-            ReadInstalledRegistration, File.Exists)
+            ReadInstalledRegistration, File.Exists, new RegistryLogonTask(Registry.CurrentUser))
     {
     }
 
@@ -44,7 +45,7 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
     internal RegistryAutostartRegistration(
         string appExecutablePath, RegistryKey root, string runKeyPath, string approvedKeyPath, string valueName,
         Func<(string ApplicationPath, bool AutostartSelected)?>? readInstallation = null,
-        Func<string, bool>? fileExists = null)
+        Func<string, bool>? fileExists = null, ILogonTask? logon = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(appExecutablePath);
         if (!Path.IsPathFullyQualified(appExecutablePath))
@@ -60,6 +61,7 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
         _valueName = valueName;
         _readInstallation = readInstallation ?? (() => null);
         _fileExists = fileExists ?? File.Exists;
+        _logon = logon;
     }
 
     /// <summary>The user-interface executable the entry starts.</summary>
@@ -67,6 +69,58 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
 
     /// <summary>The command line the entry holds when it is written.</summary>
     public string CommandLine => AutostartContract.BuildCommandLine(ApplicationPath);
+
+    /// <summary>True when this Windows user has chosen Task Scheduler instead of the normal Run entry.</summary>
+    public bool UsesLogonTask => _logon?.RegisteredPath is not null;
+
+    /// <summary>Changes only this installation's enabled startup entry, on explicit request in Settings.</summary>
+    public void UseLogonTask(bool enabled)
+    {
+        if (_logon is null || InstalledDefault is null || GetState() != AutostartState.Enabled)
+            throw new IOException("This installation has no enabled start-up entry.");
+        if (enabled == UsesLogonTask)
+            return;
+
+        using RegistryKey run = _root.CreateSubKey(_runKeyPath, writable: true);
+        if (enabled)
+        {
+            if (!string.Equals(run.GetValue(_valueName) as string, CommandLine, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("This installation does not own the start-up entry.");
+            _logon.Register(ApplicationPath, null);
+            try
+            {
+                run.DeleteValue(_valueName);
+            }
+            catch
+            {
+                _logon.Remove(ApplicationPath);
+                throw;
+            }
+        }
+        else
+        {
+            if (run.GetValue(_valueName) is not null || _logon.RegisteredPath is not { } path)
+                throw new IOException("The start-up entry has changed.");
+            run.SetValue(_valueName, CommandLine, RegistryValueKind.String);
+            try
+            {
+                _logon.Remove(path);
+            }
+            catch
+            {
+                run.DeleteValue(_valueName, throwOnMissingValue: false);
+                throw;
+            }
+        }
+    }
+
+    /// <summary>Removes only this installation's task during cleanup of an offline user profile.</summary>
+    public static void RemoveProfileTask(RegistryKey hive, string sid, string applicationPath)
+    {
+        var task = new RegistryLogonTask(hive, sid);
+        if (string.Equals(task.RegisteredPath, applicationPath, StringComparison.OrdinalIgnoreCase))
+            task.Remove(applicationPath);
+    }
 
     /// <inheritdoc />
     public bool IsSupported => GetValidInstallation() is not { } installed
@@ -114,6 +168,8 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
                 return false;
             }
 
+            if (_logon?.RegisteredPath is { } path)
+                return !SamePath(path, ApplicationPath);
             using RegistryKey? run = _root.OpenSubKey(_runKeyPath, writable: false);
             return IsOutdatedProductCommand(run?.GetValue(_valueName));
         }
@@ -128,6 +184,12 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
             return;
         }
 
+        if (_logon?.RegisteredPath is { } path)
+        {
+            if (!SamePath(path, ApplicationPath) && _logon.Read(path) == AutostartState.Enabled)
+                _logon.Register(ApplicationPath, path);
+            return;
+        }
         using RegistryKey? run = _root.OpenSubKey(_runKeyPath, writable: true);
         if (run is not null && IsOutdatedProductCommand(run.GetValue(_valueName)))
         {
@@ -143,6 +205,8 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
     /// <inheritdoc />
     public AutostartState GetState()
     {
+        if (_logon?.RegisteredPath is { } path && IsSupported)
+            return _logon.Read(path);
         using RegistryKey? run = _root.OpenSubKey(_runKeyPath, writable: false);
         if (run?.GetValue(_valueName) is not string command || string.IsNullOrWhiteSpace(command))
         {
@@ -165,6 +229,15 @@ public sealed class RegistryAutostartRegistration : IAutostartRegistration
             if (installed is { } owner && !SamePath(owner.path, ApplicationPath))
             {
                 // A development or portable build must never take over the installed app's shared Run value.
+                return;
+            }
+
+            if (_logon?.RegisteredPath is { } path && (installed is not null || SamePath(path, ApplicationPath)))
+            {
+                if (!enabled)
+                    _logon.Remove(path);
+                else if (installed is not null && _logon.Read(path) != AutostartState.DisabledInWindows)
+                    _logon.Register(ApplicationPath, path);
                 return;
             }
 

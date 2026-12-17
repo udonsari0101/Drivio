@@ -188,6 +188,7 @@
                 <CheckBox Margin="0,0,16,0"
                           Style="{StaticResource Drivio.Settings.Check}"
                           IsChecked="{Binding StartWithWindows}"
+                          IsEnabled="{Binding CanChangeStartup}"
                           Content="{loc:Text settings.general.start.with.windows}"
                           AutomationProperties.AutomationId="Settings_General_StartWithWindows" />
                 <Button Style="{StaticResource Drivio.LinkButton}"
@@ -196,11 +197,25 @@
                         AutomationProperties.AutomationId="Settings_General_OpenStartupApps"
                         AutomationProperties.Name="{loc:Text settings.general.open.startup.apps}" />
             </WrapPanel>
+            <StackPanel Margin="24,0,0,4" Visibility="{Binding CanSelectLogonTask, Converter={StaticResource Drivio.BoolToVisibility}}">
+                <CheckBox Style="{StaticResource Drivio.Settings.Check}"
+                          IsChecked="{Binding UsesLogonTask, Mode=OneWay}"
+                          IsEnabled="{Binding StartWithWindows}"
+                          Command="{Binding ToggleLogonTaskCommand}"
+                          Content="{loc:Text settings.general.start.at.logon}"
+                          AutomationProperties.AutomationId="Settings_General_LogonTask" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Foreground="{DynamicResource Drivio.Brushes.Warning}"
+                           Text="{loc:Text settings.general.logon.task.failed}"
+                           Visibility="{Binding LogonTaskFailed, Converter={StaticResource Drivio.BoolToVisibility}}" />
+                <TextBlock Style="{StaticResource Drivio.Settings.Hint}" Foreground="{DynamicResource Drivio.Brushes.Warning}"
+                           Text="{loc:Text settings.general.logon.task.disabled}"
+                           Visibility="{Binding IsLogonTaskDisabled, Converter={StaticResource Drivio.BoolToVisibility}}" />
+            </StackPanel>
             <TextBlock Margin="0,0,0,4"
                        Style="{StaticResource Drivio.Settings.Hint}"
                        Foreground="{DynamicResource Drivio.Brushes.Warning}"
                        Text="{loc:Text settings.general.startup.disabled.in.windows}"
-                       Visibility="{Binding IsStartupDisabledInWindows, Converter={StaticResource Drivio.BoolToVisibility}}"
+                       Visibility="{Binding IsRunDisabled, Converter={StaticResource Drivio.BoolToVisibility}}"
                        AutomationProperties.AutomationId="Settings_General_StartupDisabled" />
             <CheckBox Style="{StaticResource Drivio.Settings.Check}"
                       IsChecked="{Binding OpenFileManagerOnConnect}"

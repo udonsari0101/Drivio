@@ -160,6 +160,15 @@ public static class SettingsStringKeys
         /// <summary>Check box: start with Windows.</summary>
         public const string StartWithWindows = "settings.general.start.with.windows";
 
+        /// <summary>Offer Task Scheduler as the sign-in method for installed Windows users.</summary>
+        public const string StartAtLogon = "settings.general.start.at.logon";
+
+        /// <summary>Task Scheduler could not change the sign-in method.</summary>
+        public const string LogonTaskFailed = "settings.general.logon.task.failed";
+
+        /// <summary>The user turned off the sign-in task.</summary>
+        public const string LogonTaskDisabled = "settings.general.logon.task.disabled";
+
         /// <summary>Tool-tip of the small button that opens the Windows "Startup apps" page.</summary>
         public const string OpenStartupApps = "settings.general.open.startup.apps";
 
@@ -177,7 +186,7 @@ public static class SettingsStringKeys
 
         internal static IReadOnlyList<string> All { get; } =
         [
-            StartWithWindows, OpenStartupApps, StartupDisabledInWindows, OpenFileManagerOnConnect,
+            StartWithWindows, StartAtLogon, LogonTaskFailed, LogonTaskDisabled, OpenStartupApps, StartupDisabledInWindows, OpenFileManagerOnConnect,
             OpenFileManagerOnAutomaticConnect, UseStorageDriveIcons,
         ];
     }

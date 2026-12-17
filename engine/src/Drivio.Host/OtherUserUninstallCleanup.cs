@@ -172,6 +172,8 @@ internal sealed class OtherUserUninstallCleanup
                     return false;
                 }
 
+                Drivio.Engine.Platform.RegistryAutostartRegistration.RemoveProfileTask(
+                    hive, sid, Path.Combine(_installationRoot, "Drivio.App.exe"));
                 RemoveOwnedRunEntry(hive);
                 complete &= RemoveOwnedShellRegistration(hive);
             }

@@ -49,6 +49,7 @@ internal static class HostEngineFactories
         TimeProvider = context.TimeProvider,
         InProcess = false,
         NoAutoConnect = context.CommandLine.NoAutoConnect,
+        IsolatedStartup = context.IsPortable || context.CommandLine.Common.Instance is not null,
         AttachToMachineService = !context.IsPortable,
     };
 

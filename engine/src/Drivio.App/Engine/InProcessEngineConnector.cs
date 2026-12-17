@@ -27,6 +27,7 @@ internal sealed class InProcessEngineConnector(AppEnvironment environment, ILogg
             Paths = environment.Paths,
             LoggerFactory = loggerFactory,
             InProcess = true,
+            IsolatedStartup = environment.IsPortable || environment.Instance is not null,
         };
 
         try

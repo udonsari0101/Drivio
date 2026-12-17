@@ -5,6 +5,8 @@ using Drivio.Core.Drives;
 using Drivio.Core.Engine;
 using Drivio.Core.Security;
 using Drivio.Core.Settings;
+using ClientState = Drivio.Ipc.Client.EngineConnectionState;
+using EngineClient = Drivio.Ipc.Client.EngineClient;
 
 namespace Drivio.App.Engine;
 
@@ -126,6 +128,9 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
     private long _lastDriveSequence;
     private bool _subscribed;
     private int _connectRunning;
+    private ITimer? _recoveryTimer;
+    private int _recoveryGeneration;
+    private int _recoverySeconds = 15;
     private bool _disposed;
 
     /// <summary>Creates the session; nothing happens until <see cref="StartAsync"/>.</summary>
@@ -232,9 +237,11 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
     /// <summary>Connects to the engine, retrying with the documented pauses. Call on the user-interface thread.</summary>
     /// <param name="cancellationToken">Cancels the attempts.</param>
     /// <returns>A task that completes when the session is connected, refused or unavailable.</returns>
-    public async Task StartAsync(CancellationToken cancellationToken)
+    public Task StartAsync(CancellationToken cancellationToken) => ConnectAsync(cancellationToken, initial: true);
+
+    private async Task ConnectAsync(CancellationToken cancellationToken, bool initial = false, bool manual = false)
     {
-        if (Interlocked.Exchange(ref _connectRunning, 1) != 0)
+        if (_disposed || Interlocked.Exchange(ref _connectRunning, 1) != 0)
         {
             return;
         }
@@ -242,19 +249,28 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
         try
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _stopping.Token);
-            SetConnection(EngineConnectionState.Connecting, null);
+            CancelRecovery();
+            SetConnection(initial || manual ? EngineConnectionState.Connecting : EngineConnectionState.Reconnecting, null);
             for (int attempt = 0; ; attempt++)
             {
-                EngineError? failure = await TryConnectOnceAsync(linked.Token).ConfigureAwait(true);
+                linked.Token.ThrowIfCancellationRequested();
+                EngineError? failure = await TryConnectOnceAsync(linked.Token, manual).ConfigureAwait(true);
                 if (failure is null || ConnectionState == EngineConnectionState.Refused)
                 {
                     return;
                 }
 
-                if (attempt >= _retryDelays.Count)
+                if (Engine is EngineClient { ConnectionState: ClientState.EngineStopped or ClientState.Disposed })
                 {
-                    _logger.LogError("The engine could not be reached after {Attempts} attempts.", attempt + 1);
                     SetConnection(EngineConnectionState.Unavailable, failure);
+                    return;
+                }
+
+                if (!initial || attempt >= _retryDelays.Count)
+                {
+                    _logger.LogWarning("The engine could not be reached after {Attempts} attempts.", attempt + 1);
+                    SetConnection(EngineConnectionState.Unavailable, failure);
+                    ScheduleRecovery(failure);
                     return;
                 }
 
@@ -274,26 +290,37 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
     }
 
     /// <inheritdoc />
-    public async Task RetryAsync()
-    {
-        if (Engine is Drivio.Ipc.Client.EngineClient client && ConnectionState == EngineConnectionState.Unavailable)
-        {
-            try
-            {
-                SetConnection(EngineConnectionState.Connecting, null);
-                await client.ReconnectAsync(_stopping.Token).ConfigureAwait(true);
-                await ReattachAsync().ConfigureAwait(true);
-                return;
-            }
-            catch (EngineException exception)
-            {
-                _logger.LogWarning(exception, "The engine could not be reached again.");
-                SetConnection(EngineConnectionState.Unavailable, exception.Error);
-                return;
-            }
-        }
+    public Task RetryAsync() => ConnectAsync(CancellationToken.None, manual: true);
 
-        await StartAsync(CancellationToken.None).ConfigureAwait(true);
+    // An activation or resume can arrive well before the next timer. Never undo an explicit engine stop.
+    internal void RetryIfPending()
+    {
+        if (!_disposed && _recoveryTimer is not null && Volatile.Read(ref _connectRunning) == 0)
+            _ = ConnectAsync(CancellationToken.None);
+    }
+
+    private void ScheduleRecovery(EngineError error)
+    {
+        if (_disposed || _connector.Kind != EngineSourceKind.Host || _recoveryTimer is not null
+            || error.Kind is not (EngineErrorKind.EngineUnavailable or EngineErrorKind.ConnectionClosed or EngineErrorKind.Timeout)
+            || Engine is EngineClient { ConnectionState: ClientState.EngineStopped or ClientState.Disposed })
+            return;
+
+        int generation = ++_recoveryGeneration;
+        _logger.LogInformation("Checking for the background engine again in {Seconds} seconds.", _recoverySeconds);
+        _recoveryTimer = _time.CreateTimer(_ => _ui.Post(() =>
+        {
+            if (generation == _recoveryGeneration)
+                RetryIfPending();
+        }), null, TimeSpan.FromSeconds(_recoverySeconds), Timeout.InfiniteTimeSpan);
+        _recoverySeconds = Math.Min(120, _recoverySeconds * 2);
+    }
+
+    private void CancelRecovery()
+    {
+        ++_recoveryGeneration;
+        _recoveryTimer?.Dispose();
+        _recoveryTimer = null;
     }
 
     /// <summary>
@@ -354,9 +381,11 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
         _logger.LogWarning(exception, "A call found the engine unreachable ({Kind}).", exception.Kind);
         _ui.Post(() =>
         {
-            if (ConnectionState == EngineConnectionState.Connected)
+            if (!_disposed && ConnectionState == EngineConnectionState.Connected
+                && exception.Kind is EngineErrorKind.EngineUnavailable or EngineErrorKind.ConnectionClosed or EngineErrorKind.Timeout)
             {
                 SetConnection(EngineConnectionState.Reconnecting, exception.Error);
+                ScheduleRecovery(exception.Error);
             }
         });
     }
@@ -397,6 +426,7 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
         }
 
         _disposed = true;
+        CancelRecovery();
         await _stopping.CancelAsync().ConfigureAwait(false);
         IDrivioEngine? engine = Engine;
         if (engine is not null)
@@ -432,7 +462,7 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
         _stopping.Dispose();
     }
 
-    private async Task<EngineError?> TryConnectOnceAsync(CancellationToken cancellationToken)
+    private async Task<EngineError?> TryConnectOnceAsync(CancellationToken cancellationToken, bool manual)
     {
         IDrivioEngine? engine = Engine;
         try
@@ -440,8 +470,18 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
             if (engine is null)
             {
                 engine = await _connector.ConnectAsync(cancellationToken).ConfigureAwait(true);
+                if (_disposed)
+                {
+                    await engine.DisposeAsync().ConfigureAwait(true);
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
                 Subscribe(engine);
                 Engine = engine;
+            }
+            else if (engine is EngineClient client && (client.ConnectionState == ClientState.Unavailable
+                || (manual && client.ConnectionState == ClientState.EngineStopped)))
+            {
+                await client.ReconnectAsync(cancellationToken).ConfigureAwait(true);
             }
 
             EngineHandshake handshake = await engine.Lifetime.AttachAsync(_clientInfo, cancellationToken).ConfigureAwait(true);
@@ -457,6 +497,9 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
 
             await LoadSnapshotAsync(engine, handshake.Status, cancellationToken).ConfigureAwait(true);
             await RegisterInteractionHandlerAsync(engine, cancellationToken).ConfigureAwait(true);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (engine is EngineClient remote && remote.ConnectionState != ClientState.Connected)
+                return EngineError.Create(EngineErrorKind.EngineUnavailable, "The connection changed during startup.");
             _logger.LogInformation(
                 "Attached to the {Source} engine {Version} (instance {Instance}).",
                 _connector.Kind, handshake.Engine.ProductVersion, handshake.Engine.InstanceId);
@@ -518,6 +561,11 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
 
     private void SetConnection(EngineConnectionState state, EngineError? error)
     {
+        if (state is EngineConnectionState.Connected or EngineConnectionState.Refused)
+        {
+            CancelRecovery();
+            _recoverySeconds = 15;
+        }
         bool changed = ConnectionState != state || !Equals(ConnectionError, error);
         ConnectionState = state;
         ConnectionError = error;
@@ -605,7 +653,7 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
 
     private void OnClientConnectionChanged(object? sender, Drivio.Ipc.Client.EngineConnectionStateChangedEventArgs e) => _ui.Post(() =>
     {
-        if (_disposed)
+        if (_disposed || !ReferenceEquals(sender, Engine) || sender is not EngineClient client || client.ConnectionState != e.Current)
         {
             return;
         }
@@ -614,13 +662,26 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
         {
             case Drivio.Ipc.Client.EngineConnectionState.Connected:
                 _logger.LogInformation("The control connection is back (engine restarted: {Restarted}).", e.EngineRestarted);
-                _ = ReattachAsync();
+                if (ConnectionState != EngineConnectionState.Connected)
+                    _ = ConnectAsync(CancellationToken.None);
                 break;
             case Drivio.Ipc.Client.EngineConnectionState.Reconnecting:
+                CancelRecovery();
                 SetConnection(EngineConnectionState.Reconnecting, e.Error);
                 break;
             case Drivio.Ipc.Client.EngineConnectionState.Unavailable:
+                if (e.Error?.Kind is EngineErrorKind.ProtocolVersionMismatch or EngineErrorKind.TooManyClients)
+                {
+                    SetConnection(EngineConnectionState.Refused, e.Error);
+                    break;
+                }
+
+                EngineError failure = e.Error ?? EngineError.Create(EngineErrorKind.EngineUnavailable, "The engine cannot be reached.");
+                SetConnection(EngineConnectionState.Unavailable, failure);
+                ScheduleRecovery(failure);
+                break;
             case Drivio.Ipc.Client.EngineConnectionState.EngineStopped:
+                CancelRecovery();
                 SetConnection(EngineConnectionState.Unavailable, e.Error ?? EngineError.Create(EngineErrorKind.EngineUnavailable, "The engine stopped."));
                 break;
         }
@@ -644,22 +705,14 @@ internal sealed partial class EngineSession : ObservableObject, IEngineSession, 
             _logger.LogWarning("The engine stopped; waiting for it to come back.");
             SetConnection(EngineConnectionState.Reconnecting, null);
         }
-        else if (status.State != EngineReadyState.Stopped && ConnectionState == EngineConnectionState.Reconnecting)
+        else if (status.State != EngineReadyState.Stopped && ConnectionState == EngineConnectionState.Reconnecting
+                 && Engine is not EngineClient)
         {
-            _ = ReattachAsync();
+            _ = ConnectAsync(CancellationToken.None);
         }
         else if (previous.LockState != status.LockState && Engine is { } engine)
         {
             LockStatus = engine.Lock.Status;
-        }
-    }
-
-    private async Task ReattachAsync()
-    {
-        EngineError? failure = await TryConnectOnceAsync(_stopping.Token).ConfigureAwait(true);
-        if (failure is not null && ConnectionState == EngineConnectionState.Reconnecting)
-        {
-            await StartAsync(CancellationToken.None).ConfigureAwait(true);
         }
     }
 

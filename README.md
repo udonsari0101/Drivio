@@ -20,6 +20,8 @@ Choose **Add drive**, select a storage provider, and enter its connection detail
 
 Open **Help** in the connection step for the selected service's setup steps, input fields, and common errors. Double-click a drive in the list to open it in the file manager. A disconnected drive connects first.
 
+If Windows starts Drivio late, open **Settings → General** in the installed app. Enable **Start Drivio with Windows**, then select **Start at sign-in using Windows Task Scheduler**. This runs Drivio under your Windows account. Clear the second option to return to the usual startup list. Enable automatic connection on each drive you want mounted at startup.
+
 **Settings → Update** checks GitHub Releases by default. The installed Windows app can download and verify the matching installer, then open it after Drivio exits. Portable builds and other platforms open the release page. [Releases](https://github.com/udonsari0101/Drivio/releases)
 
 <details>

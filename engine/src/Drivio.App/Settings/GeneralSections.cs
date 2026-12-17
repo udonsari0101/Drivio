@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Drivio.App.Shell.Dialogs;
 using Drivio.Core.Engine;
 using Drivio.Core.Settings;
+using Drivio.Engine.Platform;
 using Drivio.Localization;
 
 namespace Drivio.App.Settings;
@@ -31,7 +32,50 @@ internal sealed partial class GeneralSection : SettingsSection
 
     /// <summary>True when the start-up entry exists but the user switched it off in the Windows start-up apps list.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLogonTaskDisabled))]
+    [NotifyPropertyChangedFor(nameof(IsRunDisabled))]
     public partial bool IsStartupDisabledInWindows { get; private set; }
+
+    public bool CanSelectLogonTask => Services.UpdateInstaller?.IsInstalledApp == true;
+
+    public bool IsLogonTaskDisabled => IsStartupDisabledInWindows && UsesLogonTask;
+    public bool IsRunDisabled => IsStartupDisabledInWindows && !UsesLogonTask;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLogonTaskDisabled))]
+    [NotifyPropertyChangedFor(nameof(IsRunDisabled))]
+    public partial bool UsesLogonTask { get; private set; }
+
+    [ObservableProperty]
+    public partial bool LogonTaskFailed { get; private set; }
+
+    [ObservableProperty]
+    public partial bool CanChangeStartup { get; private set; } = true;
+
+    [RelayCommand]
+    private async Task ToggleLogonTaskAsync()
+    {
+        if (!CanSelectLogonTask || !StartWithWindows)
+            return;
+        CanChangeStartup = false;
+        LogonTaskFailed = false;
+        try
+        {
+            bool next = !UsesLogonTask;
+            await Task.Run(() => RegistryAutostartRegistration.ForCurrentInstallation().UseLogonTask(next)).ConfigureAwait(true);
+            UsesLogonTask = next;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
+        {
+            Logger.LogWarning(ex, "The Windows sign-in method could not be changed.");
+            LogonTaskFailed = true;
+            OnPropertyChanged(nameof(UsesLogonTask));
+        }
+        finally
+        {
+            CanChangeStartup = true;
+        }
+    }
 
     /// <summary>Open File Explorer at the drive after the user connected it.</summary>
     [ObservableProperty]
@@ -64,8 +108,14 @@ internal sealed partial class GeneralSection : SettingsSection
         try
         {
             AutostartState state = await engine.Settings.GetAutostartStateAsync(cancellationToken).ConfigureAwait(true);
+            UsesLogonTask = CanSelectLogonTask && RegistryAutostartRegistration.ForCurrentInstallation().UsesLogonTask;
             IsStartupDisabledInWindows = state == AutostartState.DisabledInWindows;
             Load(Editor.Current);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Logger.LogWarning(ex, "The Windows sign-in method could not be read.");
+            LogonTaskFailed = true;
         }
         catch (EngineException exception)
         {

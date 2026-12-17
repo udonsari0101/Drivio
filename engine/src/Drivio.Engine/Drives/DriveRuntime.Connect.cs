@@ -920,11 +920,15 @@ internal sealed partial class DriveRuntime
         }
 
         bool silent = attempt.UserCancelled || error.IsSilent;
+        // A slow sign-in, network adapter or file-system driver can outlast the first background attempt.
+        // Keep the regular reconnect backoff for these timeouts. Interactive prompts must still end.
+        bool backgroundTimeout = attempt.WatchdogFired && error.Kind == EngineErrorKind.Timeout
+            && !attempt.Interactive && (attempt.FromReconnect || attempt.Options.Origin == DriveCommandOrigin.Automatic);
         DriveTrigger trigger = silent
             ? DriveTrigger.CancelRequested
             : attempt.PreserveConnectionOnFailure
                 ? DriveTrigger.SignInRejected
-            : attempt.WatchdogFired || error.Kind == EngineErrorKind.PromptTimeout
+            : (attempt.WatchdogFired && !backgroundTimeout) || error.Kind == EngineErrorKind.PromptTimeout
                 ? DriveTrigger.ConnectFailed
                 : error.StorageKind == StorageErrorKind.InteractionRequired
                     // Nobody can be asked: the drive waits for a sign-in instead of failing (interactions contract).

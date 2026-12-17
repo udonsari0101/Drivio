@@ -763,7 +763,8 @@ public sealed partial class EngineClient : IDrivioEngine
         }
 
         await PrefetchAsync(channel, cancellationToken).ConfigureAwait(false);
-        SetState(EngineConnectionState.Connected, restarted, error: null);
+        cancellationToken.ThrowIfCancellationRequested();
+        SetState(EngineConnectionState.Connected, restarted, error: null, attached: channel);
         EngineStatus attachedStatus = _status;
         Post(new ActionItem(() => _lifetime.RaiseStatusChanged(attachedStatus)));
     }
@@ -817,11 +818,15 @@ public sealed partial class EngineClient : IDrivioEngine
         }
     };
 
-    private void SetState(EngineConnectionState state, bool engineRestarted, EngineError? error)
+    private void SetState(EngineConnectionState state, bool engineRestarted, EngineError? error, ClientChannel? attached = null)
     {
         EngineConnectionState previous;
         lock (_gate)
         {
+            // Optional prefetch failures are ignored, but the channel itself may have gone away during
+            // prefetch. Never overwrite the loss notification with a stale Connected transition.
+            if (attached is not null && (!ReferenceEquals(_channel, attached) || !attached.IsOpen))
+                throw new EngineException(EngineError.Create(EngineErrorKind.EngineUnavailable, "The engine disconnected during startup."));
             previous = _state;
             if (previous == EngineConnectionState.Disposed || (previous == state && !engineRestarted))
             {

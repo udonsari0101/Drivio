@@ -67,7 +67,12 @@ internal partial class App : Application
         ApplyTheme(AppTheme.System);
         SystemEvents.UserPreferenceChanged += OnWindowsPreferenceChanged;
         SystemEvents.SessionSwitch += OnWindowsSessionSwitch;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
+        // Check Explorer integration while WPF builds the window. The engine reads it during startup.
+        CancellationToken stopping = _stopping.Token;
+        Task shellReady = Task.Run(() => AppShellRegistration.RegisterIfInstalledAsync(
+            _context.Plan, _context.Environment.BaseDirectory, _logger, stopping));
         var presentationLanguage = _context.Plan.Culture;
         var window = new MainWindow();
         window.PreviewKeyDown += OnRenderingRecoveryKeyDown;
@@ -80,6 +85,7 @@ internal partial class App : Application
 
         EngineSession session = _services.GetRequiredService<EngineSession>();
         session.SettingsChanged += OnAppSettingsChanged;
+        session.ConnectionChanged += OnConnectionChanged;
         session.SetInteractionHandler(_services.GetRequiredService<ShellInteractionHandler>());
         session.PresentationChanged += (_, value) => _ = presentation.ApplyAsync(value, _stopping.Token);
 
@@ -97,10 +103,19 @@ internal partial class App : Application
             host.ShowMainWindow();
         }
 
-        _ = StartAsync(session, host);
+        _ = StartAsync(session, host, shellReady);
         if (_services.GetRequiredService<UpdateInstallCoordinator>().IsInstalledApp
             && Version.TryParse(_context.Environment.ProductVersion, out var installedVersion))
         {
+            // Only offer crash/hang recovery. Reboots and installer launches have their own user choices.
+            if (!_context.Plan.CommandLine.Automation && _context.Plan.Engine == EngineSourceKind.Host)
+            {
+                const uint noPatchOrReboot = 0x4 | 0x8;
+                int result = Interop.NativeMethods.RegisterApplicationRestart(
+                    _context.Plan.ShowWindow ? string.Empty : "--background", noPatchOrReboot);
+                if (result < 0)
+                    _logger.LogWarning("Windows restart registration failed (HRESULT {Result}).", result);
+            }
             _ = Task.Run(() => UpdateStageCleanup.Reclaim(System.IO.Path.GetTempPath(), installedVersion, DateTime.UtcNow));
         }
 #if DEBUG
@@ -152,9 +167,13 @@ internal partial class App : Application
         _stopping.Cancel();
         SystemEvents.UserPreferenceChanged -= OnWindowsPreferenceChanged;
         SystemEvents.SessionSwitch -= OnWindowsSessionSwitch;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _context.SingleInstance.Activated -= OnActivated;
         if (_services?.GetService<EngineSession>() is { } session)
+        {
             session.SettingsChanged -= OnAppSettingsChanged;
+            session.ConnectionChanged -= OnConnectionChanged;
+        }
         if (_services is not null)
         {
             AppComposition.DisposeAtExit(_services, SessionCloseAllowance, _logger);
@@ -165,16 +184,21 @@ internal partial class App : Application
         updateInstaller?.LaunchAfterExit();
     }
 
-    private async Task StartAsync(EngineSession session, ShellHost host)
+    private void OnConnectionChanged(object? sender, EventArgs e)
     {
-        await AppShellRegistration.RegisterIfInstalledAsync(
-            _context.Plan, _context.Environment.BaseDirectory, _logger, _stopping.Token).ConfigureAwait(true);
-        await session.StartAsync(_stopping.Token).ConfigureAwait(true);
-        if (session.Engine is { } engine)
+        if (sender is EngineSession { ConnectionState: EngineConnectionState.Connected, Engine: { } engine })
         {
             ApplyLoggingSettings(engine.Settings.Current.Logging);
             ApplyTheme(engine.Settings.Current.Appearance.Theme);
         }
+    }
+
+    private async Task StartAsync(EngineSession session, ShellHost host, Task shellReady)
+    {
+        await shellReady.ConfigureAwait(true);
+        if (_stopping.IsCancellationRequested)
+            return;
+        await session.StartAsync(_stopping.Token).ConfigureAwait(true);
         AppCommand command = _context.Plan.InitialCommand;
         if (command.Kind is not AppCommandKind.None and not AppCommandKind.Show && session.ConnectionState == EngineConnectionState.Connected)
         {
@@ -202,6 +226,7 @@ internal partial class App : Application
         _logger.LogInformation("Second launch {ProcessId} asks for {Command}.", request.ProcessId, request.Command.Kind);
         Task<ActivationResponse> answer = Dispatcher.InvokeAsync(() =>
         {
+            _services!.GetRequiredService<EngineSession>().RetryIfPending();
             ShellHost host = _services!.GetRequiredService<ShellHost>();
             return host.ExecuteAsync(request.Command, request.Background);
         }).Task.Unwrap();
@@ -217,8 +242,27 @@ internal partial class App : Application
             _ = Dispatcher.BeginInvoke(() => ApplyTheme(AppTheme.System));
     }
 
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+            WakePendingConnection();
+    }
+
+    private void WakePendingConnection()
+    {
+        if (!Dispatcher.HasShutdownStarted)
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                if (!_stopping.IsCancellationRequested)
+                    _services?.GetService<EngineSession>()?.RetryIfPending();
+            });
+    }
+
     private void OnWindowsSessionSwitch(object? sender, SessionSwitchEventArgs e)
     {
+        if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.RemoteConnect or SessionSwitchReason.ConsoleConnect)
+            WakePendingConnection();
+
         if (e.Reason is not (SessionSwitchReason.RemoteConnect or SessionSwitchReason.SessionRemoteControl)
             || Dispatcher.HasShutdownStarted)
         {
