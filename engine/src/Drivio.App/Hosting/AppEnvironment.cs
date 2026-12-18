@@ -39,6 +39,9 @@ internal sealed record AppEnvironment
     /// <summary>Whether the process is using an independent portable installation.</summary>
     public bool IsPortable { get; init; }
 
+    /// <summary>Whether this run uses an alternate profile instead of the installed user's data.</summary>
+    public bool HasCustomDataRoot { get; init; }
+
     /// <summary>Gathers the facts for a command line.</summary>
     /// <param name="commandLine">The parsed command line; must be valid.</param>
     /// <param name="instance">The instance name in force (the command line's, or the one the start plan chose).</param>
@@ -69,6 +72,7 @@ internal sealed record AppEnvironment
             BaseDirectory = AppContext.BaseDirectory,
             Instance = instance,
             IsPortable = isPortable,
+            HasCustomDataRoot = !string.IsNullOrWhiteSpace(dataRootOverride),
         };
     }
 

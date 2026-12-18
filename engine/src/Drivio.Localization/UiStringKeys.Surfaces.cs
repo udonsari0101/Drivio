@@ -1105,6 +1105,15 @@ public static partial class UiStringKeys
         /// <summary>Button that suppresses future notices for the version found by the last check.</summary>
         public const string UpdateSkipVersion = "ui.settings.update.skip.version";
 
+        /// <summary>Opt in to installation on a normal user exit.</summary>
+        public const string UpdateInstallOnExit = "ui.settings.update.install.on.exit";
+
+        /// <summary>Explains the eligible feed, exit and Windows approval.</summary>
+        public const string UpdateInstallOnExitHint = "ui.settings.update.install.on.exit.hint";
+
+        /// <summary>Ready-to-install status. Argument: version.</summary>
+        public const string UpdateReadyOnExit = "ui.settings.update.ready.on.exit";
+
         /// <summary>Caption of the choice of how often updates are looked for; the chosen interval follows it.</summary>
         public const string UpdateInterval = "ui.settings.update.interval";
 
@@ -1154,7 +1163,7 @@ public static partial class UiStringKeys
             ApplicationsDialogTitle, ApplicationsRemoveConfirm, ApplicationsSecretStored, ApplicationsOptional,
             GoogleDesktopJsonHint, GoogleOpenClients, GoogleOpenAudience, GoogleOpenGuide, GoogleImportJson, GoogleJsonFiles,
             GoogleJsonInvalid, GoogleJsonUnreadable, GoogleOpenFailed, GoogleImportInProgress,
-            UpdateLastChecked, UpdateSkipVersion,
+            UpdateLastChecked, UpdateSkipVersion, UpdateInstallOnExit, UpdateInstallOnExitHint, UpdateReadyOnExit,
             UpdateInterval, UpdateDownloadInstall, UpdateCancelDownload, UpdateConfirm, UpdateDownloading,
             UpdateVerifying, UpdateCancelled, UpdateFailed, UpdateExitCancelled,
             LockSetPin, LockRemovePin, SaveFailed, Index,

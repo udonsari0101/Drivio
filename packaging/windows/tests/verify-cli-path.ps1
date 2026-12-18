@@ -76,13 +76,15 @@ try {
     if ((MachinePath) -cne $manual) { throw 'A manually registered path was changed.' }
     $system.SetValue('Path', $original, $kind)
 
-    # Exercise the bootstrapper's registry search and checkbox default too.
-    Install /i $upgrade 'DRIVIO_INSTALL_CLI_PATH=0'
+    # Exercise the same unattended upgrade as a clean app exit, including a non-default location.
+    Install /i $upgrade "DRIVIO_INSTALL_CLI_PATH=0 INSTALLFOLDER=""$custom"""
     Check 0 0 $false
     $setup = (Get-ChildItem (Split-Path $Msi) -Filter 'Drivio-Setup-*.exe').FullName
     $setupLog = Join-Path $env:RUNNER_TEMP 'drivio-bundle-path.log'
-    $p = Start-Process $setup -WindowStyle Hidden -Wait -PassThru -ArgumentList "/install /quiet /norestart /log ""$setupLog"""
+    $p = Start-Process $setup -WindowStyle Hidden -PassThru -ArgumentList "/install /passive /norestart /log ""$setupLog"""
+    if (!$p.WaitForExit(300000)) { throw 'Passive update did not finish in five minutes.' }
     if ($p.ExitCode -notin 0,3010) { throw "Bundle install failed with $($p.ExitCode)" }
+    if ((Get-ItemProperty $key).ApplicationPath -ne (Join-Path $custom 'Drivio.App.exe')) { throw 'Update changed install location.' }
     Check 0 0 $false
     $p = Start-Process $setup -WindowStyle Hidden -Wait -PassThru -ArgumentList '/uninstall /quiet /norestart'
     if ($p.ExitCode -notin 0,3010) { throw "Bundle removal failed with $($p.ExitCode)" }

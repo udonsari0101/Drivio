@@ -182,7 +182,7 @@ internal sealed class VerifiedUpdateDownloader(HttpMessageHandler? handler = nul
 /// <summary>A verified download that can be rechecked just before it is launched.</summary>
 internal sealed record StagedUpdateInstaller(string DirectoryPath, string FilePath, string Sha256)
 {
-    internal bool LaunchVerified()
+    internal bool LaunchVerified(bool automatic = false)
     {
         try
         {
@@ -196,6 +196,7 @@ internal sealed record StagedUpdateInstaller(string DirectoryPath, string FilePa
             using System.Diagnostics.Process? process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(FilePath)
             {
                 UseShellExecute = true,
+                Arguments = automatic ? "/install /passive /norestart" : string.Empty,
                 WorkingDirectory = DirectoryPath,
             });
             return process is not null;

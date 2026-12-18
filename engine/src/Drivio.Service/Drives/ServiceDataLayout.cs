@@ -103,7 +103,7 @@ public sealed class ServiceDataLayout
         {
             General = settings.General with { StartWithWindows = false, OpenFileManagerOnConnect = false, OpenFileManagerOnAutomaticConnect = false },
             Lock = new LockSettings(),
-            Update = settings.Update with { CheckAutomatically = false },
+            Update = settings.Update with { CheckAutomatically = false, InstallOnExit = false, AvailableVersion = null },
             Language = settings.Language with { CustomLanguageFile = null },
         };
     }

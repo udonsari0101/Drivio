@@ -207,14 +207,14 @@ public sealed partial class SettingsService
         UpdateCheckResult result = await _updateChecker.CheckAsync(cancellationToken).ConfigureAwait(false);
         if (result.FailureKey is null)
         {
-            await RecordUpdateCheckAsync(_time.GetUtcNow()).ConfigureAwait(false);
+            await RecordUpdateCheckAsync(_time.GetUtcNow(), result).ConfigureAwait(false);
         }
 
         return result;
     }
 
     /// <summary>Stores when the last update check completed. Allowed while locked; the clients learn it when the lock opens.</summary>
-    private async ValueTask RecordUpdateCheckAsync(DateTimeOffset completedUtc)
+    private async ValueTask RecordUpdateCheckAsync(DateTimeOffset completedUtc, UpdateCheckResult check)
     {
         await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
@@ -225,7 +225,14 @@ public sealed partial class SettingsService
                 return;
             }
 
-            AppSettings candidate = _current with { Update = _current.Update with { LastCheckedUtc = completedUtc } };
+            AppSettings candidate = _current with
+            {
+                Update = _current.Update with
+                {
+                    LastCheckedUtc = completedUtc,
+                    AvailableVersion = check is { IsUpToDate: false, InstallerAsset: not null } ? check.LatestVersion : null,
+                },
+            };
             SettingsUpdateResult result = await ApplyCoreAsync(candidate, allowLockChange: false, onApplied: null, CancellationToken.None).ConfigureAwait(false);
             if (!result.Succeeded)
             {
@@ -319,7 +326,8 @@ public sealed partial class SettingsService
             }
 
             TimeSpan interval = TimeSpan.FromHours(Math.Clamp(update.IntervalHours, UpdateSettings.MinIntervalHours, UpdateSettings.MaxIntervalHours));
-            TimeSpan due = update.LastCheckedUtc is { } last ? last + interval - _time.GetUtcNow() : TimeSpan.Zero;
+            DateTimeOffset now = _time.GetUtcNow();
+            TimeSpan due = update.LastCheckedUtc is { } last && last <= now ? interval - (now - last) : TimeSpan.Zero;
             if (due < _firstUpdateCheckDelay)
             {
                 due = _firstUpdateCheckDelay;

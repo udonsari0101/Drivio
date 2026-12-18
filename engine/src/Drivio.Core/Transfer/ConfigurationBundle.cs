@@ -293,7 +293,7 @@ public static class BundleRules
         {
             Revision = 0,
             Lock = new LockSettings(),
-            Update = settings.Update with { LastCheckedUtc = null },
+            Update = settings.Update with { LastCheckedUtc = null, AvailableVersion = null, InstallOnExit = false },
         };
     }
 
@@ -347,7 +347,7 @@ public static class BundleRules
             SchemaVersion = SettingsSchema.CurrentVersion,
             Revision = current.Revision,
             Lock = current.Lock,
-            Update = imported.Update with { LastCheckedUtc = current.Update.LastCheckedUtc },
+            Update = imported.Update with { LastCheckedUtc = current.Update.LastCheckedUtc, AvailableVersion = null, InstallOnExit = false },
         };
     }
 

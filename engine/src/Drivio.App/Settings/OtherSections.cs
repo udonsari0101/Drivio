@@ -33,7 +33,14 @@ internal sealed partial class UpdateSection : SettingsSection
 
     /// <summary>Check by itself every <see cref="IntervalHours"/>.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEnableInstallOnExit))]
     public partial bool CheckAutomatically { get; set; }
+
+    [ObservableProperty]
+    public partial bool InstallOnExit { get; set; }
+
+    public bool ShowInstallOnExit => Services.UpdateInstaller?.IsInstalledApp == true;
+    public bool CanEnableInstallOnExit => CheckAutomatically && !IncludePrereleases && AutomaticUpdate.Official(FeedAddress);
 
     /// <summary>The intervals to choose from.</summary>
     [ObservableProperty]
@@ -45,10 +52,12 @@ internal sealed partial class UpdateSection : SettingsSection
 
     /// <summary>Count pre-releases as newer versions.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEnableInstallOnExit))]
     public partial bool IncludePrereleases { get; set; }
 
     /// <summary>The HTTPS release feed chosen by the user; empty to disable checks without an environment feed.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEnableInstallOnExit))]
     public partial string FeedAddress { get; set; } = string.Empty;
 
     /// <summary>The result sentence of the last check; empty before one.</summary>
@@ -79,6 +88,7 @@ internal sealed partial class UpdateSection : SettingsSection
     public override void RefreshTexts()
     {
         Refresh(Intervals);
+        RefreshAutomaticStatus();
         UpdateTexts(Editor.Current);
     }
 
@@ -90,20 +100,41 @@ internal sealed partial class UpdateSection : SettingsSection
         Show(Intervals, update.IntervalHours, () => BuildIntervals(update.IntervalHours), list => Intervals = list, value => IntervalHours = value, nameof(IntervalHours));
         IncludePrereleases = update.IncludePrereleases;
         FeedAddress = update.FeedAddress ?? string.Empty;
+        InstallOnExit = update.InstallOnExit && CanEnableInstallOnExit;
         UpdateTexts(settings);
     }
 
     partial void OnCheckAutomaticallyChanged(bool value) =>
-        _ = Change(settings => settings with { Update = settings.Update with { CheckAutomatically = value } });
+        _ = Change(settings => settings with { Update = settings.Update with
+            { CheckAutomatically = value, InstallOnExit = value && settings.Update.InstallOnExit } });
+
+    partial void OnInstallOnExitChanged(bool value)
+    {
+        if (!IsLoading && (!value || (ShowInstallOnExit && CanEnableInstallOnExit)))
+            _ = SetInstallOnExitAsync(value);
+    }
+
+    private async Task SetInstallOnExitAsync(bool value)
+    {
+        SettingsChangeOutcome outcome = await Change(settings => settings with
+        {
+            Update = settings.Update with { InstallOnExit = value },
+        }).ConfigureAwait(true);
+        if (outcome == SettingsChangeOutcome.Applied && value && InstallOnExit && CanCheck())
+            await CheckAsync().ConfigureAwait(true);
+    }
 
     partial void OnIntervalHoursChanged(int value) =>
         _ = Change(settings => settings with { Update = settings.Update with { IntervalHours = value } });
 
     partial void OnIncludePrereleasesChanged(bool value) =>
-        _ = Change(settings => settings with { Update = settings.Update with { IncludePrereleases = value } });
+        _ = Change(settings => settings with { Update = settings.Update with
+            { IncludePrereleases = value, InstallOnExit = !value && settings.Update.InstallOnExit, AvailableVersion = null } });
 
     partial void OnFeedAddressChanged(string value) =>
-        _ = Change(settings => settings with { Update = settings.Update with { FeedAddress = string.IsNullOrWhiteSpace(value) ? null : value.Trim() } });
+        _ = Change(settings => settings with { Update = settings.Update with
+            { FeedAddress = string.IsNullOrWhiteSpace(value) ? null : value.Trim(), AvailableVersion = null,
+              InstallOnExit = AutomaticUpdate.Official(value) && settings.Update.InstallOnExit } });
 
     private bool CanCheck() => !IsChecking && !IsDownloading;
 

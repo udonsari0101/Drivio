@@ -33,7 +33,14 @@ internal static partial class UpdateStageCleanup
                     if (entries is not [FileInfo file] || (file.Attributes & FileAttributes.ReparsePoint) != 0
                         || file.LastWriteTimeUtc > cutoff) continue;
                     Match name = InstallerName().Match(file.Name);
-                    if (!name.Success || !Version.TryParse(name.Groups[1].Value, out var version) || version > installed) continue;
+                    if (!name.Success || !Version.TryParse(name.Groups[1].Value, out var version)) continue;
+                    // A cancelled elevation prompt or an interrupted app can leave an uninstalled download.
+                    // The updater never trusts or reuses a stage from another run.
+                    if (version > installed)
+                    {
+                        cutoff = utcNow.AddDays(-7);
+                        if (stage.LastWriteTimeUtc > cutoff || file.LastWriteTimeUtc > cutoff) continue;
+                    }
 
                     if (!TryDeleteFile(file, cutoff, out long length)) continue;
                     bytes += length;

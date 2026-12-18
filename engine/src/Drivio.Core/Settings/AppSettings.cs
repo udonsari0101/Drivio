@@ -410,10 +410,15 @@ public sealed record UpdateSettings
     /// <summary>
     /// When true, the application looks for a newer release on its own every <see cref="IntervalHours"/>
     /// and shows a notice when there is one. Default false: a check happens only when the user presses
-    /// "check for updates" (on the settings page or in the notification-area menu). The application never
-    /// downloads or installs anything by itself.
+    /// "check for updates" (on the settings page or in the notification-area menu).
     /// </summary>
     public bool CheckAutomatically { get; init; }
+
+    /// <summary>Explicit opt-in on this PC to prepare official stable updates and install at a clean user exit.</summary>
+    public bool InstallOnExit { get; init; }
+
+    /// <summary>Version hint from the last successful check. Never used as a download address or proof of integrity.</summary>
+    public string? AvailableVersion { get; init; }
 
     /// <summary>Hours between two automatic checks. Default 24. <see cref="MinIntervalHours"/> to <see cref="MaxIntervalHours"/>.</summary>
     public int IntervalHours { get; init; } = 24;

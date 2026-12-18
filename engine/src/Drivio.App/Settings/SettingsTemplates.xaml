@@ -619,6 +619,20 @@
                           AutomationProperties.AutomationId="Settings_Update_Interval"
                           AutomationProperties.Name="{loc:Text ui.settings.update.interval}" />
                 <TextBlock Style="{StaticResource Drivio.Settings.Error}" Text="{Binding Errors[update.intervalHours]}" />
+                <StackPanel Visibility="{Binding ShowInstallOnExit, Converter={StaticResource Drivio.BoolToVisibility}}">
+                    <CheckBox Margin="0,8,0,0"
+                              Style="{StaticResource Drivio.Settings.Check}"
+                              IsEnabled="{Binding CanEnableInstallOnExit}"
+                              IsChecked="{Binding InstallOnExit}"
+                              Content="{loc:Text ui.settings.update.install.on.exit}"
+                              AutomationProperties.AutomationId="Settings_Update_InstallOnExit" />
+                    <TextBlock Style="{StaticResource Drivio.Settings.Hint}" TextWrapping="Wrap"
+                               Text="{loc:Text ui.settings.update.install.on.exit.hint}" />
+                    <TextBlock Style="{StaticResource Drivio.Settings.Hint}" TextWrapping="Wrap"
+                               Text="{Binding AutomaticStatus}"
+                               Visibility="{Binding AutomaticStatus, Converter={x:Static settings:TextVisibilityConverter.Instance}}"
+                               AutomationProperties.AutomationId="Settings_Update_AutomaticStatus" />
+                </StackPanel>
             </StackPanel>
             <CheckBox Style="{StaticResource Drivio.Settings.Check}"
                       IsChecked="{Binding IncludePrereleases}"

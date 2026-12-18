@@ -12,6 +12,40 @@ internal sealed partial class UpdateSection
     private readonly VerifiedUpdateDownloader _downloader = new();
     private CancellationTokenSource? _downloadCancellation;
 
+    [ObservableProperty]
+    public partial string AutomaticStatus { get; private set; } = string.Empty;
+
+    public override Task InitializeAsync(CancellationToken cancellationToken)
+    {
+        if (Services.UpdateInstaller?.Automatic is { } automatic)
+        {
+            automatic.Changed -= OnAutomaticChanged;
+            automatic.Changed += OnAutomaticChanged;
+            RefreshAutomaticStatus();
+        }
+        return Task.CompletedTask;
+    }
+
+    private void OnAutomaticChanged(object? sender, EventArgs args) => RefreshAutomaticStatus();
+
+    private void RefreshAutomaticStatus()
+    {
+        AutomaticUpdate? automatic = Services.UpdateInstaller?.Automatic;
+        AutomaticStatus = automatic switch
+        {
+            { Ready: true } => Localizer.Format(UiStringKeys.Settings.UpdateReadyOnExit, automatic.VersionHint!),
+            { Failed: true } => Localizer[UiStringKeys.Settings.UpdateFailed],
+            { Busy: true } => Localizer.Format(UiStringKeys.Settings.UpdateDownloading, automatic.Percent),
+            _ => string.Empty,
+        };
+        if (automatic?.Offer is { } offer && _result != offer)
+        {
+            _result = offer;
+            UpdateTexts(Editor.Current);
+        }
+        DownloadAndInstallCommand.NotifyCanExecuteChanged();
+    }
+
     /// <summary>Whether a verified Setup asset is available for this installed app and architecture.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(DownloadAndInstallCommand))]
@@ -33,7 +67,8 @@ internal sealed partial class UpdateSection
         && Services.UpdateInstaller?.IsInstalledApp == true
         && VerifiedUpdateDownloader.IsTrustedAsset(asset);
 
-    private bool CanInstall() => CanInstallUpdate && !IsChecking && !IsDownloading;
+    private bool CanInstall() => CanInstallUpdate && !IsChecking && !IsDownloading
+        && Services.UpdateInstaller?.Automatic.Busy != true;
 
     /// <summary>Confirms, downloads, verifies, and exits through the regular drive shutdown before installer launch.</summary>
     [RelayCommand(CanExecute = nameof(CanInstall))]
@@ -50,7 +85,7 @@ internal sealed partial class UpdateSection
             Localizer[UiStringKeys.Settings.UpdateDownloadInstall],
             Localizer.Format(UiStringKeys.Settings.UpdateConfirm, _result?.LatestVersion ?? string.Empty),
             Localizer[UiStringKeys.Settings.UpdateDownloadInstall]).ConfigureAwait(true);
-        if (!confirmed || IsDownloading)
+        if (!confirmed || !CanInstall() || _result?.InstallerAsset != asset)
         {
             return;
         }
@@ -64,7 +99,8 @@ internal sealed partial class UpdateSection
             var progress = new Progress<long>(received =>
                 InstallStatusText = Localizer.Format(UiStringKeys.Settings.UpdateDownloading,
                     Math.Clamp(received * 100 / asset.Size, 0, 100)));
-            StagedUpdateInstaller stage = await _downloader.DownloadAsync(asset, progress, cancellation.Token).ConfigureAwait(true);
+            StagedUpdateInstaller stage = installer.Automatic.Take(asset)
+                ?? await _downloader.DownloadAsync(asset, progress, cancellation.Token).ConfigureAwait(true);
             if (cancellation.IsCancellationRequested)
             {
                 stage.Delete();
@@ -102,5 +138,10 @@ internal sealed partial class UpdateSection
     private void CancelDownload() => _downloadCancellation?.Cancel();
 
     /// <inheritdoc />
-    public override void Close() => _downloadCancellation?.Cancel();
+    public override void Close()
+    {
+        _downloadCancellation?.Cancel();
+        if (Services.UpdateInstaller?.Automatic is { } automatic)
+            automatic.Changed -= OnAutomaticChanged;
+    }
 }

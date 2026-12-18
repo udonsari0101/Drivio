@@ -39,6 +39,7 @@ internal partial class App : Application
     private Theme? _darkTheme;
     private Theme? _lightTheme;
     private AppTheme _selectedTheme = AppTheme.System;
+    private AutomaticUpdate? _autoUpdate;
 
     /// <summary>Creates the application.</summary>
     /// <param name="context">What the process started with.</param>
@@ -103,13 +104,15 @@ internal partial class App : Application
             host.ShowMainWindow();
         }
 
-        _ = StartAsync(session, host, shellReady);
-        if (_services.GetRequiredService<UpdateInstallCoordinator>().IsInstalledApp
+        UpdateInstallCoordinator installer = _services.GetRequiredService<UpdateInstallCoordinator>();
+        if (installer.IsInstalledApp
             && Version.TryParse(_context.Environment.ProductVersion, out var installedVersion))
         {
             // Only offer crash/hang recovery. Reboots and installer launches have their own user choices.
             if (!_context.Plan.CommandLine.Automation && _context.Plan.Engine == EngineSourceKind.Host)
             {
+                _autoUpdate = installer.Automatic;
+                host.UserExited += installer.OnUserExit;
                 const uint noPatchOrReboot = 0x4 | 0x8;
                 int result = Interop.NativeMethods.RegisterApplicationRestart(
                     _context.Plan.ShowWindow ? string.Empty : "--background", noPatchOrReboot);
@@ -118,6 +121,7 @@ internal partial class App : Application
             }
             _ = Task.Run(() => UpdateStageCleanup.Reclaim(System.IO.Path.GetTempPath(), installedVersion, DateTime.UtcNow));
         }
+        _ = StartAsync(session, host, shellReady);
 #if DEBUG
         DebugFaultInjector.Arm(window);
 #endif
@@ -134,6 +138,7 @@ internal partial class App : Application
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         base.OnSessionEnding(e);
+        if (!e.Cancel) _autoUpdate?.Stop();
         _logger.LogInformation("Windows session ends ({Reason}).", e.ReasonSessionEnding);
         if (_services?.GetService<EngineSession>()?.Engine is { } engine)
         {
@@ -164,6 +169,7 @@ internal partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         UpdateInstallCoordinator? updateInstaller = _services?.GetService<UpdateInstallCoordinator>();
+        _autoUpdate?.Stop();
         _stopping.Cancel();
         SystemEvents.UserPreferenceChanged -= OnWindowsPreferenceChanged;
         SystemEvents.SessionSwitch -= OnWindowsSessionSwitch;
@@ -190,6 +196,8 @@ internal partial class App : Application
         {
             ApplyLoggingSettings(engine.Settings.Current.Logging);
             ApplyTheme(engine.Settings.Current.Appearance.Theme);
+            if (_autoUpdate is not null)
+                _ = _autoUpdate.ObserveAsync(engine.Settings.Current.Update);
         }
     }
 
@@ -209,6 +217,8 @@ internal partial class App : Application
 
     private void OnAppSettingsChanged(object? sender, AppSettingsChangedEventArgs e)
     {
+        if (_autoUpdate is not null && (e.ChangedSections & SettingsSections.Update) != 0)
+            _ = _autoUpdate.ObserveAsync(e.Current.Update);
         if ((e.ChangedSections & SettingsSections.Logging) != 0)
             ApplyLoggingSettings(e.Current.Logging);
         if ((e.ChangedSections & SettingsSections.Appearance) != 0)

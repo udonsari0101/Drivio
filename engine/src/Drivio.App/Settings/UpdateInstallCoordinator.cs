@@ -3,6 +3,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Drivio.App.Hosting;
 using Drivio.App.Shell;
+using Drivio.Core.Engine;
+using Drivio.Core.Settings;
 
 namespace Drivio.App.Settings;
 
@@ -11,6 +13,15 @@ internal sealed class UpdateInstallCoordinator(
     AppEnvironment environment, Func<IShellHost> shellHost, ILogger<UpdateInstallCoordinator> logger)
 {
     private StagedUpdateInstaller? _pending;
+    private bool _automatic;
+    internal AutomaticUpdate Automatic { get; } = new(environment.ProductVersion, logger);
+
+    internal void OnUserExit(UpdateSettings settings, ShutdownResult shutdown)
+    {
+        if (_pending is not null || !IsInstalledApp) return;
+        _pending = Automatic.Finish(settings, shutdown);
+        _automatic = _pending is not null;
+    }
 
     /// <summary>Only a normal per-machine installation at its registered executable may use the in-app installer.</summary>
     internal bool IsInstalledApp => IsRegisteredInstallation(environment);
@@ -55,7 +66,7 @@ internal sealed class UpdateInstallCoordinator(
             return;
         }
 
-        if (!IsInstalledApp || !installer.LaunchVerified())
+        if (!IsInstalledApp || !installer.LaunchVerified(_automatic))
         {
             logger.LogError("The verified update installer could not be started after shutdown.");
             installer.Delete();
@@ -64,7 +75,7 @@ internal sealed class UpdateInstallCoordinator(
 
     private static bool IsRegisteredInstallation(AppEnvironment environment)
     {
-        if (!OperatingSystem.IsWindows() || environment.IsPortable || environment.Instance is not null)
+        if (!OperatingSystem.IsWindows() || environment.IsPortable || environment.Instance is not null || environment.HasCustomDataRoot)
         {
             return false;
         }

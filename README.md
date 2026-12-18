@@ -22,7 +22,11 @@ Open **Help** in the connection step for the selected service's setup steps, inp
 
 If Windows starts Drivio late, open **Settings → General** in the installed app. Enable **Start Drivio with Windows**, then select **Start at sign-in using Windows Task Scheduler**. This runs Drivio under your Windows account. Clear the second option to return to the usual startup list. Enable automatic connection on each drive you want mounted at startup.
 
-**Settings → Update** checks GitHub Releases by default. The installed Windows app can download and verify the matching installer, then open it after Drivio exits. Portable builds and other platforms open the release page. [Releases](https://github.com/udonsari0101/Drivio/releases)
+Check for [new releases](https://github.com/udonsari0101/Drivio/releases) in **Settings → Update**. On Windows, choose **Download and install** to update the installed app immediately. For portable builds and other platforms, use the releases page.
+
+For automatic updates on Windows, turn on automatic checks and **Install updates automatically when I quit Drivio**. Drivio downloads stable releases in the background and verifies the file size and SHA-256 digest. Once uploads finish, choose **Exit** from the tray to install. Hiding the window or shutting down Windows leaves the installation for later. Windows may ask for administrator approval.
+
+Automatic installation uses the default GitHub feed. Selecting pre-releases or a custom feed turns it off. Skipping a version or turning off automatic installation discards the pending download.
 
 <details>
 <summary>Add drive screen</summary>

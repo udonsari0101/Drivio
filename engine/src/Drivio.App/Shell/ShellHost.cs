@@ -114,6 +114,8 @@ internal sealed class ShellHost : IShellHost, IDisposable
     /// <summary>True once an exit has started.</summary>
     public bool IsExiting => _exiting;
 
+    internal event Action<UpdateSettings, ShutdownResult>? UserExited;
+
     /// <summary>The plans of the notices that were presented, newest last (for tests and the self-test).</summary>
     public List<NoticePlan> PresentedNotices { get; } = [];
 
@@ -124,7 +126,9 @@ internal sealed class ShellHost : IShellHost, IDisposable
     public void HideMainWindow() => _window.Hide();
 
     /// <inheritdoc />
-    public async Task<bool> ExitAsync(bool ask = true)
+    public Task<bool> ExitAsync(bool ask = true) => ExitCoreAsync(ask, userExit: ask);
+
+    private async Task<bool> ExitCoreAsync(bool ask, bool userExit)
     {
         if (_exiting)
         {
@@ -146,6 +150,8 @@ internal sealed class ShellHost : IShellHost, IDisposable
                     return false;
                 }
 
+                UpdateSettings? updates = userExit && handling == PendingUploadHandling.Wait && !_session.LockStatus.IsLocked
+                    ? engine.Settings.Current.Update : null;
                 ShutdownResult result = await engine.Lifetime.ShutdownAsync(
                     new ShutdownRequest { Reason = ShutdownReason.UserExit, PendingUploads = handling.Value, Force = true },
                     null,
@@ -157,6 +163,9 @@ internal sealed class ShellHost : IShellHost, IDisposable
                     UpdateTray();
                     return false;
                 }
+
+                if (updates is not null)
+                    UserExited?.Invoke(updates, result);
             }
         }
         catch (EngineException exception)
@@ -237,7 +246,7 @@ internal sealed class ShellHost : IShellHost, IDisposable
                 return Accepted();
 
             case AppCommandKind.Exit:
-                _ = ExitAsync();
+                _ = ExitCoreAsync(ask: true, userExit: false);
                 return Accepted();
 
             case AppCommandKind.DisconnectAll:
