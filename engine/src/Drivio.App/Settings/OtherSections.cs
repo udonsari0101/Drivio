@@ -104,13 +104,17 @@ internal sealed partial class UpdateSection : SettingsSection
         UpdateTexts(settings);
     }
 
-    partial void OnCheckAutomaticallyChanged(bool value) =>
+    partial void OnCheckAutomaticallyChanged(bool value)
+    {
+        if (!IsLoading && !value) InstallOnExit = false;
         _ = Change(settings => settings with { Update = settings.Update with
             { CheckAutomatically = value, InstallOnExit = value && settings.Update.InstallOnExit } });
+    }
 
     partial void OnInstallOnExitChanged(bool value)
     {
-        if (!IsLoading && (!value || (ShowInstallOnExit && CanEnableInstallOnExit)))
+        // A parent option turning this off already saves both values in the same settings change.
+        if (!IsLoading && CanEnableInstallOnExit && (!value || ShowInstallOnExit))
             _ = SetInstallOnExitAsync(value);
     }
 
@@ -127,14 +131,20 @@ internal sealed partial class UpdateSection : SettingsSection
     partial void OnIntervalHoursChanged(int value) =>
         _ = Change(settings => settings with { Update = settings.Update with { IntervalHours = value } });
 
-    partial void OnIncludePrereleasesChanged(bool value) =>
+    partial void OnIncludePrereleasesChanged(bool value)
+    {
+        if (!IsLoading && value) InstallOnExit = false;
         _ = Change(settings => settings with { Update = settings.Update with
             { IncludePrereleases = value, InstallOnExit = !value && settings.Update.InstallOnExit, AvailableVersion = null } });
+    }
 
-    partial void OnFeedAddressChanged(string value) =>
+    partial void OnFeedAddressChanged(string value)
+    {
+        if (!IsLoading && !AutomaticUpdate.Official(value)) InstallOnExit = false;
         _ = Change(settings => settings with { Update = settings.Update with
             { FeedAddress = string.IsNullOrWhiteSpace(value) ? null : value.Trim(), AvailableVersion = null,
               InstallOnExit = AutomaticUpdate.Official(value) && settings.Update.InstallOnExit } });
+    }
 
     private bool CanCheck() => !IsChecking && !IsDownloading;
 
