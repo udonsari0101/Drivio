@@ -20,6 +20,9 @@ function Install([string] $mode, [string] $file, [string] $options = '') {
 function Check([int] $entries, [int] $preference, [bool] $owned) {
     $paths = @((MachinePath) -split ';' | Where-Object { [Environment]::ExpandEnvironmentVariables($_.Trim().Trim('"')).TrimEnd('\') -ieq $folder })
     $marker = Get-ItemProperty $key
+    if (!$marker.ProductCode -or $marker.RestartManagerDisabledFor -ne $marker.ProductCode) {
+        throw 'Missing or stale Restart Manager policy marker for the installed product.'
+    }
     if ($paths.Count -ne $entries -or [int]$marker.CliPathFeature -ne $preference -or [bool]$marker.CliPathOwned -ne $owned) {
         throw "PATH count=$($paths.Count), preference=$([int]$marker.CliPathFeature), owned=$($marker.CliPathOwned). Expected $entries/$preference/$owned."
     }
@@ -76,14 +79,25 @@ try {
     if ((MachinePath) -cne $manual) { throw 'A manually registered path was changed.' }
     $system.SetValue('Path', $original, $kind)
 
-    # Exercise the same unattended upgrade as a clean app exit, including a non-default location.
+    # Simulate the missing policy marker on pre-0.1.33 installs. A standalone major upgrade
+    # must fail before removal, but the guarded Setup EXE must still update this installation.
     Install /i $upgrade "DRIVIO_INSTALL_CLI_PATH=0 INSTALLFOLDER=""$custom"""
     Check 0 0 $false
+    Remove-ItemProperty -LiteralPath $key -Name RestartManagerDisabledFor
+    $blockedLog = Join-Path $env:RUNNER_TEMP 'drivio-legacy-blocked.log'
+    $blocked = Start-Process msiexec -WindowStyle Hidden -Wait -PassThru -ArgumentList "/i ""$Msi"" /qn /norestart /l*v ""$blockedLog"""
+    if ($blocked.ExitCode -ne 1603 -or (Get-ItemProperty $key).ProductCode -ne $newId -or
+        !(Select-String -LiteralPath $blockedLog -SimpleMatch 'To keep Windows Explorer running' -Quiet)) {
+        throw 'Standalone MSI did not safely reject the unguarded legacy upgrade.'
+    }
+
+    # Exercise the same unattended upgrade as a clean app exit, including a non-default location.
     $setup = (Get-ChildItem (Split-Path $Msi) -Filter 'Drivio-Setup-*.exe').FullName
     $setupLog = Join-Path $env:RUNNER_TEMP 'drivio-bundle-path.log'
     $p = Start-Process $setup -WindowStyle Hidden -PassThru -ArgumentList "/install /passive /norestart /log ""$setupLog"""
     if (!$p.WaitForExit(300000)) { throw 'Passive update did not finish in five minutes.' }
     if ($p.ExitCode -notin 0,3010) { throw "Bundle install failed with $($p.ExitCode)" }
+    if ((Get-ItemProperty $key).ProductCode -eq $newId) { throw 'Setup skipped the legacy upgrade.' }
     if ((Get-ItemProperty $key).ApplicationPath -ne (Join-Path $custom 'Drivio.App.exe')) { throw 'Update changed install location.' }
     Check 0 0 $false
     $p = Start-Process $setup -WindowStyle Hidden -Wait -PassThru -ArgumentList '/uninstall /quiet /norestart'

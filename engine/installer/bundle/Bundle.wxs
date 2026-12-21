@@ -153,6 +153,7 @@
 <?endif?>
 
       <MsiPackage Id="Drivio" SourceFile="$(var.Drivio.Msi.TargetPath)" Vital="yes">
+        <MsiProperty Name="DRIVIO_SETUP_GUARDS_RM" Value="1" />
         <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" Condition="WixBundleAction = 6" />
         <MsiProperty Name="DRIVIO_INSTALL_START_MENU" Value="[DRIVIO_INSTALL_START_MENU]" />
         <MsiProperty Name="DRIVIO_INSTALL_DESKTOP_SHORTCUT" Value="[DRIVIO_INSTALL_DESKTOP_SHORTCUT]" />

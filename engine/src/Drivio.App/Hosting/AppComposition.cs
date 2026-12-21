@@ -209,17 +209,24 @@ internal static class AppComposition
     /// <param name="services">The services of the application.</param>
     /// <param name="allowance">The longest wait for the engine session and for the container.</param>
     /// <param name="logger">Logging.</param>
-    public static void DisposeAtExit(ServiceProvider services, TimeSpan allowance, ILogger logger)
+    /// <returns>Whether shutdown finished without an error or timeout, so Setup can safely run.</returns>
+    public static bool DisposeAtExit(ServiceProvider services, TimeSpan allowance, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(logger);
         services.GetService<NotifyIconTrayHost>()?.Dispose();
+        bool clean = true;
         try
         {
-            services.GetService<EngineSession>()?.DisposeAsync().AsTask().Wait(allowance);
+            if (services.GetService<EngineSession>()?.DisposeAsync().AsTask().Wait(allowance) == false)
+            {
+                clean = false;
+                logger.LogWarning("The engine session did not close within {Allowance}.", allowance);
+            }
         }
         catch (AggregateException exception)
         {
+            clean = false;
             logger.LogWarning(exception, "The engine session did not close cleanly.");
         }
 
@@ -227,13 +234,16 @@ internal static class AppComposition
         {
             if (!services.DisposeAsync().AsTask().Wait(allowance))
             {
+                clean = false;
                 logger.LogWarning("The services were not disposed within {Allowance}.", allowance);
             }
         }
         catch (AggregateException exception)
         {
+            clean = false;
             logger.LogWarning(exception, "The services were not disposed cleanly.");
         }
+        return clean;
     }
 
     /// <summary>What this window tells the engine about itself.</summary>

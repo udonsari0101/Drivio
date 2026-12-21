@@ -63,7 +63,9 @@
   <String Id="FilesInUseTitle" Value="Files In Use" />
   <String Id="FilesInUseLabel" Value="The following applications are using files that need to be updated:" />
   <String Id="FilesInUseNetfxCloseRadioButton" Value="Close the &amp;applications." />
-  <String Id="FilesInUseCloseRadioButton" Value="Close the &amp;applications and attempt to restart them." />
+  <!-- WiX 5 WixStdBA.LoadFilesInUse: omit FilesInUseCloseRadioButton so the Restart Manager
+       dialog cannot offer to close the desktop. SetupFocus handles MSI_RM in all display modes.
+       Keep the separate standard FilesInUse and .NET dialogs. -->
   <String Id="FilesInUseDontCloseRadioButton" Value="&amp;Do not close applications. A reboot will be required." />
   <String Id="FilesInUseRetryButton" Value="&amp;Retry" />
   <String Id="FilesInUseIgnoreButton" Value="&amp;Ignore" />

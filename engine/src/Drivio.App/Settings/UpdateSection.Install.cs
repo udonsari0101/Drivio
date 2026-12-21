@@ -38,7 +38,7 @@ internal sealed partial class UpdateSection
             { Busy: true } => Localizer.Format(UiStringKeys.Settings.UpdateDownloading, automatic.Percent),
             _ => string.Empty,
         };
-        if (automatic?.Offer is { } offer && _result != offer)
+        if (automatic?.Offer is { } offer && _result != offer && InstallOnExit && CanEnableInstallOnExit && !IsChecking)
         {
             _result = offer;
             UpdateTexts(Editor.Current);
@@ -63,9 +63,9 @@ internal sealed partial class UpdateSection
     public partial bool IsDownloading { get; private set; }
 
     private void RefreshInstallAvailability() => CanInstallUpdate =
-        _result is { FailureKey: null, IsUpToDate: false, InstallerAsset: { } asset }
+        _result is { FailureKey: null, IsUpToDate: false, LatestVersion: { } version, InstallerAsset: { } asset }
         && Services.UpdateInstaller?.IsInstalledApp == true
-        && VerifiedUpdateDownloader.IsTrustedAsset(asset);
+            && VerifiedUpdateDownloader.IsTrustedAsset(asset, version);
 
     private bool CanInstall() => CanInstallUpdate && !IsChecking && !IsDownloading
         && Services.UpdateInstaller?.Automatic.Busy != true;
@@ -76,7 +76,7 @@ internal sealed partial class UpdateSection
     {
         UpdateInstallerAsset? asset = _result?.InstallerAsset;
         UpdateInstallCoordinator? installer = Services.UpdateInstaller;
-        if (asset is null || installer?.IsInstalledApp != true || !VerifiedUpdateDownloader.IsTrustedAsset(asset))
+        if (!CanInstall() || asset is null || installer?.IsInstalledApp != true || !VerifiedUpdateDownloader.IsTrustedAsset(asset, _result?.LatestVersion))
         {
             return;
         }
@@ -97,8 +97,11 @@ internal sealed partial class UpdateSection
         try
         {
             var progress = new Progress<long>(received =>
+            {
+                if (_downloadCancellation != cancellation || cancellation.IsCancellationRequested) return;
                 InstallStatusText = Localizer.Format(UiStringKeys.Settings.UpdateDownloading,
-                    Math.Clamp(received * 100 / asset.Size, 0, 100)));
+                    Math.Clamp(received * 100 / asset.Size, 0, 100));
+            });
             StagedUpdateInstaller stage = installer.Automatic.Take(asset)
                 ?? await _downloader.DownloadAsync(asset, progress, cancellation.Token).ConfigureAwait(true);
             if (cancellation.IsCancellationRequested)
@@ -107,6 +110,8 @@ internal sealed partial class UpdateSection
                 cancellation.Token.ThrowIfCancellationRequested();
             }
 
+            _downloadCancellation = null;
+            CancelDownloadCommand.NotifyCanExecuteChanged();
             InstallStatusText = Localizer[UiStringKeys.Settings.UpdateVerifying];
             bool exiting = await installer.ExitForInstallAsync(stage).ConfigureAwait(true);
             if (!exiting)

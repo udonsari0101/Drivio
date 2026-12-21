@@ -12,15 +12,12 @@ namespace Drivio.App.Settings;
 internal sealed class UpdateInstallCoordinator(
     AppEnvironment environment, Func<IShellHost> shellHost, ILogger<UpdateInstallCoordinator> logger)
 {
-    private StagedUpdateInstaller? _pending;
-    private bool _automatic;
+    private readonly UpdateExitHandoff _handoff = new();
     internal AutomaticUpdate Automatic { get; } = new(environment.ProductVersion, logger);
 
     internal void OnUserExit(UpdateSettings settings, ShutdownResult shutdown)
     {
-        if (_pending is not null || !IsInstalledApp) return;
-        _pending = Automatic.Finish(settings, shutdown);
-        _automatic = _pending is not null;
+        if (IsInstalledApp) _handoff.Confirm(settings, shutdown, Automatic);
     }
 
     /// <summary>Only a normal per-machine installation at its registered executable may use the in-app installer.</summary>
@@ -30,46 +27,41 @@ internal sealed class UpdateInstallCoordinator(
     internal async Task<bool> ExitForInstallAsync(StagedUpdateInstaller installer)
     {
         ArgumentNullException.ThrowIfNull(installer);
-        if (!IsInstalledApp || _pending is not null)
+        if (!IsInstalledApp || !_handoff.Request(installer))
         {
             installer.Delete();
             return false;
         }
 
-        _pending = installer;
         try
         {
             bool exiting = await shellHost().ExitAsync(ask: true).ConfigureAwait(true);
             if (!exiting)
             {
-                _pending = null;
-                installer.Delete();
+                _handoff.Cancel();
             }
 
             return exiting;
         }
         catch
         {
-            _pending = null;
-            installer.Delete();
+            _handoff.Cancel();
             throw;
         }
     }
 
     /// <summary>Called only after the app has disposed its engine session and service provider.</summary>
-    internal void LaunchAfterExit()
+    internal void LaunchAfterExit(bool cleanAppExit)
     {
-        StagedUpdateInstaller? installer = _pending;
-        _pending = null;
-        if (installer is null)
+        if (_handoff.Take(cleanAppExit) is not { } pending)
         {
             return;
         }
 
-        if (!IsInstalledApp || !installer.LaunchVerified(_automatic))
+        if (!IsInstalledApp || !pending.Installer.LaunchVerified(pending.Automatic))
         {
             logger.LogError("The verified update installer could not be started after shutdown.");
-            installer.Delete();
+            pending.Installer.Delete();
         }
     }
 
@@ -103,5 +95,50 @@ internal sealed class UpdateInstallCoordinator(
         {
             return false;
         }
+    }
+}
+
+// A manual download is a request, not permission to run Setup. ShellHost only raises UserExited
+// after an explicit, unlocked exit with Wait selected. Windows shutdown can bypass that event.
+internal sealed class UpdateExitHandoff
+{
+    private StagedUpdateInstaller? _requested;
+    private (StagedUpdateInstaller Installer, bool Automatic)? _confirmed;
+
+    internal bool Request(StagedUpdateInstaller installer)
+    {
+        if (_requested is not null || _confirmed is not null || !File.Exists(installer.FilePath)) return false;
+        _requested = installer;
+        return true;
+    }
+
+    internal void Confirm(UpdateSettings settings, ShutdownResult shutdown, AutomaticUpdate automatic)
+    {
+        if (_confirmed is not null || !AutomaticUpdate.CleanExit(shutdown)) return;
+        if (_requested is { } manual)
+        {
+            _requested = null;
+            _confirmed = (manual, false);
+        }
+        else if (automatic.Finish(settings, shutdown) is { } prepared)
+        {
+            _confirmed = (prepared, true);
+        }
+    }
+
+    internal void Cancel()
+    {
+        _requested?.Delete();
+        _requested = null;
+        _confirmed?.Installer.Delete();
+        _confirmed = null;
+    }
+
+    internal (StagedUpdateInstaller Installer, bool Automatic)? Take(bool cleanAppExit)
+    {
+        var pending = cleanAppExit ? _confirmed : null;
+        if (cleanAppExit) _confirmed = null;
+        Cancel();
+        return pending;
     }
 }

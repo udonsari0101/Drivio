@@ -5,6 +5,7 @@
   <String Id="Manufacturer" Value="udonsari0101" />
   <String Id="PackageDescription" Value="Drivio - remote storage as Windows drives" />
   <String Id="DowngradeError" Value="A newer version of Drivio is already installed." />
+  <String Id="LegacyUpgradeRequiresSetup" Value="To keep Windows Explorer running while removing the previous version, update with the new Drivio Setup EXE instead of the standalone MSI." />
   <String Id="RequiresWindows" Value="Drivio needs Windows 10 version 1607 (build 14393) or a later version of Windows." />
   <String Id="RequiresArchitecture" Value="This Drivio package does not match the native processor architecture of this Windows installation." />
   <String Id="FeatureMainTitle" Value="Drivio" />

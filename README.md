@@ -28,6 +28,8 @@ For automatic updates on Windows, turn on automatic checks and **Install updates
 
 Automatic installation uses the default GitHub feed. Selecting pre-releases or a custom feed turns it off. Skipping a version or turning off automatic installation discards the pending download.
 
+On Windows, update **0.1.32 or earlier** through the app or the new `Drivio-Setup-*.exe`. The standalone MSI blocks this upgrade because it cannot keep Explorer open during removal of the old package. Windows may need a reboot to finish replacing files still in use.
+
 <details>
 <summary>Add drive screen</summary>
 

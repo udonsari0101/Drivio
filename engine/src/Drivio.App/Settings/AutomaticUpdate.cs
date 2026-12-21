@@ -77,8 +77,7 @@ internal sealed class AutomaticUpdate(
             work.Token.ThrowIfCancellationRequested();
             if (result is not { FailureKey: null, IsUpToDate: false, InstallerAsset: { } asset }
                 || result.CurrentVersion != currentVersion || result.LatestVersion != latest
-                || !VerifiedUpdateDownloader.IsTrustedAsset(asset)
-                || !asset.FileName.StartsWith($"Drivio-Setup-{latest}-", StringComparison.Ordinal))
+                || !VerifiedUpdateDownloader.IsTrustedAsset(asset, latest))
                 throw new InvalidDataException("No matching official release.");
 
             Offer = result;
@@ -120,17 +119,25 @@ internal sealed class AutomaticUpdate(
     internal StagedUpdateInstaller? Take(UpdateInstallerAsset asset)
     {
         if (_asset != asset || _stage is null) return null;
+        if (!File.Exists(_stage.FilePath))
+        {
+            Clear();
+            return null;
+        }
         StagedUpdateInstaller? stage = _stage;
         _stage = null;
         Clear();
         return stage;
     }
 
+    internal static bool CleanExit(ShutdownResult shutdown) =>
+        shutdown is { Outcome: ShutdownOutcome.Completed, PendingUploadsLeft: 0,
+            PendingUploadBytesLeft: 0, DrivesInUse.Count: 0, Error: null };
+
     internal StagedUpdateInstaller? Finish(UpdateSettings settings, ShutdownResult shutdown)
     {
         if (_stopped || _asset is null || VersionHint != Eligible(settings)
-            || shutdown is not { Outcome: ShutdownOutcome.Completed, PendingUploadsLeft: 0,
-                PendingUploadBytesLeft: 0, DrivesInUse.Count: 0, Error: null }) return null;
+            || !CleanExit(shutdown)) return null;
         _stopped = true;
         return Take(_asset);
     }

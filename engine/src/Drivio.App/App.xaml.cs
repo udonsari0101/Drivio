@@ -40,6 +40,7 @@ internal partial class App : Application
     private Theme? _lightTheme;
     private AppTheme _selectedTheme = AppTheme.System;
     private AutomaticUpdate? _autoUpdate;
+    private bool _sessionEnding;
 
     /// <summary>Creates the application.</summary>
     /// <param name="context">What the process started with.</param>
@@ -105,6 +106,7 @@ internal partial class App : Application
         }
 
         UpdateInstallCoordinator installer = _services.GetRequiredService<UpdateInstallCoordinator>();
+        host.UserExited += installer.OnUserExit;
         if (installer.IsInstalledApp
             && Version.TryParse(_context.Environment.ProductVersion, out var installedVersion))
         {
@@ -112,7 +114,6 @@ internal partial class App : Application
             if (!_context.Plan.CommandLine.Automation && _context.Plan.Engine == EngineSourceKind.Host)
             {
                 _autoUpdate = installer.Automatic;
-                host.UserExited += installer.OnUserExit;
                 const uint noPatchOrReboot = 0x4 | 0x8;
                 int result = Interop.NativeMethods.RegisterApplicationRestart(
                     _context.Plan.ShowWindow ? string.Empty : "--background", noPatchOrReboot);
@@ -138,7 +139,9 @@ internal partial class App : Application
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         base.OnSessionEnding(e);
-        if (!e.Cancel) _autoUpdate?.Stop();
+        if (e.Cancel) return;
+        _sessionEnding = true;
+        _autoUpdate?.Stop();
         _logger.LogInformation("Windows session ends ({Reason}).", e.ReasonSessionEnding);
         if (_services?.GetService<EngineSession>()?.Engine is { } engine)
         {
@@ -180,14 +183,11 @@ internal partial class App : Application
             session.SettingsChanged -= OnAppSettingsChanged;
             session.ConnectionChanged -= OnConnectionChanged;
         }
-        if (_services is not null)
-        {
-            AppComposition.DisposeAtExit(_services, SessionCloseAllowance, _logger);
-        }
+        bool disposed = _services is not null && AppComposition.DisposeAtExit(_services, SessionCloseAllowance, _logger);
 
         _stopping.Dispose();
         base.OnExit(e);
-        updateInstaller?.LaunchAfterExit();
+        updateInstaller?.LaunchAfterExit(disposed && !_sessionEnding && e.ApplicationExitCode == ExitCodes.Success);
     }
 
     private void OnConnectionChanged(object? sender, EventArgs e)

@@ -32,6 +32,20 @@
          is treated as an upgrade too, so that a rebuilt package replaces the installed one instead of being
          installed beside it (see the ICE61 note in Drivio.Msi.wixproj). -->
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="!(loc.DowngradeError)" />
+    <!-- Explorer can hold the shell extension across an upgrade. Use ordinary FilesInUse handling
+         rather than letting Restart Manager shut down the desktop, even for unattended maintenance. -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+
+    <!-- RemoveExistingProducts runs the old package's own InstallValidate. Only Setup can decline
+         shutdown on behalf of older packages. Match the exact product, not a stale marker or a
+         second OnlyDetect upgrade range (Burn can interpret the latter as a downgrade). -->
+    <Property Id="DRIVIO_RM_DISABLED_PRODUCT" Secure="yes">
+      <RegistrySearch Id="DrivioRmDisabledSearch" Root="HKLM" Key="SOFTWARE\Drivio\Installation"
+                      Name="RestartManagerDisabledFor" Type="raw" />
+    </Property>
+    <Property Id="DRIVIO_SETUP_GUARDS_RM" Secure="yes" />
+    <Launch Condition="Installed OR NOT WIX_UPGRADE_DETECTED OR DRIVIO_SETUP_GUARDS_RM = 1 OR (DRIVIO_RM_DISABLED_PRODUCT ~= WIX_UPGRADE_DETECTED)"
+            Message="!(loc.LegacyUpgradeRequiresSetup)" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <!-- The product icon in Settings > Apps (installer/Directory.Build.targets: missing, it fails the build unless
@@ -164,6 +178,8 @@
                      Value="[INSTALLFOLDER]" />
       <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="CliPathOptionAvailable" Type="integer" Value="1" />
       <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="ProductCode" Type="string"
+                     Value="[ProductCode]" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Drivio\Installation" Name="RestartManagerDisabledFor" Type="string"
                      Value="[ProductCode]" />
     </Component>
 

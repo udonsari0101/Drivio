@@ -26,6 +26,10 @@ The script writes the MSI and setup EXE to `<ArtifactsPath>\installer\out` and p
 
 The MSI installs Drivio, its WireGuard and Tailscale components, and the classic Explorer menu. The optional **Drivio Service** enables public mounts and connections before sign-in. Settings and drives are kept during upgrades.
 
+Use the new **Setup EXE** for upgrades from 0.1.32 or earlier, including unattended deployment (`/install /passive /norestart`). The standalone MSI still supports fresh installs, maintenance and upgrades from 0.1.33 onward. A legacy upgrade through the standalone MSI stops before removing the old product.
+
+The new MSI disables Restart Manager. During `RemoveExistingProducts`, an older cached MSI can still request application shutdown. Setup declines that request in every display mode instead of closing Explorer or trying to start a new shell under the installer's identity. Ordinary files-in-use prompts still allow retry or cancellation. A loaded extension can stay in memory until sign-out; Windows may defer file operations until a reboot. `/norestart` prevents an automatic reboot, not application shutdown.
+
 Open **Options** to choose the installation folder, Start menu and desktop shortcuts, automatic launch at Windows sign-in, and the optional service. The Start menu shortcut is selected by default. The service requires the default Drivio folder in Program Files. Review the license and check the agreement box before choosing **Install**.
 
 | MSI property | Effect |

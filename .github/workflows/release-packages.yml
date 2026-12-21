@@ -180,6 +180,9 @@ jobs:
           if ($LASTEXITCODE) { throw 'Portable drivio command failed' }
           python packaging/unix/tests/verify_cli.py $cli.FullName
           exit $LASTEXITCODE
+      - name: Check packaged Explorer shutdown policy without installing
+        shell: powershell
+        run: ./packaging/windows/tests/verify-setup-policy.ps1 -BuildPath "$env:RUNNER_TEMP/drivio-build"
       - name: Check Windows installer PATH selection, upgrade and removal
         shell: powershell
         run: |

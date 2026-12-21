@@ -16,11 +16,11 @@ internal sealed class VerifiedUpdateDownloader(HttpMessageHandler? handler = nul
     private readonly HttpMessageHandler? _handler = handler;
 
     /// <summary>Checks metadata before exposing the install action or making any request.</summary>
-    internal static bool IsTrustedAsset(UpdateInstallerAsset? asset)
+    internal static bool IsTrustedAsset(UpdateInstallerAsset? asset, string? expectedVersion = null)
     {
         if (asset is null || asset.FileName is null || asset.DownloadUri is null || asset.Sha256 is null
             || asset.Size is <= 0 or > MaximumSize || asset.Sha256.Length != 64
-            || !asset.Sha256.All(char.IsAsciiHexDigit) || !IsExpectedName(asset.FileName))
+            || !asset.Sha256.All(char.IsAsciiHexDigit))
         {
             return false;
         }
@@ -35,13 +35,14 @@ internal sealed class VerifiedUpdateDownloader(HttpMessageHandler? handler = nul
         string rest = uri.AbsolutePath[ReleasePrefix.Length..];
         string[] segments = rest.Split('/');
         string tag = segments.Length == 2 ? Uri.UnescapeDataString(segments[0]) : string.Empty;
+        string version = tag.StartsWith('v') || tag.StartsWith('V') ? tag[1..] : tag;
         return segments.Length == 2 && tag.Length is > 0 and <= 128
             && !tag.Contains("..", StringComparison.Ordinal)
             && tag.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' or '+')
             && string.Equals(segments[0], Uri.EscapeDataString(tag), StringComparison.Ordinal)
             && string.Equals(segments[1], Uri.EscapeDataString(asset.FileName), StringComparison.Ordinal)
-            && asset.FileName.StartsWith($"Drivio-Setup-{(tag.StartsWith('v') || tag.StartsWith('V') ? tag[1..] : tag)}-",
-                StringComparison.Ordinal);
+            && (expectedVersion is null || version == expectedVersion)
+            && IsExpectedName(asset.FileName, version);
     }
 
     /// <summary>Streams the asset with an exact byte count and SHA-256 check. A failed or cancelled operation removes its stage.</summary>
@@ -152,7 +153,7 @@ internal sealed class VerifiedUpdateDownloader(HttpMessageHandler? handler = nul
         }
     }
 
-    private static bool IsExpectedName(string fileName)
+    private static bool IsExpectedName(string fileName, string version)
     {
         string architecture = RuntimeInformation.OSArchitecture switch
         {
@@ -161,12 +162,7 @@ internal sealed class VerifiedUpdateDownloader(HttpMessageHandler? handler = nul
             Architecture.Arm64 => "arm64",
             _ => string.Empty,
         };
-        string prefix = "Drivio-Setup-";
-        string suffix = $"-{architecture}.exe";
-        return architecture.Length != 0 && fileName.StartsWith(prefix, StringComparison.Ordinal)
-            && fileName.EndsWith(suffix, StringComparison.Ordinal) && fileName.Length is > 20 and <= 180
-            && fileName[prefix.Length..^suffix.Length].All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' or '+')
-            && !fileName.Contains("..", StringComparison.Ordinal);
+        return architecture.Length != 0 && version.Length != 0 && fileName == $"Drivio-Setup-{version}-{architecture}.exe";
     }
 
     private static bool IsTrustedRedirect(Uri uri, Uri original) =>

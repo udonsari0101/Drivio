@@ -204,25 +204,30 @@ public sealed partial class SettingsService
     public async ValueTask<UpdateCheckResult> CheckForUpdateAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        UpdateSettings requested = _current.Update;
         UpdateCheckResult result = await _updateChecker.CheckAsync(cancellationToken).ConfigureAwait(false);
-        if (result.FailureKey is null)
+        if (result.FailureKey is null && !await RecordUpdateCheckAsync(_time.GetUtcNow(), result, requested).ConfigureAwait(false))
         {
-            await RecordUpdateCheckAsync(_time.GetUtcNow(), result).ConfigureAwait(false);
+            // Do not return a link or an installer from a feed the user has just replaced.
+            return new UpdateCheckResult { CurrentVersion = result.CurrentVersion, IsUpToDate = false,
+                FailureKey = SettingsStringKeys.Update.FailedFeed };
         }
 
         return result;
     }
 
     /// <summary>Stores when the last update check completed. Allowed while locked; the clients learn it when the lock opens.</summary>
-    private async ValueTask RecordUpdateCheckAsync(DateTimeOffset completedUtc, UpdateCheckResult check)
+    private async ValueTask<bool> RecordUpdateCheckAsync(DateTimeOffset completedUtc, UpdateCheckResult check, UpdateSettings requested)
     {
         await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
-            if (Volatile.Read(ref _disposedFlag) != 0)
+            // Check under the settings write gate, not before waiting for a concurrent edit.
+            UpdateSettings current = _current.Update;
+            if (Volatile.Read(ref _disposedFlag) != 0 || current.FeedAddress != requested.FeedAddress
+                || current.IncludePrereleases != requested.IncludePrereleases)
             {
-                // The service is being released: nothing is written any more.
-                return;
+                return false;
             }
 
             AppSettings candidate = _current with
@@ -238,6 +243,7 @@ public sealed partial class SettingsService
             {
                 _logger.LogWarning("The time of the update check could not be stored ({Outcome}).", result.Outcome);
             }
+            return true;
         }
         finally
         {
@@ -341,7 +347,9 @@ public sealed partial class SettingsService
     {
         lock (_viewSync)
         {
-            if (_disposed)
+            // Changing the interval can rearm the timer while a previous request is still running.
+            // That request owns the next reschedule and must remain visible to DisposeAsync.
+            if (_disposed || !_current.Update.CheckAutomatically || !_automaticCheck.IsCompleted)
             {
                 return;
             }
@@ -356,9 +364,9 @@ public sealed partial class SettingsService
         try
         {
             UpdateCheckResult result = await CheckForUpdateAsync(CancellationToken.None).ConfigureAwait(false);
-            string? skipped = _current.Update.SkippedVersion;
-            if (result is { FailureKey: null, IsUpToDate: false, LatestVersion: { } latest }
-                && !string.Equals(latest, skipped, StringComparison.OrdinalIgnoreCase))
+            UpdateSettings update = _current.Update;
+            if (update.CheckAutomatically && result is { FailureKey: null, IsUpToDate: false, LatestVersion: { } latest }
+                && !string.Equals(latest, update.SkippedVersion, StringComparison.OrdinalIgnoreCase))
             {
                 _logger.LogInformation("A newer release is available: {Version}.", latest);
                 _notices.Raise(EngineNoticeRequest.Create(

@@ -21,6 +21,7 @@ internal sealed partial class UpdateSection : SettingsSection
     public static readonly IReadOnlyList<int> IntervalChoicesHours = [1, 6, 12, 24, 48, 168, 720];
 
     private UpdateCheckResult? _result;
+    private int _releasePreferencesRevision;
 
     /// <summary>Creates the section.</summary>
     /// <param name="services">The services.</param>
@@ -133,6 +134,7 @@ internal sealed partial class UpdateSection : SettingsSection
 
     partial void OnIncludePrereleasesChanged(bool value)
     {
+        InvalidateOffer();
         if (!IsLoading && value) InstallOnExit = false;
         _ = Change(settings => settings with { Update = settings.Update with
             { IncludePrereleases = value, InstallOnExit = !value && settings.Update.InstallOnExit, AvailableVersion = null } });
@@ -140,10 +142,20 @@ internal sealed partial class UpdateSection : SettingsSection
 
     partial void OnFeedAddressChanged(string value)
     {
+        InvalidateOffer();
         if (!IsLoading && !AutomaticUpdate.Official(value)) InstallOnExit = false;
         _ = Change(settings => settings with { Update = settings.Update with
             { FeedAddress = string.IsNullOrWhiteSpace(value) ? null : value.Trim(), AvailableVersion = null,
               InstallOnExit = AutomaticUpdate.Official(value) && settings.Update.InstallOnExit } });
+    }
+
+    private void InvalidateOffer()
+    {
+        _releasePreferencesRevision++;
+        _result = null;
+        _downloadCancellation?.Cancel();
+        InstallStatusText = string.Empty;
+        UpdateTexts(Editor.Current);
     }
 
     private bool CanCheck() => !IsChecking && !IsDownloading;
@@ -158,11 +170,16 @@ internal sealed partial class UpdateSection : SettingsSection
             return;
         }
 
+        int revision = _releasePreferencesRevision;
         IsChecking = true;
+        _result = null;
+        CanOpenDownloadPage = CanSkipVersion = CanInstallUpdate = false;
         ResultText = Localizer[SettingsStringKeys.Update.Checking];
         try
         {
-            _result = await engine.Settings.CheckForUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+            UpdateCheckResult result = await engine.Settings.CheckForUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+            if (revision != _releasePreferencesRevision) return;
+            _result = result;
             Logger.LogInformation("Update check: up to date {UpToDate}, latest {Latest}, failure {Failure}.", _result.IsUpToDate, _result.LatestVersion, _result.FailureKey);
             await Editor.LoadAsync(CancellationToken.None).ConfigureAwait(true);
         }
